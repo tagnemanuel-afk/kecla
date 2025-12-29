@@ -115,34 +115,5 @@ public class DatabaseConnection {
 	    }
 	}
 
-	/**
-	 * Example usage in your servlets:
-	 * 
-	 * // Method 1: Get new connection each time (recommended for servlets)
-	 * Connection conn = null;
-	 * try {
-	 *     conn = DatabaseConnection.getConnection();
-	 *     
-	 *     // Use the connection
-	 *     Admin admin = new Admin("user123", "password", "John Doe", "john@example.com", "Manager");
-	 *     admin.create(conn);
-	 *     
-	 * } catch (SQLException e) {
-	 *     e.printStackTrace();
-	 * } finally {
-	 *     DatabaseConnection.closeConnection(conn);
-	 * }
-	 * 
-	 * // Method 2: Use singleton connection (for desktop apps)
-	 * try {
-	 *     Connection conn = DatabaseConnection.getSingletonConnection();
-	 *     
-	 *     // Use the connection
-	 *     Admin admin = Admin.findById(conn, 1);
-	 *     
-	 * } catch (SQLException e) {
-	 *     e.printStackTrace();
-	 * }
-	 * // Don't close singleton connection until application ends
-	 */
+	
 

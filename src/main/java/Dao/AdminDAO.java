@@ -223,13 +223,7 @@ public class AdminDAO {
         Connection conn = null;
         
         try {
-            // Validation
-            if (!validateUserID(userID)) {
-                result.put("success", false);
-                result.put("message", "Invalid userID format.");
-                return result;
-            }
-            
+           
             if (password == null || password.isEmpty()) {
                 result.put("success", false);
                 result.put("message", "Password is required.");
@@ -237,11 +231,11 @@ public class AdminDAO {
             }
             
             conn = DatabaseConnection.getConnection();
-            Admin admin = Admin.findByUserID(conn, userID);
+            Admin admin = Admin.findByEmail(conn, userID);
             
             if (admin == null) {
                 result.put("success", false);
-                result.put("message", "Invalid userID or password.");
+                result.put("message", "Invalid Email or password.");
                 return result;
             }
             
@@ -838,4 +832,5 @@ public class AdminDAO {
     public Set<String> getValidRoles() {
         return new HashSet<>(VALID_ROLES);
     }
+
 }
