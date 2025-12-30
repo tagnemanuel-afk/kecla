@@ -93,7 +93,7 @@ INSERT INTO SalesOrder (customerID, orderDate, deliveryDate, subtotal, tax, disc
 
 -- Insert Sales Order Items
 INSERT INTO SalesOrderItem (salesOrderID, itemID, batchID, quantity, unitPrice, discount, totalPrice) VALUES
-(1, 1, 1, 20, 2.50, 0.00, 50.00),
+(1, 1, 1, 20, 2.50, 0.00, 50.00),x
 (1, 4, 5, 5, 12.99, 2.00, 62.95),
 (1, 9, 8, 2, 18.99, 1.00, 37.98),
 (2, 1, 2, 40, 2.50, 0.00, 100.00),

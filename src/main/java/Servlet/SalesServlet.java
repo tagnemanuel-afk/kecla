@@ -1,691 +1,633 @@
 package Servlet;
 
 import Dao.SalesDAO;
-import Dao.BatchDAO;
-import Dao.ItemDAO;
+import Dao.CustomerDAO;
 import Dao.StockDAO;
 import model.*;
+import Utils.*;
+import javax.servlet.*;
+import javax.servlet.http.*;
+import javax.servlet.annotation.*;
 import java.io.IOException;
+import java.sql.*;
 import java.sql.Date;
-import java.text.SimpleDateFormat;
 import java.util.*;
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
 
-/**
- * Consolidated Sales Servlet - Supermarket-style POS System
- * Handles all sales operations with modern, intuitive interface
- * 
- * Features:
- * - Real-time customer search with autocomplete
- * - Real-time item search with stock availability
- * - Shopping cart functionality
- * - Multiple items per transaction
- * - Credit limit validation
- * - Invoice generation
- * - Payment processing
- */
 @WebServlet("/sales/*")
+@MultipartConfig
 public class SalesServlet extends HttpServlet {
-    private static final long serialVersionUID = 1L;
     private SalesDAO salesDAO;
-    private ItemDAO itemDAO;
+    private CustomerDAO customerDAO;
     private StockDAO stockDAO;
     private Gson gson;
-    private BatchDAO batchDao;
     
     @Override
-    public void init() throws ServletException {
-        super.init();
+    public void init() {
         salesDAO = new SalesDAO();
-        itemDAO = new ItemDAO();
+        customerDAO = new CustomerDAO();
         stockDAO = new StockDAO();
-        gson = new Gson();
-        batchDao= new BatchDAO();
-    }
-    
-    // ==================== AUTHENTICATION ====================
-    
-    private boolean checkAuth(HttpServletRequest request, HttpServletResponse response) 
-            throws IOException {
-        HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute("adminID") == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return false;
-        }
-        return true;
-    }
-    
-    private String getLoggedInUser(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        return session != null && session.getAttribute("username") != null ? 
-               (String) session.getAttribute("username") : "System";
-    }
-    
-    // ==================== MAIN ROUTING ====================
-    
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        
-        if (!checkAuth(request, response)) return;
-        
-        String pathInfo = request.getPathInfo();
-        
-        if (pathInfo == null || pathInfo.equals("/")) {
-            showPOS(request, response);
-        } else if (pathInfo.startsWith("/customers")) {
-            routeCustomers(request, response, pathInfo);
-        } else if (pathInfo.startsWith("/orders")) {
-            routeOrders(request, response, pathInfo);
-        } else if (pathInfo.startsWith("/invoices")) {
-            routeInvoices(request, response, pathInfo);
-        } else if (pathInfo.startsWith("/api/")) {
-            routeAPI(request, response, pathInfo);
-        } else {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        }
+        gson = new GsonBuilder().setDateFormat("yyyy-MM-dd").create();
     }
     
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException {
         
-        if (!checkAuth(request, response)) return;
+        String action = request.getPathInfo();
+        if (action == null) action = "";
         
-        String pathInfo = request.getPathInfo();
-        String action = request.getParameter("action");
-        
-        if (pathInfo == null || pathInfo.equals("/") || pathInfo.equals("/order")) {
-            createOrder(request, response);
-        } else if (pathInfo.startsWith("/customers")) {
-            handleCustomerActions(request, response, action);
-        } else if (pathInfo.startsWith("/orders")) {
-            handleOrderActions(request, response, action);
-        } else if (pathInfo.startsWith("/invoices")) {
-            handleInvoiceActions(request, response, action);
-        } else {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        }
-    }
-    
-    // ==================== POS INTERFACE ====================
-    
-    private void showPOS(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
         try {
-            List<Customer> customers = salesDAO.getActiveCustomers();
-            request.setAttribute("customers", customers);
-            
-            // Get customer types for filter
-            Set<String> customerTypes = new HashSet<>();
-            for (Customer c : customers) {
-                if (c.getCustomerType() != null) {
-                    customerTypes.add(c.getCustomerType());
-                }
+            switch (action) {
+                case "/api/customers":
+                    searchCustomersAPI(request, response);
+                    break;
+                case "/api/items":
+                    searchItemsAPI(request, response);
+                    break;
+                case "/api/batches":
+                    getItemBatchesAPI(request, response);
+                    break;
+                case "/order/view":
+                    viewSalesOrder(request, response);
+                    break;
+                case "/receipt":
+                    generateReceipt(request, response);
+                    break;
+                case "/list":
+                    listSalesOrders(request, response);
+                    break;
+                case "/invoice":
+                    generateInvoice(request, response);
+                    break;
+                default:
+                    // Always render pos.jsp
+                    renderPOSPage(request, response);
+                    break;
             }
-            request.setAttribute("customerTypes", customerTypes);
-            
-            request.getRequestDispatcher("/WEB-INF/views/sales/pos.jsp")
-                   .forward(request, response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            request.setAttribute("error", "Error loading POS: " + e.getMessage());
-            request.getRequestDispatcher("/WEB-INF/views/sales/pos.jsp")
-                   .forward(request, response);
+        } catch (Exception ex) {
+            handleError(response, ex);
         }
     }
     
-    private void createOrder(HttpServletRequest request, HttpServletResponse response)
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException {
+        
+        String action = request.getPathInfo();
+        if (action == null) action = "";
+        
         try {
-            int customerID = Integer.parseInt(request.getParameter("customerID"));
-            String deliveryDateStr = request.getParameter("deliveryDate");
-            Date deliveryDate = deliveryDateStr != null && !deliveryDateStr.isEmpty() ? 
-                               Date.valueOf(deliveryDateStr) : null;
+            switch (action) {
+                case "/order":
+                    createSalesOrderAPI(request, response);
+                    break;
+                case "/order/fulfill":
+                    fulfillOrder(request, response);
+                    break;
+                case "/payment":
+                    processPayment(request, response);
+                    break;
+                case "/order/status":
+                    updateOrderStatus(request, response);
+                    break;
+                default:
+                    response.sendRedirect(request.getContextPath() + "/sales");
+                    break;
+            }
+        } catch (Exception ex) {
+            handleError(response, ex);
+        }
+    }
+    
+    // ==================== API ENDPOINTS ====================
+    
+    private void searchCustomersAPI(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        String searchTerm = request.getParameter("q");
+        List<Customer> customers;
+        
+        if (searchTerm != null && !searchTerm.trim().isEmpty()) {
+            customers = customerDAO.searchCustomersByName(searchTerm);
+        } else {
+            customers = customerDAO.getAllActiveCustomers();
+            if (customers.size() > 10) {
+                customers = customers.subList(0, 10);
+            }
+        }
+        
+        // Convert to simple map for JSON
+        List<Map<String, Object>> customerList = new ArrayList<>();
+        for (Customer customer : customers) {
+            Map<String, Object> customerMap = new HashMap<>();
+            customerMap.put("customerID", customer.getCustomerID());
+            customerMap.put("customerName", customer.getCustomerName());
+            customerMap.put("customerType", customer.getCustomerType());
+            customerMap.put("phone", customer.getPhone());
+            customerMap.put("email", customer.getEmail());
+            customerMap.put("address", customer.getAddress());
+            customerMap.put("creditLimit", customer.getCreditLimit());
+            customerMap.put("paymentTerms", customer.getPaymentTerms());
+            customerMap.put("active", customer.isActive());
+            customerMap.put("createdDate", customer.getCreatedDate());
             
-            double taxRate = Double.parseDouble(request.getParameter("taxRate"));
-            double discountAmount = Double.parseDouble(request.getParameter("discountAmount"));
+            // Get outstanding balance
+            Connection conn = null;
+            try {
+                conn = DatabaseConnection.getConnection();
+                double outstanding = customer.getOutstandingBalance(conn);
+                double availableCredit = customer.getCreditLimit() - outstanding;
+                customerMap.put("outstandingBalance", outstanding);
+                customerMap.put("availableCredit", availableCredit);
+            } finally {
+                DatabaseConnection.closeConnection(conn);
+            }
+            
+            customerList.add(customerMap);
+        }
+        
+        sendJsonResponse(response, customerList);
+    }
+    
+    private void searchItemsAPI(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        String searchTerm = request.getParameter("q");
+        List<Map<String, Object>> items = searchItemsWithStock(searchTerm);
+        
+        sendJsonResponse(response, items);
+    }
+    
+    private void getItemBatchesAPI(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        String itemIdStr = request.getParameter("itemID");
+        if (itemIdStr == null || itemIdStr.isEmpty()) {
+            sendErrorResponse(response, "Item ID is required", 400);
+            return;
+        }
+        
+        int itemId = Integer.parseInt(itemIdStr);
+        List<Map<String, Object>> batches = getItemBatches(itemId);
+        
+        sendJsonResponse(response, batches);
+    }
+    
+    private void createSalesOrderAPI(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        Map<String, Object> result = new HashMap<>();
+        
+        try {
+            // Parse customer ID
+            String customerIdStr = request.getParameter("customerID");
+            if (customerIdStr == null || customerIdStr.isEmpty()) {
+                result.put("success", false);
+                result.put("message", "Customer ID is required");
+                sendJsonResponse(response, result);
+                return;
+            }
+            
+            int customerId = Integer.parseInt(customerIdStr);
+            
+            // Parse delivery date
+            Date deliveryDate = null;
+            String deliveryDateStr = request.getParameter("deliveryDate");
+            if (deliveryDateStr != null && !deliveryDateStr.isEmpty()) {
+                deliveryDate = java.sql.Date.valueOf(deliveryDateStr);
+            }
+            
+            // Parse tax rate and discount
+            double taxRate = 0.0;
+            String taxRateStr = request.getParameter("taxRate");
+            if (taxRateStr != null && !taxRateStr.isEmpty()) {
+                taxRate = Double.parseDouble(taxRateStr) / 100.0; // Convert percentage to decimal
+            }
+            
+            double discountAmount = 0.0;
+            String discountStr = request.getParameter("discountAmount");
+            if (discountStr != null && !discountStr.isEmpty()) {
+                discountAmount = Double.parseDouble(discountStr);
+            }
+            
             String notes = request.getParameter("notes");
-            String createdBy = getLoggedInUser(request);
+            String createdBy = (String) request.getSession().getAttribute("username");
+            if (createdBy == null) createdBy = "System";
             
             // Parse order items from JSON
-            String itemsJson = request.getParameter("orderItems");
-            List<Map<String, Object>> orderItems = parseOrderItems(itemsJson);
-            
-            // Create sales order
-            Map<String, Object> result = salesDAO.createSalesOrder(
-                customerID, deliveryDate, taxRate, discountAmount, 
-                createdBy, notes, orderItems
-            );
-            
-            if ((boolean) result.get("success")) {
-                int salesOrderID = (int) result.get("salesOrderID");
-                
-                // Auto-approve if requested
-                if ("true".equals(request.getParameter("autoApprove"))) {
-                    salesDAO.updateSalesOrderStatus(salesOrderID, "APPROVE");
-                }
-                
-                // Auto-generate invoice if requested
-                if ("true".equals(request.getParameter("generateInvoice"))) {
-                    int dueDays = Integer.parseInt(request.getParameter("dueDays"));
-                    salesDAO.updateSalesOrderStatus(salesOrderID, "COMPLETE");
-                    salesDAO.generateInvoice(salesOrderID, dueDays);
-                }
-                
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/orders/view?id=" + salesOrderID + "&success=created");
-            } else {
-                request.setAttribute("error", result.get("message"));
-                request.setAttribute("customers", salesDAO.getActiveCustomers());
-                request.getRequestDispatcher("/WEB-INF/views/sales/pos.jsp")
-                       .forward(request, response);
+            String orderItemsJson = request.getParameter("orderItems");
+            if (orderItemsJson == null || orderItemsJson.isEmpty()) {
+                result.put("success", false);
+                result.put("message", "No items in cart");
+                sendJsonResponse(response, result);
+                return;
             }
             
-        } catch (Exception e) {
+            // Parse JSON and convert to proper types
+            JsonArray jsonArray = gson.fromJson(orderItemsJson, JsonArray.class);
+            List<Map<String, Object>> orderItems = new ArrayList<>();
+            
+            for (JsonElement element : jsonArray) {
+                JsonObject obj = element.getAsJsonObject();
+                Map<String, Object> itemMap = new HashMap<>();
+                
+                // Handle different number types properly
+                itemMap.put("itemID", obj.get("itemID").getAsInt());
+                itemMap.put("batchID", obj.get("batchID").getAsInt());
+                itemMap.put("quantity", obj.get("quantity").getAsInt());
+                
+                // Handle unit price (might be Double or Integer in JSON)
+                JsonElement priceElement = obj.get("unitPrice");
+                if (priceElement.isJsonPrimitive()) {
+                    if (priceElement.getAsJsonPrimitive().isNumber()) {
+                        itemMap.put("unitPrice", priceElement.getAsDouble());
+                    } else {
+                        itemMap.put("unitPrice", 0.0);
+                    }
+                } else {
+                    itemMap.put("unitPrice", 0.0);
+                }
+                
+                // Handle discount (optional, default to 0)
+                JsonElement discountElement = obj.get("discount");
+                if (discountElement != null && !discountElement.isJsonNull()) {
+                    if (discountElement.isJsonPrimitive() && discountElement.getAsJsonPrimitive().isNumber()) {
+                        itemMap.put("discount", discountElement.getAsDouble());
+                    } else {
+                        itemMap.put("discount", 0.0);
+                    }
+                } else {
+                    itemMap.put("discount", 0.0);
+                }
+                
+                orderItems.add(itemMap);
+            }
+            
+            if (orderItems.isEmpty()) {
+                result.put("success", false);
+                result.put("message", "No valid items in cart");
+                sendJsonResponse(response, result);
+                return;
+            }
+            
+            // Validate stock availability
+            for (Map<String, Object> item : orderItems) {
+                int itemId = (int) item.get("itemID");
+                int batchId = (int) item.get("batchID");
+                int quantity = (int) item.get("quantity");
+                
+                // Get available stock for this item+batch
+                Connection conn = DatabaseConnection.getConnection();
+                try {
+                    String sql = "SELECT COALESCE(SUM(quantity), 0) as available " +
+                                "FROM Stock WHERE itemID = ? AND batchID = ?";
+                    PreparedStatement pstmt = conn.prepareStatement(sql);
+                    pstmt.setInt(1, itemId);
+                    pstmt.setInt(2, batchId);
+                    ResultSet rs = pstmt.executeQuery();
+                    
+                    if (rs.next()) {
+                        int available = rs.getInt("available");
+                        if (quantity > available) {
+                            // Get item name for error message
+                            String itemName = getItemName(itemId);
+                            result.put("success", false);
+                            result.put("message", "Insufficient stock for " + itemName + 
+                                      ". Available: " + available + ", Requested: " + quantity);
+                            sendJsonResponse(response, result);
+                            return;
+                        }
+                    }
+                } finally {
+                    DatabaseConnection.closeConnection(conn);
+                }
+            }
+            
+            // Check customer credit limit (will be checked again in createSalesOrder)
+            Map<String, Object> creditCheck = customerDAO.validateCustomerCredit(customerId, 0);
+            if (!(boolean) creditCheck.get("valid")) {
+                result.put("success", false);
+                result.put("message", "Customer credit issue: " + creditCheck.get("message"));
+                sendJsonResponse(response, result);
+                return;
+            }
+            
+            // Create sales order
+            Map<String, Object> orderResult = salesDAO.createSalesOrder(
+                customerId, deliveryDate, taxRate, discountAmount, createdBy, notes, orderItems
+            );
+            
+            if ((boolean) orderResult.get("success")) {
+                int orderId = (int) orderResult.get("salesOrderID");
+                
+                // Auto-approve if requested
+                String autoApprove = request.getParameter("autoApprove");
+                if ("true".equals(autoApprove)) {
+                    salesDAO.updateSalesOrderStatus(orderId, "APPROVE");
+                }
+                
+                result.put("success", true);
+                result.put("message", "Sales order created successfully!");
+                result.put("orderID", orderId);
+                result.put("totalAmount", orderResult.get("totalAmount"));
+                
+                // Clear session cart if exists
+                request.getSession().removeAttribute("saleCart");
+                
+            } else {
+                result.put("success", false);
+                result.put("message", orderResult.get("message"));
+            }
+            
+        } catch (NumberFormatException e) {
+            result.put("success", false);
+            result.put("message", "Invalid input format: " + e.getMessage());
             e.printStackTrace();
-            request.setAttribute("error", "Failed to create order: " + e.getMessage());
-            try {
-                request.setAttribute("customers", salesDAO.getActiveCustomers());
-            } catch (Exception ex) {}
-            request.getRequestDispatcher("/WEB-INF/views/sales/pos.jsp")
-                   .forward(request, response);
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "Error creating order: " + e.getMessage());
+            e.printStackTrace();
         }
+        
+        sendJsonResponse(response, result);
     }
     
-    private List<Map<String, Object>> parseOrderItems(String json) {
-        List<Map<String, Object>> items = new ArrayList<>();
-        List<Map> rawItems = gson.fromJson(json, List.class);
+    // ==================== PAGE RENDERING ====================
+    
+    private void renderPOSPage(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException {
         
-        for (Map rawItem : rawItems) {
-            Map<String, Object> item = new HashMap<>();
-            item.put("itemID", ((Double) rawItem.get("itemID")).intValue());
-            item.put("batchID", ((Double) rawItem.get("batchID")).intValue());
-            item.put("quantity", ((Double) rawItem.get("quantity")).intValue());
-            item.put("unitPrice", (Double) rawItem.get("unitPrice"));
-            item.put("discount", rawItem.containsKey("discount") ? 
-                    (Double) rawItem.get("discount") : 0.0);
-            items.add(item);
+        // Clear any existing cart from session for fresh start
+        HttpSession session = request.getSession();
+        session.removeAttribute("saleCart");
+        
+        // Forward to the single POS page
+        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/pos.jsp");
+        dispatcher.forward(request, response);
+    }
+    
+    private void viewSalesOrder(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int orderId = Integer.parseInt(request.getParameter("id"));
+        Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+        
+        request.setAttribute("orderDetails", orderDetails);
+        
+        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_details.jsp");
+        dispatcher.forward(request, response);
+    }
+    
+    private void listSalesOrders(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        String status = request.getParameter("status");
+        String customerId = request.getParameter("customerId");
+        String startDate = request.getParameter("startDate");
+        String endDate = request.getParameter("endDate");
+        
+        List<SalesOrder> orders;
+        
+        if (status != null && !status.isEmpty()) {
+            orders = salesDAO.getSalesOrdersByStatus(status);
+        } else if (customerId != null && !customerId.isEmpty()) {
+            orders = salesDAO.getSalesOrdersByCustomer(Integer.parseInt(customerId));
+        } else if (startDate != null && endDate != null && !startDate.isEmpty() && !endDate.isEmpty()) {
+            java.sql.Date start = java.sql.Date.valueOf(startDate);
+            java.sql.Date end = java.sql.Date.valueOf(endDate);
+            orders = salesDAO.getSalesOrdersByDateRange(start, end);
+        } else {
+            orders = salesDAO.getAllSalesOrders();
+        }
+        
+        // Get customers for filter dropdown
+        List<Customer> customers = customerDAO.getAllActiveCustomers();
+        
+        request.setAttribute("orders", orders);
+        request.setAttribute("customers", customers);
+        
+        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_list.jsp");
+        dispatcher.forward(request, response);
+    }
+    
+    private void generateInvoice(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int orderId = Integer.parseInt(request.getParameter("orderId"));
+        
+        Map<String, Object> invoiceResult = salesDAO.generateInvoice(orderId, 30);
+        
+        HttpSession session = request.getSession();
+        if ((boolean) invoiceResult.get("success")) {
+            session.setAttribute("success", "Invoice generated successfully!");
+        } else {
+            session.setAttribute("error", invoiceResult.get("message"));
+        }
+        
+        response.sendRedirect(request.getContextPath() + "/sales/order/view?id=" + orderId);
+    }
+    
+    private void generateReceipt(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int orderId = Integer.parseInt(request.getParameter("orderId"));
+        Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+        
+        request.setAttribute("orderDetails", orderDetails);
+        
+        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/receipt.jsp");
+        dispatcher.forward(request, response);
+    }
+    
+    private void fulfillOrder(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int orderId = Integer.parseInt(request.getParameter("orderId"));
+        int locationId = Integer.parseInt(request.getParameter("locationId"));
+        String dispatchedBy = request.getParameter("dispatchedBy");
+        String destination = request.getParameter("destination");
+        
+        if (dispatchedBy == null || dispatchedBy.isEmpty()) {
+            dispatchedBy = (String) request.getSession().getAttribute("username");
+            if (dispatchedBy == null) dispatchedBy = "System";
+        }
+        
+        Map<String, Object> result = salesDAO.fulfillSalesOrder(orderId, locationId, dispatchedBy, destination);
+        
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("success", result.get("success"));
+        responseData.put("message", result.get("message"));
+        
+        sendJsonResponse(response, responseData);
+    }
+    
+    private void processPayment(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int invoiceId = Integer.parseInt(request.getParameter("invoiceId"));
+        double amount = Double.parseDouble(request.getParameter("amount"));
+        String paymentMethod = request.getParameter("paymentMethod");
+        String processedBy = (String) request.getSession().getAttribute("username");
+        String notes = request.getParameter("notes");
+        
+        if (processedBy == null) processedBy = "System";
+        
+        Map<String, Object> result = salesDAO.processPayment(invoiceId, amount, paymentMethod, processedBy, notes);
+        
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("success", result.get("success"));
+        responseData.put("message", result.get("message"));
+        
+        sendJsonResponse(response, responseData);
+    }
+    
+    private void updateOrderStatus(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException, SQLException {
+        
+        int orderId = Integer.parseInt(request.getParameter("orderId"));
+        String action = request.getParameter("action");
+        
+        Map<String, Object> result = salesDAO.updateSalesOrderStatus(orderId, action);
+        
+        Map<String, Object> responseData = new HashMap<>();
+        responseData.put("success", result.get("success"));
+        responseData.put("message", result.get("message"));
+        
+        sendJsonResponse(response, responseData);
+    }
+    
+    // ==================== HELPER METHODS ====================
+    
+    private List<Map<String, Object>> searchItemsWithStock(String searchTerm) throws SQLException {
+        List<Map<String, Object>> items = new ArrayList<>();
+        Connection conn = null;
+        
+        try {
+            conn = DatabaseConnection.getConnection();
+            
+            String sql = "SELECT DISTINCT ON (i.itemID) i.itemID, i.itemName, i.barcode, " +
+                        "i.unitPrice, i.unit, c.categoryName, " +
+                        "(SELECT COALESCE(SUM(s.quantity), 0) " +
+                        " FROM Stock s " +
+                        " WHERE s.itemID = i.itemID) as totalStock " +
+                        "FROM Item i " +
+                        "JOIN Category c ON i.categoryID = c.categoryID " +
+                        "WHERE i.isActive = true ";
+            
+            if (searchTerm != null && !searchTerm.trim().isEmpty()) {
+                sql += "AND (i.itemName ILIKE ? OR i.barcode ILIKE ?) ";
+            }
+            
+            sql += "ORDER BY i.itemID, i.itemName " +
+                  "LIMIT 20";
+            
+            PreparedStatement pstmt = conn.prepareStatement(sql);
+            if (searchTerm != null && !searchTerm.trim().isEmpty()) {
+                pstmt.setString(1, "%" + searchTerm + "%");
+                pstmt.setString(2, "%" + searchTerm + "%");
+            }
+            
+            ResultSet rs = pstmt.executeQuery();
+            
+            while (rs.next()) {
+                Map<String, Object> item = new HashMap<>();
+                item.put("itemID", rs.getInt("itemID"));
+                item.put("itemName", rs.getString("itemName"));
+                item.put("barcode", rs.getString("barcode"));
+                item.put("unitPrice", rs.getDouble("unitPrice"));
+                item.put("unit", rs.getString("unit"));
+                item.put("categoryName", rs.getString("categoryName"));
+                item.put("totalStock", rs.getInt("totalStock"));
+                items.add(item);
+            }
+            
+        } finally {
+            DatabaseConnection.closeConnection(conn);
         }
         
         return items;
     }
     
-    // ==================== CUSTOMER MANAGEMENT ====================
-    
-    private void routeCustomers(HttpServletRequest request, HttpServletResponse response,
-                               String pathInfo) throws ServletException, IOException {
-        if (pathInfo.equals("/customers") || pathInfo.equals("/customers/")) {
-            listCustomers(request, response);
-        } else if (pathInfo.equals("/customers/add")) {
-            request.getRequestDispatcher("/WEB-INF/views/sales/customers/add.jsp")
-                   .forward(request, response);
-        } else if (pathInfo.equals("/customers/edit")) {
-            showEditCustomer(request, response);
-        } else if (pathInfo.equals("/customers/view")) {
-            viewCustomer(request, response);
-        } else {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        }
-    }
-    
-    private void handleCustomerActions(HttpServletRequest request, HttpServletResponse response,
-                                      String action) throws ServletException, IOException {
-        if ("create".equals(action)) {
-            createCustomer(request, response);
-        } else if ("update".equals(action)) {
-            updateCustomer(request, response);
-        } else if ("delete".equals(action)) {
-            deleteCustomer(request, response);
-        } else {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
-        }
-    }
-    
-    private void listCustomers(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
+    private List<Map<String, Object>> getItemBatches(int itemId) throws SQLException {
+        List<Map<String, Object>> batches = new ArrayList<>();
+        Connection conn = null;
+        
         try {
-            String search = request.getParameter("search");
-            String type = request.getParameter("type");
-            String filter = request.getParameter("filter");
+            conn = DatabaseConnection.getConnection();
             
-            List<Customer> customers;
+            // Get batches with available stock across all locations
+            String sql = "SELECT b.batchID, b.batchNumber, b.expirationDate, " +
+                        "COALESCE(SUM(s.quantity), 0) as availableQuantity " +
+                        "FROM Batch b " +
+                        "LEFT JOIN Stock s ON b.batchID = s.batchID " +
+                        "WHERE b.itemID = ? AND b.expirationDate > CURRENT_DATE " +
+                        "GROUP BY b.batchID, b.batchNumber, b.expirationDate " +
+                        "HAVING COALESCE(SUM(s.quantity), 0) > 0 " +
+                        "ORDER BY b.expirationDate ASC";
             
-            if (search != null && !search.trim().isEmpty()) {
-                customers = salesDAO.searchCustomers(search);
-            } else if (type != null && !type.trim().isEmpty()) {
-                customers = salesDAO.getCustomersByType(type);
-            } else if ("inactive".equals(filter)) {
-                List<Customer> all = salesDAO.getAllCustomers();
-                customers = new ArrayList<>();
-                for (Customer c : all) {
-                    if (!c.isActive()) customers.add(c);
-                }
-            } else {
-                customers = salesDAO.getActiveCustomers();
+            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt.setInt(1, itemId);
+            ResultSet rs = pstmt.executeQuery();
+            
+            while (rs.next()) {
+                Map<String, Object> batch = new HashMap<>();
+                batch.put("batchID", rs.getInt("batchID"));
+                batch.put("batchNumber", rs.getString("batchNumber"));
+                batch.put("expiryDate", rs.getDate("expirationDate"));
+                batch.put("quantity", rs.getInt("availableQuantity"));
+                batches.add(batch);
             }
             
-            request.setAttribute("customers", customers);
-            request.setAttribute("search", search);
-            request.setAttribute("type", type);
-            request.setAttribute("filter", filter);
-            
-            request.getRequestDispatcher("/WEB-INF/views/sales/customers/list.jsp")
-                   .forward(request, response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            request.setAttribute("error", "Error loading customers: " + e.getMessage());
-            request.getRequestDispatcher("/WEB-INF/views/sales/customers/list.jsp")
-                   .forward(request, response);
+        } finally {
+            DatabaseConnection.closeConnection(conn);
         }
+        
+        return batches;
     }
     
-    private void showEditCustomer(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
+    private String getItemName(int itemId) throws SQLException {
+        Connection conn = null;
         try {
-            int customerID = Integer.parseInt(request.getParameter("id"));
-            Map<String, Object> result = salesDAO.getCustomerDetails(customerID);
+            conn = DatabaseConnection.getConnection();
+            String sql = "SELECT itemName FROM Item WHERE itemID = ?";
+            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt.setInt(1, itemId);
+            ResultSet rs = pstmt.executeQuery();
             
-            if ((boolean) result.get("success")) {
-                request.setAttribute("customer", result.get("customer"));
-                request.getRequestDispatcher("/WEB-INF/views/sales/customers/edit.jsp")
-                       .forward(request, response);
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers?error=" + result.get("message"));
+            if (rs.next()) {
+                return rs.getString("itemName");
             }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/customers?error=Invalid customer ID");
+        } finally {
+            DatabaseConnection.closeConnection(conn);
         }
+        return "Unknown Item";
     }
     
-    private void viewCustomer(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            int customerID = Integer.parseInt(request.getParameter("id"));
-            Map<String, Object> result = salesDAO.getCustomerDetails(customerID);
-            
-            if ((boolean) result.get("success")) {
-                request.setAttribute("details", result);
-                
-                List<SalesOrder> orders = salesDAO.getSalesOrdersByCustomer(customerID);
-                request.setAttribute("orders", orders);
-                
-                List<Invoice> invoices = salesDAO.getInvoicesByCustomer(customerID);
-                request.setAttribute("invoices", invoices);
-                
-                request.getRequestDispatcher("/WEB-INF/views/sales/customers/view.jsp")
-                       .forward(request, response);
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers?error=" + result.get("message"));
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/customers?error=Invalid customer ID");
-        }
+    private void sendJsonResponse(HttpServletResponse response, Object data) throws IOException {
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(gson.toJson(data));
     }
     
-    private void createCustomer(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            Map<String, Object> result = salesDAO.createCustomer(
-                request.getParameter("customerName"),
-                request.getParameter("contactPerson"),
-                request.getParameter("email"),
-                request.getParameter("phone"),
-                request.getParameter("address"),
-                request.getParameter("customerType"),
-                Double.parseDouble(request.getParameter("creditLimit")),
-                request.getParameter("paymentTerms")
-            );
-            
-            if ((boolean) result.get("success")) {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers?success=Customer created successfully");
-            } else {
-                request.setAttribute("error", result.get("message"));
-                request.getRequestDispatcher("/WEB-INF/views/sales/customers/add.jsp")
-                       .forward(request, response);
-            }
-        } catch (Exception e) {
-            request.setAttribute("error", "Error: " + e.getMessage());
-            request.getRequestDispatcher("/WEB-INF/views/sales/customers/add.jsp")
-                   .forward(request, response);
-        }
-    }
-    
-    private void updateCustomer(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
-        try {
-            int customerID = Integer.parseInt(request.getParameter("customerID"));
-            Map<String, Object> result = salesDAO.updateCustomer(
-                customerID,
-                request.getParameter("customerName"),
-                request.getParameter("contactPerson"),
-                request.getParameter("email"),
-                request.getParameter("phone"),
-                request.getParameter("address"),
-                request.getParameter("customerType"),
-                Double.parseDouble(request.getParameter("creditLimit")),
-                request.getParameter("paymentTerms")
-            );
-            
-            if ((boolean) result.get("success")) {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers/view?id=" + customerID + "&success=updated");
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers/edit?id=" + customerID + "&error=" + result.get("message"));
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/customers?error=Update failed");
-        }
-    }
-    
-    private void deleteCustomer(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
-        try {
-            int customerID = Integer.parseInt(request.getParameter("customerID"));
-            Map<String, Object> result = salesDAO.deactivateCustomer(customerID);
-            
-            if ((boolean) result.get("success")) {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers?success=Customer deactivated");
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/customers?error=" + result.get("message"));
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/customers?error=Delete failed");
-        }
-    }
-    
-    // ==================== ORDER MANAGEMENT ====================
-    
-    private void routeOrders(HttpServletRequest request, HttpServletResponse response,
-                            String pathInfo) throws ServletException, IOException {
-        if (pathInfo.equals("/orders") || pathInfo.equals("/orders/")) {
-            listOrders(request, response);
-        } else if (pathInfo.equals("/orders/view")) {
-            viewOrder(request, response);
-        } else {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        }
-    }
-    
-    private void handleOrderActions(HttpServletRequest request, HttpServletResponse response,
-                                   String action) throws IOException {
-        try {
-            int orderID = Integer.parseInt(request.getParameter("salesOrderID"));
-            Map<String, Object> result;
-            
-            if ("approve".equals(action)) {
-                result = salesDAO.updateSalesOrderStatus(orderID, "APPROVE");
-            } else if ("cancel".equals(action)) {
-                result = salesDAO.updateSalesOrderStatus(orderID, "CANCEL");
-            } else if ("complete".equals(action)) {
-                result = salesDAO.updateSalesOrderStatus(orderID, "COMPLETE");
-            } else if ("fulfill".equals(action)) {
-                int locationID = Integer.parseInt(request.getParameter("locationID"));
-                String destination = request.getParameter("destination");
-                result = salesDAO.fulfillSalesOrder(orderID, locationID, 
-                    getLoggedInUser(request), destination);
-            } else {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST);
-                return;
-            }
-            
-            String status = (boolean) result.get("success") ? "success" : "error";
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/orders/view?id=" + orderID + "&" + status + "=" + 
-                result.get("message"));
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/orders?error=Action failed");
-        }
-    }
-    
-    private void listOrders(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            String status = request.getParameter("status");
-            String customerIDStr = request.getParameter("customerID");
-            
-            List<SalesOrder> orders;
-            
-            if (status != null && !status.trim().isEmpty()) {
-                orders = salesDAO.getSalesOrdersByStatus(status);
-            } else if (customerIDStr != null && !customerIDStr.trim().isEmpty()) {
-                orders = salesDAO.getSalesOrdersByCustomer(Integer.parseInt(customerIDStr));
-            } else {
-                orders = salesDAO.getAllSalesOrders();
-            }
-            
-            request.setAttribute("orders", orders);
-            request.setAttribute("filterStatus", status);
-            
-            request.getRequestDispatcher("/WEB-INF/views/sales/orders/list.jsp")
-                   .forward(request, response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            request.setAttribute("error", "Error loading orders: " + e.getMessage());
-            request.getRequestDispatcher("/WEB-INF/views/sales/orders/list.jsp")
-                   .forward(request, response);
-        }
-    }
-    
-    private void viewOrder(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            int orderID = Integer.parseInt(request.getParameter("id"));
-            Map<String, Object> result = salesDAO.getSalesOrderDetails(orderID);
-            
-            if ((boolean) result.get("success")) {
-                request.setAttribute("details", result);
-                request.getRequestDispatcher("/WEB-INF/views/sales/orders/view.jsp")
-                       .forward(request, response);
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/orders?error=" + result.get("message"));
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/orders?error=Invalid order ID");
-        }
-    }
-    
-    // ==================== INVOICE MANAGEMENT ====================
-    
-    private void routeInvoices(HttpServletRequest request, HttpServletResponse response,
-                              String pathInfo) throws ServletException, IOException {
-        if (pathInfo.equals("/invoices") || pathInfo.equals("/invoices/")) {
-            listInvoices(request, response);
-        } else if (pathInfo.equals("/invoices/view")) {
-            viewInvoice(request, response);
-        } else {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        }
-    }
-    
-    private void handleInvoiceActions(HttpServletRequest request, HttpServletResponse response,
-                                     String action) throws IOException {
-        try {
-            if ("generate".equals(action)) {
-                int orderID = Integer.parseInt(request.getParameter("salesOrderID"));
-                int dueDays = Integer.parseInt(request.getParameter("dueDays"));
-                Map<String, Object> result = salesDAO.generateInvoice(orderID, dueDays);
-                
-                if ((boolean) result.get("success")) {
-                    int invoiceID = (int) result.get("invoiceID");
-                    response.sendRedirect(request.getContextPath() + 
-                        "/sales/invoices/view?id=" + invoiceID + "&success=generated");
-                } else {
-                    response.sendRedirect(request.getContextPath() + 
-                        "/sales/orders/view?id=" + orderID + "&error=" + result.get("message"));
-                }
-            } else if ("payment".equals(action)) {
-                int invoiceID = Integer.parseInt(request.getParameter("invoiceID"));
-                double amount = Double.parseDouble(request.getParameter("amount"));
-                Map<String, Object> result = salesDAO.processPayment(
-                    invoiceID, amount, request.getParameter("paymentMethod"),
-                    getLoggedInUser(request), request.getParameter("notes")
-                );
-                
-                String status = (boolean) result.get("success") ? "success" : "error";
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/invoices/view?id=" + invoiceID + "&" + status + "=" + 
-                    result.get("message"));
-            } else if ("fullPayment".equals(action)) {
-                int invoiceID = Integer.parseInt(request.getParameter("invoiceID"));
-                Map<String, Object> result = salesDAO.processFullPayment(
-                    invoiceID, request.getParameter("paymentMethod"),
-                    getLoggedInUser(request), request.getParameter("notes")
-                );
-                
-                String status = (boolean) result.get("success") ? "success" : "error";
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/invoices/view?id=" + invoiceID + "&" + status + "=" + 
-                    result.get("message"));
-            } else {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST);
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/invoices?error=Action failed");
-        }
-    }
-    
-    private void listInvoices(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            String status = request.getParameter("status");
-            String filter = request.getParameter("filter");
-            
-            List<Invoice> invoices;
-            
-            if ("overdue".equals(filter)) {
-                invoices = salesDAO.getOverdueInvoices();
-            } else if (status != null && !status.trim().isEmpty()) {
-                invoices = salesDAO.getInvoicesByStatus(status);
-            } else {
-                invoices = salesDAO.getAllInvoices();
-            }
-            
-            request.setAttribute("invoices", invoices);
-            request.setAttribute("filterStatus", status);
-            request.setAttribute("filter", filter);
-            
-            request.getRequestDispatcher("/WEB-INF/views/sales/invoices/list.jsp")
-                   .forward(request, response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            request.setAttribute("error", "Error loading invoices: " + e.getMessage());
-            request.getRequestDispatcher("/WEB-INF/views/sales/invoices/list.jsp")
-                   .forward(request, response);
-        }
-    }
-    
-    private void viewInvoice(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        try {
-            int invoiceID = Integer.parseInt(request.getParameter("id"));
-            Map<String, Object> result = salesDAO.getInvoiceDetails(invoiceID);
-            
-            if ((boolean) result.get("success")) {
-                request.setAttribute("details", result);
-                
-                List<Payment> payments = salesDAO.getPaymentHistory(invoiceID);
-                request.setAttribute("payments", payments);
-                
-                request.getRequestDispatcher("/WEB-INF/views/sales/invoices/view.jsp")
-                       .forward(request, response);
-            } else {
-                response.sendRedirect(request.getContextPath() + 
-                    "/sales/invoices?error=" + result.get("message"));
-            }
-        } catch (Exception e) {
-            response.sendRedirect(request.getContextPath() + 
-                "/sales/invoices?error=Invalid invoice ID");
-        }
-    }
-    
-    // ==================== JSON API ENDPOINTS ====================
-    
-    private void routeAPI(HttpServletRequest request, HttpServletResponse response,
-                         String pathInfo) throws IOException {
+    private void sendErrorResponse(HttpServletResponse response, String message, int statusCode) throws IOException {
+        response.setStatus(statusCode);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         
-        try {
-            if (pathInfo.equals("/api/customers")) {
-                apiSearchCustomers(request, response);
-            } else if (pathInfo.equals("/api/items")) {
-                apiSearchItems(request, response);
-            } else if (pathInfo.equals("/api/batches")) {
-                apiGetBatches(request, response);
-            } else if (pathInfo.equals("/api/credit-check")) {
-                apiCheckCredit(request, response);
-            } else {
-                response.sendError(HttpServletResponse.SC_NOT_FOUND);
-            }
-        } catch (Exception e) {
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            response.getWriter().write("{\"error\":\"" + e.getMessage() + "\"}");
-        }
+        Map<String, Object> error = new HashMap<>();
+        error.put("error", message);
+        error.put("status", statusCode);
+        
+        response.getWriter().write(gson.toJson(error));
     }
     
-    private void apiSearchCustomers(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        String query = request.getParameter("q");
-        List<Customer> customers;
-        
-        if (query != null && !query.trim().isEmpty()) {
-            customers = salesDAO.searchCustomers(query);
-        } else {
-            customers = salesDAO.getActiveCustomers();
-        }
-        
-        if (customers.size() > 20) {
-            customers = customers.subList(0, 20);
-        }
-        
-        response.getWriter().write(gson.toJson(customers));
-    }
-    
-    private void apiSearchItems(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        String query = request.getParameter("q");
-        List<Item> items = itemDAO.searchItems(query);
-        
-        if (items.size() > 20) {
-            items = items.subList(0, 20);
-        }
-        
-        response.getWriter().write(gson.toJson(items));
-    }
-    
-    private void apiGetBatches(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        int itemID = Integer.parseInt(request.getParameter("itemID"));
-        List<Map<String, Object>> batches = (List<Map<String, Object>>) batchDao.getBatchesByItem(itemID);
-        response.getWriter().write(gson.toJson(batches));
-    }
-    
-    private void apiCheckCredit(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        int customerID = Integer.parseInt(request.getParameter("customerID"));
-        double amount = Double.parseDouble(request.getParameter("amount"));
-        Map<String, Object> result = salesDAO.validateCustomerCredit(customerID, amount);
-        response.getWriter().write(gson.toJson(result));
+    private void handleError(HttpServletResponse response, Exception ex) throws IOException {
+        ex.printStackTrace();
+        sendErrorResponse(response, "Internal server error: " + ex.getMessage(), 500);
     }
 }

@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.*, java.util.*, java.text.*" %>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -345,7 +346,7 @@
         
         .customer-info {
             padding: 20px;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            background: var(--primary);
             border-radius: 12px;
             color: white;
         }
@@ -445,13 +446,13 @@
             box-shadow: 0 6px 20px rgba(44, 95, 93, 0.3);
         }
         
-        .checkout-btn:hover {
+        .checkout-btn:hover:not(:disabled) {
             background: var(--primary-light);
             transform: translateY(-2px);
             box-shadow: 0 8px 24px rgba(44, 95, 93, 0.4);
         }
         
-        .checkout-btn:active {
+        .checkout-btn:active:not(:disabled) {
             transform: translateY(0);
         }
         
@@ -460,6 +461,7 @@
             cursor: not-allowed;
             transform: none;
             box-shadow: none;
+            opacity: 0.6;
         }
         
         /* ALERTS */
@@ -502,6 +504,48 @@
             color: var(--warning);
         }
         
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+        }
+        
+        /* MODAL */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+        
+        .modal-content {
+            background: var(--surface);
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+        
         /* RESPONSIVE */
         @media (max-width: 1200px) {
             .pos-container {
@@ -530,7 +574,7 @@
     <div class="pos-container">
         <!-- LEFT PANEL -->
         <div class="left-panel">
-            <!-- Alerts -->
+            <!-- Success/Error Messages -->
             <% if (request.getParameter("success") != null) { %>
                 <div class="alert alert-success">
                     <span style="font-size: 20px;">✓</span>
@@ -560,9 +604,10 @@
                         <span class="search-icon">🔍</span>
                         <div id="customerSuggestions" class="suggestions-list"></div>
                     </div>
-                    <button type="button" class="btn btn-secondary" onclick="showAddCustomerModal()">
+                    <a href="${pageContext.request.contextPath}/customers/add" 
+                       class="btn btn-secondary" target="_blank">
                         + New
-                    </button>
+                    </a>
                 </div>
             </div>
             
@@ -576,7 +621,7 @@
                         <input type="text" 
                                id="itemSearch" 
                                class="search-input" 
-                               placeholder="Search items by name, barcode, or category..." 
+                               placeholder="Search items by name or barcode..." 
                                autocomplete="off">
                         <span class="search-icon">🔍</span>
                         <div id="itemSuggestions" class="suggestions-list"></div>
@@ -665,10 +710,46 @@
         </div>
     </div>
     
+    <!-- Success Modal -->
+    <div id="successModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeSuccessModal()">×</button>
+            <div style="text-align: center; padding: 40px 20px;">
+                <div style="font-size: 64px; color: var(--success); margin-bottom: 20px;">✓</div>
+                <h2 style="color: var(--primary); margin-bottom: 16px;">Sale Completed Successfully!</h2>
+                <p style="color: var(--text-muted); margin-bottom: 24px;" id="successMessage"></p>
+                <div style="display: flex; gap: 12px; justify-content: center;">
+                    <button class="btn btn-primary" onclick="printReceipt()">
+                        📄 Print Receipt
+                    </button>
+                    <button class="btn btn-outline" onclick="newSale()">
+                        🛒 New Sale
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Error Modal -->
+    <div id="errorModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeErrorModal()">×</button>
+            <div style="text-align: center; padding: 40px 20px;">
+                <div style="font-size: 64px; color: var(--error); margin-bottom: 20px;">✕</div>
+                <h2 style="color: var(--error); margin-bottom: 16px;">Error Processing Order</h2>
+                <p style="color: var(--text-muted); margin-bottom: 24px;" id="errorMessage"></p>
+                <button class="btn btn-primary" onclick="closeErrorModal()">
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
+    
     <script>
         // Global state
         let selectedCustomer = null;
         let cart = [];
+        let currentOrderId = null;
         
         // Customer search with debouncing
         let customerSearchTimeout;
@@ -681,7 +762,7 @@
                 return;
             }
             
-            customerSearchTimeout = setTimeout(() => {
+            customerSearchTimeout = setTimeout(function() {
                 searchCustomers(query);
             }, 300);
         });
@@ -697,130 +778,229 @@
                 return;
             }
             
-            itemSearchTimeout = setTimeout(() => {
+            itemSearchTimeout = setTimeout(function() {
                 searchItems(query);
             }, 300);
         });
         
         // Search customers via API
         function searchCustomers(query) {
-            fetch('${pageContext.request.contextPath}/sales/api/customers?q=' + encodeURIComponent(query))
-                .then(res => res.json())
-                .then(customers => {
+            const url = '${pageContext.request.contextPath}/sales/api/customers?q=' + encodeURIComponent(query);
+            
+            fetch(url)
+                .then(function(res) {
+                    if (!res.ok) throw new Error('Network response was not ok');
+                    return res.json();
+                })
+                .then(function(customers) {
                     displayCustomerSuggestions(customers);
                 })
-                .catch(err => console.error('Error searching customers:', err));
+                .catch(function(err) {
+                    console.error('Error searching customers:', err);
+                    const container = document.getElementById('customerSuggestions');
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading customers</div>';
+                    container.classList.add('active');
+                });
         }
         
         // Display customer suggestions
         function displayCustomerSuggestions(customers) {
             const container = document.getElementById('customerSuggestions');
             
-            if (customers.length === 0) {
+            if (!customers || customers.length === 0) {
                 container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">No customers found</div>';
                 container.classList.add('active');
                 return;
             }
             
-            container.innerHTML = customers.map(customer => `
-                <div class="suggestion-item" onclick='selectCustomer(${JSON.stringify(customer)})'>
-                    <div class="suggestion-name">
-                        ${customer.customerName}
-                        ${customer.isActive ? '<span class="badge badge-success">Active</span>' : ''}
-                    </div>
-                    <div class="suggestion-meta">
-                        ${customer.customerType} • ${customer.phone} • Credit: $${customer.creditLimit}
-                    </div>
-                </div>
-            `).join('');
+            let html = '';
+            for (let customer of customers) {
+                const name = escapeHtml(customer.customerName || 'Unknown');
+                const type = escapeHtml(customer.customerType || 'N/A');
+                const phone = escapeHtml(customer.phone || 'N/A');
+                const credit = customer.creditLimit != null ? customer.creditLimit.toFixed(2) : '0.00';
+                const active = customer.active != null ? customer.active : true;
+                const availableCredit = customer.availableCredit != null ? customer.availableCredit.toFixed(2) : credit;
+                
+                html += '<div class="suggestion-item" onclick="selectCustomer(' + 
+                        JSON.stringify(customer).replace(/"/g, '&quot;') + ')">' +
+                        '<div class="suggestion-name">' + name;
+                
+                if (active) {
+                    html += '<span class="badge badge-success">Active</span>';
+                }
+                
+                html += '</div>' +
+                        '<div class="suggestion-meta">' + type + ' • ' + phone + ' • Available Credit: $' + availableCredit + '</div>' +
+                        '</div>';
+            }
             
+            container.innerHTML = html;
             container.classList.add('active');
         }
         
         // Select customer
         function selectCustomer(customer) {
             selectedCustomer = customer;
-            document.getElementById('customerSearch').value = customer.customerName;
+            document.getElementById('customerSearch').value = customer.customerName || 'Unknown';
             document.getElementById('customerSuggestions').classList.remove('active');
             
             // Update display
             document.getElementById('customerInfoDisplay').style.display = 'block';
             document.getElementById('noCustomerWarning').style.display = 'none';
-            document.getElementById('selectedCustomerName').textContent = customer.customerName;
-            //document.getElementById('selectedCustomerType').textContent = customer.customerType;
-          //  document.getElementById('selectedCustomerPhone').textContent = '📞 ' + customer.phone;
-            //document.getElementById('selectedCustomerCredit').textContent = '💳 Credit Limit: $' + customer.creditLimit;
+            document.getElementById('selectedCustomerName').textContent = customer.customerName || 'Unknown';
+            document.getElementById('selectedCustomerType').textContent = customer.customerType || 'N/A';
+            document.getElementById('selectedCustomerPhone').textContent = '📞 ' + (customer.phone || 'N/A');
+            
+            const credit = customer.creditLimit != null ? customer.creditLimit.toFixed(2) : '0.00';
+            const availableCredit = customer.availableCredit != null ? customer.availableCredit.toFixed(2) : credit;
+            document.getElementById('selectedCustomerCredit').textContent = '💳 Available Credit: $' + availableCredit;
             
             updateCheckoutButton();
         }
         
         // Search items via API
         function searchItems(query) {
-            fetch('${pageContext.request.contextPath}/sales/api/items?q=' + encodeURIComponent(query))
-                .then(res => res.json())
-                .then(items => {
+            const url = '${pageContext.request.contextPath}/sales/api/items?q=' + encodeURIComponent(query);
+            
+            fetch(url)
+                .then(function(res) {
+                    if (!res.ok) throw new Error('Network response was not ok');
+                    return res.json();
+                })
+                .then(function(items) {
                     displayItemSuggestions(items);
                 })
-                .catch(err => console.error('Error searching items:', err));
+                .catch(function(err) {
+                    console.error('Error searching items:', err);
+                    const container = document.getElementById('itemSuggestions');
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading items</div>';
+                    container.classList.add('active');
+                });
         }
         
         // Display item suggestions
         function displayItemSuggestions(items) {
             const container = document.getElementById('itemSuggestions');
             
-            if (items.length === 0) {
+            if (!items || items.length === 0) {
                 container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">No items found</div>';
                 container.classList.add('active');
                 return;
             }
             
-            container.innerHTML = items.map(item => {
-                const stockStatus = item.currentStock <= 0 ? 'OUT' : 
-                                   item.currentStock <= item.reorderLevel ? 'LOW' : 'OK';
-                const stockColor = stockStatus === 'OUT' ? 'var(--error)' : 
-                                  stockStatus === 'LOW' ? 'var(--warning)' : 'var(--success)';
+            let html = '';
+            for (let item of items) {
+                const name = escapeHtml(item.itemName || 'Unknown Item');
+                const price = item.unitPrice != null ? item.unitPrice.toFixed(2) : '0.00';
+                const unit = escapeHtml(item.unit || 'unit');
+                const barcode = escapeHtml(item.barcode || 'N/A');
+                const stock = item.totalStock || 0;
                 
-                return `
-                    <div class="suggestion-item" onclick='addItemToCart(${JSON.stringify(item)})'>
-                        <div class="suggestion-name">
-                            ${item.itemName}
-                            <span style="color: ${stockColor}; font-weight: 600; margin-left: 8px;">
-                                Stock: ${item.currentStock}
-                            </span>
-                        </div>
-                        <div class="suggestion-meta">
-                            ${item.categoryName} • $${item.unitPrice} • ${item.unit}
-                        </div>
-                    </div>
-                `;
-            }).join('');
+                html += '<div class="suggestion-item" onclick="loadItemBatches(' + 
+                        JSON.stringify(item).replace(/"/g, '&quot;') + ')">' +
+                        '<div class="suggestion-name">' + name + '</div>' +
+                        '<div class="suggestion-meta">$' + price + ' per ' + unit + 
+                        ' • Barcode: ' + barcode + 
+                        ' • Stock: ' + stock + '</div>' +
+                        '</div>';
+            }
             
+            container.innerHTML = html;
             container.classList.add('active');
         }
         
-        // Add item to cart
-        function addItemToCart(item) {
-            if (item.currentStock <= 0) {
-                alert('This item is out of stock!');
+        // Load batches for selected item
+        function loadItemBatches(item) {
+            const container = document.getElementById('itemSuggestions');
+            container.innerHTML = '<div class="loading">Loading batches...</div>';
+            container.classList.add('active');
+            
+            const url = '${pageContext.request.contextPath}/sales/api/batches?itemID=' + item.itemID;
+            
+            fetch(url)
+                .then(function(res) {
+                    if (!res.ok) throw new Error('Failed to load batches');
+                    return res.json();
+                })
+                .then(function(batches) {
+                    if (!batches || batches.length === 0) {
+                        container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">No batches available</div>';
+                        container.classList.add('active');
+                        return;
+                    }
+                    
+                    // Show batch selection
+                    showBatchSelection(item, batches);
+                })
+                .catch(function(err) {
+                    console.error('Error loading batches:', err);
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading batches</div>';
+                    container.classList.add('active');
+                });
+        }
+        
+        // Show batch selection dialog
+        function showBatchSelection(item, batches) {
+            const container = document.getElementById('itemSuggestions');
+            
+            let html = '<div style="padding: 12px 16px; background: var(--primary); color: white; font-weight: 600;">Select Batch for ' + escapeHtml(item.itemName) + '</div>';
+            
+            for (let batch of batches) {
+                const batchNum = escapeHtml(batch.batchNumber || 'Batch ' + batch.batchID);
+                const expiry = batch.expirationDate || 'N/A';
+                const qty = batch.quantity || 0;
+                
+                html += '<div class="suggestion-item" onclick="addItemToCart(' + 
+                        JSON.stringify(item).replace(/"/g, '&quot;') + ', ' + 
+                        JSON.stringify(batch).replace(/"/g, '&quot;') + ')">' +
+                        '<div class="suggestion-name">' + batchNum +
+                        '<span style="color: var(--success); font-weight: 600; margin-left: 8px;">Qty: ' + qty + '</span>' +
+                        '</div>' +
+                        '<div class="suggestion-meta">Expires: ' + expiry + '</div>' +
+                        '</div>';
+            }
+            
+            container.innerHTML = html;
+            container.classList.add('active');
+        }
+        
+        // Add item to cart with selected batch
+        function addItemToCart(item, batch) {
+            const maxQty = batch.quantity || 0;
+            
+            if (maxQty <= 0) {
+                alert('This batch is out of stock!');
                 return;
             }
             
-            // Check if item already in cart
-            const existingIndex = cart.findIndex(ci => ci.itemID === item.itemID && ci.batchID === item.batchID);
+            // Check if item+batch combo already in cart
+            let existingIndex = -1;
+            for (let i = 0; i < cart.length; i++) {
+                if (cart[i].itemID === item.itemID && cart[i].batchID === batch.batchID) {
+                    existingIndex = i;
+                    break;
+                }
+            }
             
             if (existingIndex >= 0) {
-                // Increase quantity
-                cart[existingIndex].quantity++;
+                // Increase quantity if not exceeding stock
+                if (cart[existingIndex].quantity < maxQty) {
+                    cart[existingIndex].quantity++;
+                } else {
+                    alert('Cannot add more - maximum stock reached!');
+                    return;
+                }
             } else {
                 // Add new item
                 cart.push({
                     itemID: item.itemID,
-                    batchID: item.batchID,
-                    itemName: item.itemName,
-                    batchNumber: item.batchNumber || 'BATCH-' + item.batchID,
-                    unitPrice: item.unitPrice,
+                    batchID: batch.batchID,
+                    itemName: item.itemName || 'Unknown Item',
+                    batchNumber: batch.batchNumber || 'Batch-' + batch.batchID,
+                    unitPrice: item.unitPrice || 0,
                     quantity: 1,
-                    maxStock: item.currentStock
+                    maxStock: maxQty
                 });
             }
             
@@ -837,37 +1017,36 @@
             const countEl = document.getElementById('cartCount');
             
             if (cart.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-cart">
-                        <div class="empty-cart-icon">🛒</div>
-                        <p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Cart is empty</p>
-                        <p style="font-size: 14px;">Search and add items to begin transaction</p>
-                    </div>
-                `;
+                container.innerHTML = '<div class="empty-cart">' +
+                    '<div class="empty-cart-icon">🛒</div>' +
+                    '<p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Cart is empty</p>' +
+                    '<p style="font-size: 14px;">Search and add items to begin transaction</p>' +
+                    '</div>';
                 countEl.textContent = '0 items';
                 return;
             }
             
-            container.innerHTML = cart.map((item, index) => `
-                <div class="cart-item">
-                    <div class="cart-item-info">
-                        <div class="cart-item-name">${item.itemName}</div>
-                        <div class="cart-item-batch">Batch: ${item.batchNumber}</div>
-                        <div class="cart-item-stock">Available: ${item.maxStock} units</div>
-                    </div>
-                    <input type="number" 
-                           class="qty-input" 
-                           value="${item.quantity}" 
-                           min="1" 
-                           max="${item.maxStock}"
-                           onchange="updateQuantity(${index}, this.value)">
-                    <div class="price-display">$${item.unitPrice}</div>
-                    <div class="price-display">$${(item.quantity * item.unitPrice)}</div>
-                    <button class="remove-btn" onclick="removeFromCart(${index})">×</button>
-                </div>
-            `).join('');
+            let html = '';
+            let totalItems = 0;
             
-            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            for (let i = 0; i < cart.length; i++) {
+                const item = cart[i];
+                totalItems += item.quantity;
+                
+                html += '<div class="cart-item">' +
+                    '<div class="cart-item-info">' +
+                    '<div class="cart-item-name">' + escapeHtml(item.itemName) + '</div>' +
+                    '<div class="cart-item-batch">Batch: ' + escapeHtml(item.batchNumber) + '</div>' +
+                    '<div class="cart-item-stock">Available: ' + item.maxStock + ' units</div>' +
+                    '</div>' +
+                    '<input type="number" class="qty-input" value="' + item.quantity + '" min="1" max="' + item.maxStock + '" onchange="updateQuantity(' + i + ', this.value)">' +
+                    '<div class="price-display">$' + item.unitPrice.toFixed(2) + '</div>' +
+                    '<div class="price-display">$' + (item.quantity * item.unitPrice).toFixed(2) + '</div>' +
+                    '<button class="remove-btn" onclick="removeFromCart(' + i + ')">×</button>' +
+                    '</div>';
+            }
+            
+            container.innerHTML = html;
             countEl.textContent = totalItems + ' item' + (totalItems !== 1 ? 's' : '');
             
             updateCheckoutButton();
@@ -876,7 +1055,7 @@
         // Update quantity
         function updateQuantity(index, newQty) {
             const qty = parseInt(newQty);
-            if (qty < 1) {
+            if (isNaN(qty) || qty < 1) {
                 cart[index].quantity = 1;
             } else if (qty > cart[index].maxStock) {
                 alert('Quantity exceeds available stock!');
@@ -890,22 +1069,28 @@
         
         // Remove from cart
         function removeFromCart(index) {
-            cart.splice(index, 1);
-            renderCart();
-            updateTotals();
+            if (confirm('Remove this item from cart?')) {
+                cart.splice(index, 1);
+                renderCart();
+                updateTotals();
+            }
         }
         
         // Update totals
         function updateTotals() {
-            const subtotal = cart.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+            let subtotal = 0;
+            for (let item of cart) {
+                subtotal += item.quantity * item.unitPrice;
+            }
+            
             const taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
             const tax = subtotal * (taxRate / 100);
             const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
             const grandTotal = subtotal + tax - discount;
             
-            document.getElementById('subtotalDisplay').textContent = '$' + subtotal;
-            document.getElementById('taxDisplay').textContent = '$' + tax;
-            document.getElementById('grandTotalDisplay').textContent = '$' + grandTotal;
+            document.getElementById('subtotalDisplay').textContent = '$' + subtotal.toFixed(2);
+            document.getElementById('taxDisplay').textContent = '$' + tax.toFixed(2);
+            document.getElementById('grandTotalDisplay').textContent = '$' + Math.max(0, grandTotal).toFixed(2);
         }
         
         // Update checkout button state
@@ -926,44 +1111,162 @@
                 return;
             }
             
+            // Prepare order items in the exact format SalesDAO expects
+            const orderItems = cart.map(item => ({
+                itemID: item.itemID,
+                batchID: item.batchID,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                discount: 0.0
+            }));
+            
             // Prepare order data
             const orderData = {
                 customerID: selectedCustomer.customerID,
                 deliveryDate: document.getElementById('deliveryDate').value,
-                taxRate: parseFloat(document.getElementById('taxRate').value) / 100,
+                taxRate: parseFloat(document.getElementById('taxRate').value),
                 discountAmount: parseFloat(document.getElementById('discountAmount').value) || 0,
                 notes: document.getElementById('notes').value,
-                orderItems: JSON.stringify(cart),
-                autoApprove: 'true',
-                generateInvoice: 'false',
-                dueDays: '30'
+                orderItems: JSON.stringify(orderItems),
+                autoApprove: 'true'
             };
             
-            // Create form and submit
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '${pageContext.request.contextPath}/sales/order';
+            // Validate data
+            if (!orderData.customerID) {
+                alert('Invalid customer selected!');
+                return;
+            }
             
+            // Disable checkout button and show loading
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            checkoutBtn.disabled = true;
+            const originalText = checkoutBtn.textContent;
+            checkoutBtn.textContent = 'Processing...';
+            
+            // Send order to server
+            const formData = new FormData();
             Object.keys(orderData).forEach(key => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = key;
-                input.value = orderData[key];
-                form.appendChild(input);
+                if (orderData[key] !== null && orderData[key] !== undefined) {
+                    formData.append(key, orderData[key]);
+                }
             });
             
-            document.body.appendChild(form);
-            form.submit();
+            fetch('${pageContext.request.contextPath}/sales/order', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(result => {
+                if (result.success) {
+                    currentOrderId = result.orderID;
+                    const totalAmount = result.totalAmount || 0;
+                    document.getElementById('successMessage').textContent = 
+                        'Order #' + result.orderID + ' created successfully! Total: $' + totalAmount.toFixed(2);
+                    document.getElementById('successModal').style.display = 'flex';
+                    
+                    // Clear cart
+                    cart = [];
+                    selectedCustomer = null;
+                    renderCart();
+                    updateTotals();
+                    
+                    // Reset form
+                    document.getElementById('customerSearch').value = '';
+                    document.getElementById('customerInfoDisplay').style.display = 'none';
+                    document.getElementById('noCustomerWarning').style.display = 'block';
+                    document.getElementById('taxRate').value = '0';
+                    document.getElementById('discountAmount').value = '0';
+                    document.getElementById('deliveryDate').value = '';
+                    document.getElementById('notes').value = '';
+                    
+                } else {
+                    document.getElementById('errorMessage').textContent = result.message || 'Unknown error occurred';
+                    document.getElementById('errorModal').style.display = 'flex';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.getElementById('errorMessage').textContent = 'Error processing order. Please try again.';
+                document.getElementById('errorModal').style.display = 'flex';
+            })
+            .finally(() => {
+                checkoutBtn.disabled = false;
+                checkoutBtn.textContent = originalText;
+            });
+        }
+        
+        // Close success modal
+        function closeSuccessModal() {
+            document.getElementById('successModal').style.display = 'none';
+        }
+        
+        // Close error modal
+        function closeErrorModal() {
+            document.getElementById('errorModal').style.display = 'none';
+        }
+        
+        // Print receipt
+        function printReceipt() {
+            if (currentOrderId) {
+                window.open('${pageContext.request.contextPath}/sales/receipt?orderId=' + currentOrderId, '_blank');
+            }
+            closeSuccessModal();
+        }
+        
+        // Start new sale
+        function newSale() {
+            closeSuccessModal();
+            // Cart already cleared, just need to reset customer
+            document.getElementById('customerSearch').value = '';
+            document.getElementById('customerInfoDisplay').style.display = 'none';
+            document.getElementById('noCustomerWarning').style.display = 'block';
         }
         
         // Close dropdowns when clicking outside
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.search-wrapper')) {
-                document.querySelectorAll('.suggestions-list').forEach(list => {
+                document.querySelectorAll('.suggestions-list').forEach(function(list) {
                     list.classList.remove('active');
                 });
             }
         });
+        
+        // Initialize with current date for delivery date
+        document.addEventListener('DOMContentLoaded', function() {
+            const today = new Date().toISOString().split('T')[0];
+            const deliveryDateInput = document.getElementById('deliveryDate');
+            if (deliveryDateInput) {
+                deliveryDateInput.value = today;
+                deliveryDateInput.min = today;
+            }
+            
+            // Check for success/error messages in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.has('success')) {
+                alert('Success: ' + urlParams.get('success'));
+            }
+            if (urlParams.has('error')) {
+                alert('Error: ' + urlParams.get('error'));
+            }
+        });
+        
+        // Helper for safe HTML
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
     </script>
 </body>
 </html>
