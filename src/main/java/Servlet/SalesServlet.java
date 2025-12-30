@@ -374,131 +374,313 @@ public class SalesServlet extends HttpServlet {
     private void viewSalesOrder(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int orderId = Integer.parseInt(request.getParameter("id"));
-        Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+        String orderIdStr = request.getParameter("id");
+        if (orderIdStr == null || orderIdStr.trim().isEmpty()) {
+            // Redirect to list if no ID provided
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+            return;
+        }
         
-        request.setAttribute("orderDetails", orderDetails);
-        
-        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_details.jsp");
-        dispatcher.forward(request, response);
+        try {
+            int orderId = Integer.parseInt(orderIdStr);
+            Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+            
+            if (orderDetails == null || !(boolean) orderDetails.get("success")) {
+                request.setAttribute("error", "Order not found");
+                response.sendRedirect(request.getContextPath() + "/sales/list");
+                return;
+            }
+            
+            // Get invoice if exists
+            Connection conn = null;
+            Invoice invoice = null;
+            try {
+                conn = DatabaseConnection.getConnection();
+                invoice = Invoice.findBySalesOrder(conn, orderId);
+            } finally {
+                DatabaseConnection.closeConnection(conn);
+            }
+            
+            request.setAttribute("orderDetails", orderDetails);
+            request.setAttribute("invoice", invoice);
+            
+            RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_details.jsp");
+            dispatcher.forward(request, response);
+            
+        } catch (NumberFormatException e) {
+            request.setAttribute("error", "Invalid order ID format");
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+        }
     }
     
     private void listSalesOrders(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        String status = request.getParameter("status");
-        String customerId = request.getParameter("customerId");
-        String startDate = request.getParameter("startDate");
-        String endDate = request.getParameter("endDate");
-        
-        List<SalesOrder> orders;
-        
-        if (status != null && !status.isEmpty()) {
-            orders = salesDAO.getSalesOrdersByStatus(status);
-        } else if (customerId != null && !customerId.isEmpty()) {
-            orders = salesDAO.getSalesOrdersByCustomer(Integer.parseInt(customerId));
-        } else if (startDate != null && endDate != null && !startDate.isEmpty() && !endDate.isEmpty()) {
-            java.sql.Date start = java.sql.Date.valueOf(startDate);
-            java.sql.Date end = java.sql.Date.valueOf(endDate);
-            orders = salesDAO.getSalesOrdersByDateRange(start, end);
-        } else {
-            orders = salesDAO.getAllSalesOrders();
+        try {
+            String status = request.getParameter("status");
+            String customerId = request.getParameter("customerId");
+            String startDate = request.getParameter("startDate");
+            String endDate = request.getParameter("endDate");
+            
+            List<SalesOrder> orders = new ArrayList<>();
+            
+            // Get customers for filter dropdown
+            List<Customer> customers = customerDAO.getAllActiveCustomers();
+            request.setAttribute("customers", customers);
+            
+            Connection conn = null;
+            try {
+                conn = DatabaseConnection.getConnection();
+                
+                // Build SQL query based on filters
+                StringBuilder sql = new StringBuilder(
+                    "SELECT so.*, c.customerName, c.customerType " +
+                    "FROM SalesOrder so " +
+                    "JOIN Customer c ON so.customerID = c.customerID " +
+                    "WHERE 1=1 "
+                );
+                
+                List<Object> params = new ArrayList<>();
+                
+                if (status != null && !status.trim().isEmpty()) {
+                    sql.append("AND so.status = ? ");
+                    params.add(status);
+                }
+                
+                if (customerId != null && !customerId.trim().isEmpty()) {
+                    sql.append("AND so.customerID = ? ");
+                    params.add(Integer.parseInt(customerId));
+                }
+                
+                if (startDate != null && !startDate.trim().isEmpty() && 
+                    endDate != null && !endDate.trim().isEmpty()) {
+                    sql.append("AND so.orderDate BETWEEN ? AND ? ");
+                    params.add(java.sql.Date.valueOf(startDate));
+                    params.add(java.sql.Date.valueOf(endDate));
+                }
+                
+                sql.append("ORDER BY so.orderDate DESC");
+                
+                PreparedStatement pstmt = conn.prepareStatement(sql.toString());
+                
+                // Set parameters
+                for (int i = 0; i < params.size(); i++) {
+                    pstmt.setObject(i + 1, params.get(i));
+                }
+                
+                ResultSet rs = pstmt.executeQuery();
+                
+                while (rs.next()) {
+                    SalesOrder order = new SalesOrder();
+                    order.setSalesOrderID(rs.getInt("salesOrderID"));
+                    order.setCustomerID(rs.getInt("customerID"));
+                    order.setOrderDate(rs.getTimestamp("orderDate"));
+                    order.setDeliveryDate(rs.getDate("deliveryDate"));
+                    order.setSubtotal(rs.getDouble("subtotal"));
+                    order.setTax(rs.getDouble("tax"));
+                    order.setDiscount(rs.getDouble("discount"));
+                    order.setTotalAmount(rs.getDouble("totalAmount"));
+                    order.setStatus(rs.getString("status"));
+                    order.setCreatedBy(rs.getString("createdBy"));
+                    order.setNotes(rs.getString("notes"));
+                    
+                    orders.add(order);
+                }
+                
+            } finally {
+                DatabaseConnection.closeConnection(conn);
+            }
+            
+            // Get item counts for each order
+            Map<Integer, Integer> itemCounts = new HashMap<>();
+            try {
+                conn = DatabaseConnection.getConnection();
+                for (SalesOrder order : orders) {
+                    String countSql = "SELECT COUNT(*) as itemCount FROM SalesOrderItem WHERE salesOrderID = ?";
+                    PreparedStatement pstmt = conn.prepareStatement(countSql);
+                    pstmt.setInt(1, order.getSalesOrderID());
+                    ResultSet rs = pstmt.executeQuery();
+                    if (rs.next()) {
+                        itemCounts.put(order.getSalesOrderID(), rs.getInt("itemCount"));
+                    }
+                }
+            } finally {
+                DatabaseConnection.closeConnection(conn);
+            }
+            
+            request.setAttribute("orders", orders);
+            request.setAttribute("itemCounts", itemCounts);
+            
+            RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_list.jsp");
+            dispatcher.forward(request, response);
+            
+        } catch (Exception e) {
+            e.printStackTrace();
+            request.setAttribute("error", "Error loading orders: " + e.getMessage());
+            
+            // Still show the page with empty orders
+            request.setAttribute("orders", new ArrayList<SalesOrder>());
+            request.setAttribute("customers", new ArrayList<Customer>());
+            
+            RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_list.jsp");
+            dispatcher.forward(request, response);
         }
-        
-        // Get customers for filter dropdown
-        List<Customer> customers = customerDAO.getAllActiveCustomers();
-        
-        request.setAttribute("orders", orders);
-        request.setAttribute("customers", customers);
-        
-        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_list.jsp");
-        dispatcher.forward(request, response);
     }
     
     private void generateInvoice(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int orderId = Integer.parseInt(request.getParameter("orderId"));
-        
-        Map<String, Object> invoiceResult = salesDAO.generateInvoice(orderId, 30);
-        
-        HttpSession session = request.getSession();
-        if ((boolean) invoiceResult.get("success")) {
-            session.setAttribute("success", "Invoice generated successfully!");
-        } else {
-            session.setAttribute("error", invoiceResult.get("message"));
+        String orderIdStr = request.getParameter("orderId");
+        if (orderIdStr == null || orderIdStr.trim().isEmpty()) {
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+            return;
         }
         
-        response.sendRedirect(request.getContextPath() + "/sales/order/view?id=" + orderId);
+        try {
+            int orderId = Integer.parseInt(orderIdStr);
+            Map<String, Object> invoiceResult = salesDAO.generateInvoice(orderId, 30);
+            
+            HttpSession session = request.getSession();
+            if ((boolean) invoiceResult.get("success")) {
+                session.setAttribute("success", "Invoice generated successfully!");
+            } else {
+                session.setAttribute("error", invoiceResult.get("message"));
+            }
+            
+            response.sendRedirect(request.getContextPath() + "/sales/order/view?id=" + orderId);
+            
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+        }
     }
     
     private void generateReceipt(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int orderId = Integer.parseInt(request.getParameter("orderId"));
-        Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+        String orderIdStr = request.getParameter("orderId");
+        if (orderIdStr == null || orderIdStr.trim().isEmpty()) {
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+            return;
+        }
         
-        request.setAttribute("orderDetails", orderDetails);
-        
-        RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/receipt.jsp");
-        dispatcher.forward(request, response);
+        try {
+            int orderId = Integer.parseInt(orderIdStr);
+            Map<String, Object> orderDetails = salesDAO.getSalesOrderDetails(orderId);
+            
+            if (orderDetails == null || !(boolean) orderDetails.get("success")) {
+                response.sendRedirect(request.getContextPath() + "/sales/list");
+                return;
+            }
+            
+            request.setAttribute("orderDetails", orderDetails);
+            
+            RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/receipt.jsp");
+            dispatcher.forward(request, response);
+            
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/sales/list");
+        }
     }
     
     private void fulfillOrder(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int orderId = Integer.parseInt(request.getParameter("orderId"));
-        int locationId = Integer.parseInt(request.getParameter("locationId"));
-        String dispatchedBy = request.getParameter("dispatchedBy");
-        String destination = request.getParameter("destination");
+        String orderIdStr = request.getParameter("orderId");
+        String locationIdStr = request.getParameter("locationId");
         
-        if (dispatchedBy == null || dispatchedBy.isEmpty()) {
-            dispatchedBy = (String) request.getSession().getAttribute("username");
-            if (dispatchedBy == null) dispatchedBy = "System";
+        if (orderIdStr == null || orderIdStr.trim().isEmpty() || 
+            locationIdStr == null || locationIdStr.trim().isEmpty()) {
+            sendErrorResponse(response, "Missing required parameters", 400);
+            return;
         }
         
-        Map<String, Object> result = salesDAO.fulfillSalesOrder(orderId, locationId, dispatchedBy, destination);
-        
-        Map<String, Object> responseData = new HashMap<>();
-        responseData.put("success", result.get("success"));
-        responseData.put("message", result.get("message"));
-        
-        sendJsonResponse(response, responseData);
+        try {
+            int orderId = Integer.parseInt(orderIdStr);
+            int locationId = Integer.parseInt(locationIdStr);
+            
+            String dispatchedBy = request.getParameter("dispatchedBy");
+            String destination = request.getParameter("destination");
+            
+            if (dispatchedBy == null || dispatchedBy.isEmpty()) {
+                dispatchedBy = (String) request.getSession().getAttribute("username");
+                if (dispatchedBy == null) dispatchedBy = "System";
+            }
+            
+            Map<String, Object> result = salesDAO.fulfillSalesOrder(orderId, locationId, dispatchedBy, destination);
+            
+            Map<String, Object> responseData = new HashMap<>();
+            responseData.put("success", result.get("success"));
+            responseData.put("message", result.get("message"));
+            
+            sendJsonResponse(response, responseData);
+            
+        } catch (NumberFormatException e) {
+            sendErrorResponse(response, "Invalid parameter format", 400);
+        }
     }
     
     private void processPayment(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int invoiceId = Integer.parseInt(request.getParameter("invoiceId"));
-        double amount = Double.parseDouble(request.getParameter("amount"));
+        String invoiceIdStr = request.getParameter("invoiceId");
+        String amountStr = request.getParameter("amount");
         String paymentMethod = request.getParameter("paymentMethod");
-        String processedBy = (String) request.getSession().getAttribute("username");
-        String notes = request.getParameter("notes");
         
-        if (processedBy == null) processedBy = "System";
+        if (invoiceIdStr == null || invoiceIdStr.trim().isEmpty() || 
+            amountStr == null || amountStr.trim().isEmpty() ||
+            paymentMethod == null || paymentMethod.trim().isEmpty()) {
+            sendErrorResponse(response, "Missing required parameters", 400);
+            return;
+        }
         
-        Map<String, Object> result = salesDAO.processPayment(invoiceId, amount, paymentMethod, processedBy, notes);
-        
-        Map<String, Object> responseData = new HashMap<>();
-        responseData.put("success", result.get("success"));
-        responseData.put("message", result.get("message"));
-        
-        sendJsonResponse(response, responseData);
+        try {
+            int invoiceId = Integer.parseInt(invoiceIdStr);
+            double amount = Double.parseDouble(amountStr);
+            
+            String processedBy = (String) request.getSession().getAttribute("username");
+            String notes = request.getParameter("notes");
+            
+            if (processedBy == null) processedBy = "System";
+            
+            Map<String, Object> result = salesDAO.processPayment(invoiceId, amount, paymentMethod, processedBy, notes);
+            
+            Map<String, Object> responseData = new HashMap<>();
+            responseData.put("success", result.get("success"));
+            responseData.put("message", result.get("message"));
+            
+            sendJsonResponse(response, responseData);
+            
+        } catch (NumberFormatException e) {
+            sendErrorResponse(response, "Invalid parameter format", 400);
+        }
     }
     
     private void updateOrderStatus(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException, SQLException {
         
-        int orderId = Integer.parseInt(request.getParameter("orderId"));
+        String orderIdStr = request.getParameter("orderId");
         String action = request.getParameter("action");
         
-        Map<String, Object> result = salesDAO.updateSalesOrderStatus(orderId, action);
+        if (orderIdStr == null || orderIdStr.trim().isEmpty() || 
+            action == null || action.trim().isEmpty()) {
+            sendErrorResponse(response, "Missing required parameters", 400);
+            return;
+        }
         
-        Map<String, Object> responseData = new HashMap<>();
-        responseData.put("success", result.get("success"));
-        responseData.put("message", result.get("message"));
-        
-        sendJsonResponse(response, responseData);
+        try {
+            int orderId = Integer.parseInt(orderIdStr);
+            
+            Map<String, Object> result = salesDAO.updateSalesOrderStatus(orderId, action);
+            
+            Map<String, Object> responseData = new HashMap<>();
+            responseData.put("success", result.get("success"));
+            responseData.put("message", result.get("message"));
+            
+            sendJsonResponse(response, responseData);
+            
+        } catch (NumberFormatException e) {
+            sendErrorResponse(response, "Invalid parameter format", 400);
+        }
     }
     
     // ==================== HELPER METHODS ====================
