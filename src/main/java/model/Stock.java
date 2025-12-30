@@ -11,7 +11,7 @@ public class Stock {
     private int quantity;
     private Timestamp lastUpdated;
     private String status;
-
+private String locationName;
     // Constructors
     public Stock() {}
 
@@ -22,7 +22,12 @@ public class Stock {
         this.quantity = quantity;
         this.status = "Available";
     }
-
+    public void setLocationName(String loc) {
+    	this.locationName= loc;
+    }
+    public int getLocationName() {
+    	return this.locationID;
+    }
     // Getters and Setters
     public int getStockID() { return stockID; }
     public void setStockID(int stockID) { this.stockID = stockID; }
@@ -160,7 +165,7 @@ public class Stock {
 
     public static List<Stock> findByBatch(Connection conn, int batchID) throws SQLException {
         List<Stock> stocks = new ArrayList<>();
-        String sql = "SELECT * FROM Stock WHERE batchID=? ORDER BY locationID";
+        String sql = "SELECT * FROM Stock left join location on location.locationID = stock.locationID WHERE  batchID=? ";
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, batchID);
             try (ResultSet rs = pstmt.executeQuery()) {
@@ -217,7 +222,7 @@ public class Stock {
         stock.setStockID(rs.getInt("stockID"));
         stock.setItemID(rs.getInt("itemID"));
         stock.setBatchID(rs.getInt("batchID"));
-        stock.setLocationID(rs.getInt("locationID"));
+        //stock.setLocationName(rs.getString("locationName") != null?rs.getString("locationName"):"");
         stock.setQuantity(rs.getInt("quantity"));
         stock.setLastUpdated(rs.getTimestamp("lastUpdated"));
         stock.setStatus(rs.getString("status"));
