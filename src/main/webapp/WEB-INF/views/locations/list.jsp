@@ -6,424 +6,467 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Locations Management - Stock Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --warning: #F59E0B;
-            --error: #DC2626;
-            --info: #3B82F6;
+        <%@ include file="../../common/styles.css" %>
+        
+        /* Page specific styles */
+        .content-container {
+            max-width: 1400px;
+            margin: 0 auto;
         }
         
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
-            color: var(--text);
-            line-height: 1.6;
-        }
-        
-        .layout {
-            display: flex;
-            min-height: 100vh;
-        }
-        
-        .main-content {
-            flex: 1;
-            margin-left: 280px;
-            transition: margin-left 0.3s ease;
-        }
-        
-        .topbar {
-            background: var(--surface);
-            padding: 1.5rem 2rem;
-            border-bottom: 1px solid var(--border);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
-        
-        .content {
-            padding: 2rem;
-        }
-        
-        .breadcrumb {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 1.5rem;
-        }
-        
-        .breadcrumb a {
-            color: var(--primary);
-            text-decoration: none;
-        }
-        
-        .header {
+        .page-header {
+            margin-bottom: 32px;
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            margin-bottom: 2rem;
+            align-items: flex-start;
         }
         
-        .header h1 {
-            font-family: 'Literata', serif;
-            font-size: 2rem;
-            color: var(--primary);
-            font-weight: 700;
+        .page-title h1 {
+            font-family: 'Crimson Pro', serif;
+            font-size: 32px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+        
+        .page-title p {
+            color: var(--text-muted);
+            font-size: 15px;
         }
         
         .header-actions {
             display: flex;
-            gap: 1rem;
+            gap: 12px;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            background: rgba(44, 95, 93, 0.06);
         }
         
         .btn {
-            padding: 0.75rem 1.5rem;
-            border: none;
-            border-radius: 12px;
-            font-family: 'Manrope', sans-serif;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-decoration: none;
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 8px;
+            padding: 12px 24px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-family: 'DM Sans', sans-serif;
         }
         
         .btn-primary {
-            background: var(--primary);
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
             color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
         }
         
         .btn-primary:hover {
-            background: var(--primary-light);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(44, 95, 93, 0.3);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px rgba(44, 95, 93, 0.15);
         }
         
         .btn-secondary {
-            background: var(--secondary);
-            color: white;
+            background: var(--surface);
+            color: var(--text);
+            border: 2px solid var(--border);
         }
         
         .btn-secondary:hover {
-            background: #C69563;
-            transform: translateY(-2px);
+            border-color: var(--primary);
+            background: rgba(44, 95, 93, 0.02);
         }
         
         .alert {
-            padding: 1rem 1.5rem;
+            padding: 16px 20px;
             border-radius: 12px;
-            margin-bottom: 1.5rem;
+            margin-bottom: 24px;
+            font-size: 14px;
+            font-weight: 500;
             display: flex;
             align-items: center;
-            gap: 1rem;
-            animation: slideDown 0.3s ease;
+            gap: 12px;
+            border: 1px solid transparent;
         }
         
-        @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .alert:before {
+            content: '';
+            display: block;
+            width: 20px;
+            height: 20px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            flex-shrink: 0;
         }
         
         .alert-success {
-            background: rgba(5, 150, 105, 0.1);
+            background: rgba(5, 150, 105, 0.05);
             color: var(--success);
-            border-left: 4px solid var(--success);
+            border-color: rgba(5, 150, 105, 0.2);
+        }
+        
+        .alert-success:before {
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="%23059669"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>');
         }
         
         .alert-error {
-            background: rgba(220, 38, 38, 0.1);
+            background: rgba(220, 38, 38, 0.05);
             color: var(--error);
-            border-left: 4px solid var(--error);
+            border-color: rgba(220, 38, 38, 0.2);
         }
         
-        .search-filter {
-            background: var(--surface);
-            padding: 1.5rem;
-            border-radius: 16px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-            margin-bottom: 1.5rem;
-        }
-        
-        .search-box {
-            display: flex;
-            gap: 1rem;
-        }
-        
-        .search-input {
-            flex: 1;
-            padding: 0.75rem 1rem;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            font-family: 'Manrope', sans-serif;
-            font-size: 1rem;
-            transition: all 0.3s ease;
-        }
-        
-        .search-input:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.1);
-        }
-        
-        .filter-group {
-            display: flex;
-            gap: 1rem;
-            margin-top: 1rem;
-        }
-        
-        .filter-select {
-            padding: 0.75rem 1rem;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            font-family: 'Manrope', sans-serif;
-            font-size: 1rem;
-            background: white;
-            cursor: pointer;
-        }
-        
-        .card {
-            background: var(--surface);
-            border-radius: 16px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-            overflow: hidden;
-        }
-        
-        .table-container {
-            overflow-x: auto;
-        }
-        
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        
-        thead {
-            background: var(--background);
-        }
-        
-        th {
-            padding: 1rem 1.5rem;
-            text-align: left;
-            font-weight: 600;
-            color: var(--primary);
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        
-        td {
-            padding: 1rem 1.5rem;
-            border-bottom: 1px solid var(--border);
-        }
-        
-        tbody tr:hover {
-            background: var(--background);
-        }
-        
-        .location-type {
-            display: inline-block;
-            padding: 0.35rem 0.75rem;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-        
-        .type-warehouse {
-            background: rgba(44, 95, 93, 0.1);
-            color: var(--primary);
-        }
-        
-        .type-store {
-            background: rgba(212, 165, 116, 0.1);
-            color: var(--secondary);
-        }
-        
-        .type-pharmacy {
-            background: rgba(232, 149, 111, 0.1);
-            color: var(--accent);
-        }
-        
-        .type-distribution {
-            background: rgba(59, 130, 246, 0.1);
-            color: var(--info);
-        }
-        
-        .type-cold {
-            background: rgba(6, 182, 212, 0.1);
-            color: #0891B2;
-        }
-        
-        .type-retail {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning);
-        }
-        
-        .status-badge {
-            display: inline-block;
-            padding: 0.35rem 0.75rem;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-        
-        .status-active {
-            background: rgba(5, 150, 105, 0.1);
-            color: var(--success);
-        }
-        
-        .status-inactive {
-            background: rgba(107, 114, 128, 0.1);
-            color: var(--text-muted);
-        }
-        
-        .actions {
-            display: flex;
-            gap: 0.5rem;
-        }
-        
-        .btn-sm {
-            padding: 0.5rem 1rem;
-            font-size: 0.875rem;
-        }
-        
-        .btn-view {
-            background: var(--info);
-            color: white;
-        }
-        
-        .btn-view:hover {
-            background: #2563EB;
-        }
-        
-        .btn-edit {
-            background: var(--warning);
-            color: white;
-        }
-        
-        .btn-edit:hover {
-            background: #D97706;
-        }
-        
-        .btn-delete {
-            background: var(--error);
-            color: white;
-        }
-        
-        .btn-delete:hover {
-            background: #B91C1C;
-        }
-        
-        .btn-activate {
-            background: var(--success);
-            color: white;
-        }
-        
-        .btn-activate:hover {
-            background: #047857;
+        .alert-error:before {
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="%23DC2626"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>');
         }
         
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
-            margin-bottom: 1.5rem;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
         }
         
         .stat-card {
             background: var(--surface);
-            padding: 1.5rem;
+            border: 1px solid var(--border);
             border-radius: 16px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+        
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        
+        .stat-icon.location {
+            background: rgba(44, 95, 93, 0.1);
+        }
+        
+        .stat-icon.item {
+            background: rgba(212, 165, 116, 0.1);
+        }
+        
+        .stat-icon.unit {
+            background: rgba(232, 149, 111, 0.1);
+        }
+        
+        .stat-icon.value {
+            background: rgba(5, 150, 105, 0.1);
         }
         
         .stat-value {
-            font-size: 2rem;
+            font-size: 28px;
             font-weight: 700;
-            color: var(--primary);
-            font-family: 'Literata', serif;
+            color: var(--text);
+            font-family: 'Crimson Pro', serif;
+            margin-bottom: 4px;
         }
         
         .stat-label {
+            font-size: 14px;
             color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-top: 0.25rem;
+        }
+        
+        .search-filter-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+        
+        .search-form {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .search-input {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 15px;
+            font-family: 'DM Sans', sans-serif;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            color: var(--text);
+            transition: all 0.3s ease;
+            outline: none;
+        }
+        
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.1);
+        }
+        
+        .filter-row {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        
+        .filter-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        
+        .filter-select {
+            padding: 10px 16px;
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            min-width: 180px;
+        }
+        
+        .filter-select:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+        
+        .table-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        
+        .data-table thead {
+            background: rgba(44, 95, 93, 0.03);
+        }
+        
+        .data-table th {
+            padding: 20px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--border);
+        }
+        
+        .data-table td {
+            padding: 20px;
+            font-size: 14px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        
+        .data-table tbody tr {
+            transition: all 0.2s ease;
+        }
+        
+        .data-table tbody tr:hover {
+            background: rgba(44, 95, 93, 0.02);
+        }
+        
+        .type-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        
+        .type-warehouse { background: rgba(44, 95, 93, 0.1); color: var(--primary); }
+        .type-store { background: rgba(212, 165, 116, 0.1); color: var(--secondary); }
+        .type-pharmacy { background: rgba(232, 149, 111, 0.1); color: var(--accent); }
+        .type-distribution { background: rgba(59, 130, 246, 0.1); color: #3B82F6; }
+        .type-cold { background: rgba(6, 182, 212, 0.1); color: #0891B2; }
+        .type-retail { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+        
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .status-active { background: rgba(5, 150, 105, 0.1); color: var(--success); }
+        .status-inactive { background: rgba(107, 114, 128, 0.1); color: var(--text-muted); }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .btn-view {
+            background: rgba(44, 95, 93, 0.1);
+            color: var(--primary);
+            border: 1px solid rgba(44, 95, 93, 0.2);
+        }
+        
+        .btn-view:hover {
+            background: rgba(44, 95, 93, 0.15);
+        }
+        
+        .btn-edit {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+        
+        .btn-edit:hover {
+            background: rgba(245, 158, 11, 0.15);
+        }
+        
+        .btn-deactivate {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(220, 38, 38, 0.2);
+        }
+        
+        .btn-deactivate:hover {
+            background: rgba(220, 38, 38, 0.15);
+        }
+        
+        .btn-activate {
+            background: rgba(5, 150, 105, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(5, 150, 105, 0.2);
+        }
+        
+        .btn-activate:hover {
+            background: rgba(5, 150, 105, 0.15);
         }
         
         .empty-state {
+            padding: 60px 40px;
             text-align: center;
-            padding: 4rem 2rem;
         }
         
         .empty-state-icon {
-            font-size: 4rem;
-            margin-bottom: 1rem;
+            width: 80px;
+            height: 80px;
+            background: rgba(44, 95, 93, 0.05);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 24px;
         }
         
         .empty-state h3 {
-            font-family: 'Literata', serif;
-            color: var(--primary);
-            margin-bottom: 0.5rem;
+            font-family: 'Crimson Pro', serif;
+            font-size: 24px;
+            color: var(--text);
+            margin-bottom: 8px;
         }
         
         .empty-state p {
             color: var(--text-muted);
-            margin-bottom: 1.5rem;
+            margin-bottom: 24px;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
         }
         
         @media (max-width: 768px) {
-            .main-content {
-                margin-left: 0;
+            .page-header {
+                flex-direction: column;
+                gap: 16px;
             }
             
-            .header {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 1rem;
+            .header-actions {
+                width: 100%;
             }
             
-            .search-box {
+            .btn {
+                flex: 1;
+                justify-content: center;
+            }
+            
+            .search-form {
                 flex-direction: column;
+            }
+            
+            .filter-row {
+                flex-direction: column;
+                align-items: stretch;
             }
             
             .filter-group {
                 flex-direction: column;
+                align-items: stretch;
             }
             
-            .stats-grid {
-                grid-template-columns: 1fr;
+            .filter-select {
+                min-width: unset;
             }
             
-            .table-container {
+            .data-table {
+                display: block;
                 overflow-x: auto;
+            }
+            
+            .actions {
+                flex-wrap: wrap;
+            }
+            
+            .btn-sm {
+                flex: 1;
+                min-width: 80px;
             }
         }
     </style>
@@ -435,38 +478,44 @@
         <main class="main-content">
             <%@ include file="../../common/topbar.jsp" %>
             
-            <div class="content">
-                <div class="breadcrumb">
-                    <a href="${pageContext.request.contextPath}/dashboard">Dashboard</a>
-                    <span>›</span>
-                    <span>Locations</span>
+            <div class="content-container">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Locations Management</h1>
+                        <p>Manage and monitor all storage locations and their inventory</p>
+                    </div>
+                    <div class="header-actions">
+                        <a href="${pageContext.request.contextPath}/locations/compare" class="btn btn-secondary">
+                            <span class="btn-icon">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/>
+                                    <circle cx="4" cy="4" r="2"/>
+                                </svg>
+                            </span>
+                            <span>Compare</span>
+                        </a>
+                        <a href="${pageContext.request.contextPath}/locations/add" class="btn btn-primary">
+                            <span class="btn-icon">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 5v14m-7-7h14"/>
+                                </svg>
+                            </span>
+                            <span>Add Location</span>
+                        </a>
+                    </div>
                 </div>
                 
                 <% if (request.getParameter("success") != null) { %>
                     <div class="alert alert-success">
-                        <span>✓</span>
                         <span><%= request.getParameter("success") %></span>
                     </div>
                 <% } %>
                 
                 <% if (request.getParameter("error") != null) { %>
                     <div class="alert alert-error">
-                        <span>✕</span>
                         <span><%= request.getParameter("error") %></span>
                     </div>
                 <% } %>
-                
-                <div class="header">
-                    <h1>📍 Locations Management</h1>
-                    <div class="header-actions">
-                        <a href="${pageContext.request.contextPath}/locations/compare" class="btn btn-secondary btn-sm">
-                            📊 Compare Locations
-                        </a>
-                        <a href="${pageContext.request.contextPath}/locations/add" class="btn btn-primary">
-                            ➕ Add Location
-                        </a>
-                    </div>
-                </div>
                 
                 <%
                     List<Location> locations = (List<Location>) request.getAttribute("locations");
@@ -494,150 +543,218 @@
                 
                 <div class="stats-grid">
                     <div class="stat-card">
+                        <div class="stat-icon location">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                        </div>
                         <div class="stat-value"><%= totalLocations %></div>
                         <div class="stat-label">Total Locations</div>
                     </div>
+                    
                     <div class="stat-card">
+                        <div class="stat-icon item">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 14.66V20a2 2 0 01-2 2H6a2 2 0 01-2-2v-5.34M18 2L22 6 12 16 8 12l4-4 6 6z"/>
+                            </svg>
+                        </div>
                         <div class="stat-value"><%= activeLocations %></div>
                         <div class="stat-label">Active Locations</div>
                     </div>
+                    
                     <div class="stat-card">
+                        <div class="stat-icon unit">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M3 3h18v18H3zM3 9h18M9 21V9"/>
+                            </svg>
+                        </div>
                         <div class="stat-value"><%= totalItems %></div>
                         <div class="stat-label">Unique Items</div>
                     </div>
+                    
                     <div class="stat-card">
+                        <div class="stat-icon value">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M16 8h-6a2 2 0 00-2 2v4a2 2 0 002 2h6"/>
+                            </svg>
+                        </div>
                         <div class="stat-value">$<%= df.format(totalValue) %></div>
                         <div class="stat-label">Total Inventory Value</div>
                     </div>
                 </div>
                 
-                <div class="search-filter">
-                    <form action="${pageContext.request.contextPath}/locations/search" method="get">
-                        <div class="search-box">
-                            <input type="text" name="q" class="search-input" 
-                                   placeholder="Search locations by name..." 
-                                   value="<%= searchTerm != null ? searchTerm : "" %>">
-                            <button type="submit" class="btn btn-primary">🔍 Search</button>
-                            <% if (searchTerm != null) { %>
-                                <a href="${pageContext.request.contextPath}/locations" class="btn btn-secondary">Clear</a>
-                            <% } %>
-                        </div>
+                <div class="search-filter-container">
+                    <form action="${pageContext.request.contextPath}/locations/search" method="get" class="search-form">
+                        <input 
+                            type="text" 
+                            name="q" 
+                            class="search-input" 
+                            placeholder="Search locations by name, address, or contact..."
+                            value="<%= searchTerm != null ? searchTerm : "" %>"
+                        >
+                        <button type="submit" class="btn btn-primary">Search</button>
+                        <% if (searchTerm != null) { %>
+                            <a href="${pageContext.request.contextPath}/locations" class="btn btn-secondary">Clear</a>
+                        <% } %>
                     </form>
                     
-                    <div class="filter-group">
-                        <select class="filter-select" id="typeFilter">
-                            <option value="">All Types</option>
-                            <option value="WAREHOUSE">Warehouse</option>
-                            <option value="STORE">Store</option>
-                            <option value="PHARMACY">Pharmacy</option>
-                            <option value="DISTRIBUTION_CENTER">Distribution Center</option>
-                            <option value="COLD_STORAGE">Cold Storage</option>
-                            <option value="RETAIL_OUTLET">Retail Outlet</option>
-                        </select>
+                    <div class="filter-row">
+                        <div class="filter-group">
+                            <span class="filter-label">Type:</span>
+                            <select class="filter-select" id="typeFilter">
+                                <option value="">All Types</option>
+                                <option value="WAREHOUSE">Warehouse</option>
+                                <option value="STORE">Store</option>
+                                <option value="PHARMACY">Pharmacy</option>
+                                <option value="DISTRIBUTION_CENTER">Distribution Center</option>
+                                <option value="COLD_STORAGE">Cold Storage</option>
+                                <option value="RETAIL_OUTLET">Retail Outlet</option>
+                            </select>
+                        </div>
                         
-                        <select class="filter-select" id="statusFilter">
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                        <div class="filter-group">
+                            <span class="filter-label">Status:</span>
+                            <select class="filter-select" id="statusFilter">
+                                <option value="">All Status</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
                 
                 <% if (locations != null && !locations.isEmpty()) { %>
-                    <div class="card">
-                        <div class="table-container">
-                            <table id="locationsTable">
-                                <thead>
-                                    <tr>
-                                        <th>Location Name</th>
-                                        <th>Type</th>
-                                        <th>Address</th>
-                                        <th>Contact Person</th>
-                                        <th>Phone</th>
-                                        <th>Status</th>
-                                        <th>Stock Items</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <% for (Location location : locations) { 
-                                        String typeClass = "";
-                                        switch (location.getLocationType().toUpperCase()) {
-                                            case "WAREHOUSE": typeClass = "type-warehouse"; break;
-                                            case "STORE": typeClass = "type-store"; break;
-                                            case "PHARMACY": typeClass = "type-pharmacy"; break;
-                                            case "DISTRIBUTION_CENTER": typeClass = "type-distribution"; break;
-                                            case "COLD_STORAGE": typeClass = "type-cold"; break;
-                                            case "RETAIL_OUTLET": typeClass = "type-retail"; break;
-                                            default: typeClass = "type-warehouse";
-                                        }
-                                        
-                                        int stockItems = 0;
-                                        if (comparison != null) {
-                                            for (Map<String, Object> loc : comparison) {
-                                                if ((Integer) loc.get("locationID") == location.getLocationID()) {
-                                                    stockItems = (Integer) loc.get("uniqueItems");
-                                                    break;
-                                                }
+                    <div class="table-container">
+                        <table class="data-table" id="locationsTable">
+                            <thead>
+                                <tr>
+                                    <th>Location Name</th>
+                                    <th>Type</th>
+                                    <th>Address</th>
+                                    <th>Contact Person</th>
+                                    <th>Phone</th>
+                                    <th>Status</th>
+                                    <th>Stock Items</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% for (Location location : locations) { 
+                                    String typeClass = "type-" + location.getLocationType().toLowerCase().replace("_", "-");
+                                    int stockItems = 0;
+                                    if (comparison != null) {
+                                        for (Map<String, Object> loc : comparison) {
+                                            if ((Integer) loc.get("locationID") == location.getLocationID()) {
+                                                stockItems = (Integer) loc.get("uniqueItems");
+                                                break;
                                             }
                                         }
-                                    %>
-                                    <tr data-type="<%= location.getLocationType() %>" 
-                                        data-status="<%= location.isActive() ? "active" : "inactive" %>">
-                                        <td><strong><%= location.getLocationName() %></strong></td>
-                                        <td>
-                                            <span class="location-type <%= typeClass %>">
-                                                <%= location.getLocationType().replace("_", " ") %>
-                                            </span>
-                                        </td>
-                                        <td><%= location.getAddress() != null ? location.getAddress() : "-" %></td>
-                                        <td><%= location.getContactPerson() != null ? location.getContactPerson() : "-" %></td>
-                                        <td><%= location.getPhone() != null ? location.getPhone() : "-" %></td>
-                                        <td>
-                                            <span class="status-badge <%= location.isActive() ? "status-active" : "status-inactive" %>">
-                                                <%= location.isActive() ? "Active" : "Inactive" %>
-                                            </span>
-                                        </td>
-                                        <td><%= stockItems %> items</td>
-                                        <td>
-                                            <div class="actions">
-                                                <a href="${pageContext.request.contextPath}/locations/view?id=<%= location.getLocationID() %>" 
-                                                   class="btn btn-view btn-sm">View</a>
-                                                
-                                                <% if (location.isActive()) { %>
-                                                    <a href="${pageContext.request.contextPath}/locations/edit?id=<%= location.getLocationID() %>" 
-                                                       class="btn btn-edit btn-sm">Edit</a>
-                                                    
-                                                    <form action="${pageContext.request.contextPath}/locations" method="post" 
-                                                          style="display: inline;"
-                                                          onsubmit="return confirm('Are you sure you want to deactivate this location?');">
-                                                        <input type="hidden" name="action" value="delete">
-                                                        <input type="hidden" name="locationID" value="<%= location.getLocationID() %>">
-                                                        <button type="submit" class="btn btn-delete btn-sm">Deactivate</button>
-                                                    </form>
-                                                <% } else { %>
-                                                    <form action="${pageContext.request.contextPath}/locations" method="post" style="display: inline;">
-                                                        <input type="hidden" name="action" value="reactivate">
-                                                        <input type="hidden" name="locationID" value="<%= location.getLocationID() %>">
-                                                        <button type="submit" class="btn btn-activate btn-sm">Activate</button>
-                                                    </form>
-                                                <% } %>
+                                    }
+                                %>
+                                <tr data-type="<%= location.getLocationType() %>" 
+                                    data-status="<%= location.isActive() ? "active" : "inactive" %>">
+                                    <td>
+                                        <strong><%= location.getLocationName() %></strong>
+                                        <% if (location.getLocationType() != null && !location.getLocationType().isEmpty()) { %>
+                                            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+                                                <%= location.getLocationType() %>
                                             </div>
-                                        </td>
-                                    </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="type-badge <%= typeClass %>">
+                                            <%= location.getLocationType().replace("_", " ") %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <%= location.getAddress() != null ? location.getAddress() : "-" %>
+                                        <% if (location.getContactPerson() != null && !location.getContactPerson().isEmpty()) { %>
+                                            <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
+                                                <%= location.getContactPerson() %>
+                                            </div>
+                                        <% } %>
+                                    </td>
+                                    <td><%= location.getContactPerson() != null ? location.getContactPerson() : "-" %></td>
+                                    <td><%= location.getPhone() != null ? location.getPhone() : "-" %></td>
+                                    <td>
+                                        <span class="status-badge <%= location.isActive() ? "status-active" : "status-inactive" %>">
+                                            <%= location.isActive() ? "Active" : "Inactive" %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <strong><%= stockItems %></strong> items
+                                    </td>
+                                    <td>
+                                        <div class="actions">
+                                            <a href="${pageContext.request.contextPath}/locations/view?id=<%= location.getLocationID() %>" 
+                                               class="btn btn-view btn-sm" title="View Details">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                    <circle cx="12" cy="12" r="3"/>
+                                                </svg>
+                                                View
+                                            </a>
+                                            
+                                            <% if (location.isActive()) { %>
+                                                <a href="${pageContext.request.contextPath}/locations/edit?id=<%= location.getLocationID() %>" 
+                                                   class="btn btn-edit btn-sm" title="Edit Location">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                                                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                                    </svg>
+                                                    Edit
+                                                </a>
+                                                
+                                                <form action="${pageContext.request.contextPath}/locations" method="post" style="display: inline;"
+                                                      onsubmit="return confirmDeactivate()">
+                                                    <input type="hidden" name="action" value="delete">
+                                                    <input type="hidden" name="locationID" value="<%= location.getLocationID() %>">
+                                                    <button type="submit" class="btn btn-deactivate btn-sm" title="Deactivate Location">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                                                            <path d="M17 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/>
+                                                        </svg>
+                                                        Deactivate
+                                                    </button>
+                                                </form>
+                                            <% } else { %>
+                                                <form action="${pageContext.request.contextPath}/locations" method="post" style="display: inline;">
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <input type="hidden" name="locationID" value="<%= location.getLocationID() %>">
+                                                    <button type="submit" class="btn btn-activate btn-sm" title="Activate Location">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                                                            <path d="M9 11l3 3 7-7"/>
+                                                        </svg>
+                                                        Activate
+                                                    </button>
+                                                </form>
+                                            <% } %>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
                     </div>
                 <% } else { %>
-                    <div class="card">
+                    <div class="table-container">
                         <div class="empty-state">
-                            <div class="empty-state-icon">📍</div>
+                            <div class="empty-state-icon">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+                                    <circle cx="12" cy="10" r="3"/>
+                                </svg>
+                            </div>
                             <h3>No Locations Found</h3>
-                            <p>Get started by adding your first location</p>
+                            <p>Get started by adding your first storage location. Locations help organize inventory across different physical spaces.</p>
                             <a href="${pageContext.request.contextPath}/locations/add" class="btn btn-primary">
-                                ➕ Add First Location
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 5v14m-7-7h14"/>
+                                </svg>
+                                Add First Location
                             </a>
                         </div>
                     </div>
@@ -647,15 +764,17 @@
     </div>
     
     <script>
-        // Real-time filtering
+        // Real-time table filtering
         const typeFilter = document.getElementById('typeFilter');
         const statusFilter = document.getElementById('statusFilter');
-        const table = document.getElementById('locationsTable');
+        const locationsTable = document.getElementById('locationsTable');
         
         function filterTable() {
+            if (!locationsTable) return;
+            
             const typeValue = typeFilter.value;
             const statusValue = statusFilter.value;
-            const rows = table.querySelectorAll('tbody tr');
+            const rows = locationsTable.querySelectorAll('tbody tr');
             
             rows.forEach(row => {
                 const type = row.getAttribute('data-type');
@@ -670,6 +789,28 @@
         
         typeFilter.addEventListener('change', filterTable);
         statusFilter.addEventListener('change', filterTable);
+        
+        // Confirmation for deactivation
+        function confirmDeactivate() {
+            return confirm('Are you sure you want to deactivate this location?\n\nDeactivating will make the location unavailable for new stock movements.');
+        }
+        
+        // Initialize filters with URL parameters
+        document.addEventListener('DOMContentLoaded', function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const typeParam = urlParams.get('type');
+            const statusParam = urlParams.get('status');
+            
+            if (typeParam && typeFilter) {
+                typeFilter.value = typeParam.toUpperCase();
+            }
+            
+            if (statusParam && statusFilter) {
+                statusFilter.value = statusParam;
+            }
+            
+            filterTable();
+        });
     </script>
 </body>
 </html>
