@@ -334,5 +334,10 @@
             </div>
         </div>
     </div>
+    <script defer>
+    document.getElementById("password").addEventListener("change",(e)=>{
+    	console.log(e)
+    })
+    </script>
 </body>
 </html>

@@ -1,0 +1,560 @@
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="model.Supplier, model.Item, java.util.List" %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Purchase Order - StockFlow</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
+    <style>
+        <%@ include file="../../common/styles.css" %>
+        
+        .form-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+        }
+        
+        .form-header {
+            margin-bottom: 32px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .form-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+        
+        .form-subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+        
+        .form-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        
+        .form-label.required:after {
+            content: " *";
+            color: var(--error);
+        }
+        
+        .form-input, .form-select, .form-textarea {
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            background: white;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.08);
+        }
+        
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .form-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        
+        /* Items Table Styles */
+        .items-section {
+            margin-top: 32px;
+        }
+        
+        .items-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        
+        .items-table-container {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+        
+        .items-table th {
+            padding: 16px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(44, 95, 93, 0.02);
+        }
+        
+        .items-table td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .item-input {
+            padding: 10px 12px;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        .item-input:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+        
+        .remove-item-btn {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .remove-item-btn:hover {
+            background: var(--error);
+            color: white;
+        }
+        
+        .add-item-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(44, 95, 93, 0.1);
+            color: var(--primary);
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin-top: 16px;
+        }
+        
+        .add-item-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .order-summary {
+            background: rgba(44, 95, 93, 0.03);
+            border-radius: 12px;
+            padding: 24px;
+            margin-top: 32px;
+        }
+        
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .summary-label {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        
+        .summary-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            font-family: 'DM Sans', monospace;
+        }
+        
+        .summary-total {
+            border-top: 2px solid var(--border);
+            padding-top: 16px;
+            margin-top: 16px;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            margin-top: 32px;
+        }
+        
+        .alert-error {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            padding: 16px 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(220, 38, 38, 0.2);
+            font-size: 14px;
+        }
+        
+        .empty-items {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <%@ include file="../../common/sidebar.jsp" %>
+        
+        <main class="main-content">
+            <%@ include file="../../common/topbar.jsp" %>
+            
+            <div class="form-container">
+                <div class="form-card">
+                    <div class="form-header">
+                        <h1 class="form-title">Create Purchase Order</h1>
+                        <p class="form-subtitle">Add items from supplier to create a new purchase order</p>
+                    </div>
+                    
+                    <% if (request.getAttribute("error") != null) { %>
+                        <div class="alert-error">
+                            <%= request.getAttribute("error") %>
+                        </div>
+                    <% } %>
+                    
+                    <form method="post" action="${pageContext.request.contextPath}/purchase-orders/create" id="purchaseOrderForm">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label required">Supplier</label>
+                                <select name="supplierID" class="form-select" required>
+                                    <option value="">Select Supplier</option>
+                                    <%
+                                        List<Supplier> suppliers = (List<Supplier>) request.getAttribute("suppliers");
+                                        if (suppliers != null) {
+                                            for (Supplier supplier : suppliers) {
+                                    %>
+                                        <option value="<%= supplier.getSupplierID() %>">
+                                            <%= supplier.getSupplierName() %>
+                                            <%= supplier.getContactPerson() != null ? " - " + supplier.getContactPerson() : "" %>
+                                        </option>
+                                    <%
+                                            }
+                                        }
+                                    %>
+                                </select>
+                                <div class="form-hint">Select the supplier for this purchase order</div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="form-label">Expected Delivery Date</label>
+                                <input type="date" name="expectedDeliveryDate" class="form-input">
+                                <div class="form-hint">Optional expected delivery date</div>
+                            </div>
+                            
+                            <div class="form-group full-width">
+                                <label class="form-label">Notes</label>
+                                <textarea name="notes" class="form-textarea" placeholder="Add any special instructions or notes..."></textarea>
+                                <div class="form-hint">Additional information about this purchase order</div>
+                            </div>
+                        </div>
+                        
+                        <div class="items-section">
+                            <div class="items-header">
+                                <h2 class="section-title">Order Items</h2>
+                            </div>
+                            
+                            <div class="items-table-container">
+                                <table class="items-table" id="itemsTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 40%;">Item</th>
+                                            <th style="width: 15%;">Quantity</th>
+                                            <th style="width: 20%;">Unit Price</th>
+                                            <th style="width: 20%;">Total</th>
+                                            <th style="width: 5%;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="itemsTableBody">
+                                        <!-- Items will be added here dynamically -->
+                                        <tr class="empty-items-row">
+                                            <td colspan="5" class="empty-items">
+                                                No items added. Click "Add Item" to start.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <button type="button" class="add-item-btn" onclick="addItemRow()">
+                                + Add Item
+                            </button>
+                        </div>
+                        
+                        <div class="order-summary">
+                            <div class="summary-row">
+                                <span class="summary-label">Total Items:</span>
+                                <span class="summary-value" id="totalItems">0</span>
+                            </div>
+                            <div class="summary-row">
+                                <span class="summary-label">Total Quantity:</span>
+                                <span class="summary-value" id="totalQuantity">0</span>
+                            </div>
+                            <div class="summary-row summary-total">
+                                <span class="summary-label">Order Total:</span>
+                                <span class="summary-value" id="orderTotal">$0.00</span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <a href="${pageContext.request.contextPath}/purchase-orders" class="btn btn-secondary">
+                                Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                Create Purchase Order
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        <%
+            List<Item> items = (List<Item>) request.getAttribute("items");
+            StringBuilder itemsJson = new StringBuilder("[");
+            if (items != null) {
+                for (int i = 0; i < items.size(); i++) {
+                    Item item = items.get(i);
+                    itemsJson.append("{")
+                            .append("\"id\":").append(item.getItemID()).append(",")
+                            .append("\"name\":\"").append(item.getItemName()).append("\",")
+                            .append("\"unit\":\"").append(item.getUnit() != null ? item.getUnit() : "").append("\"")
+                            .append("}");
+                    if (i < items.size() - 1) itemsJson.append(",");
+                }
+            }
+            itemsJson.append("]");
+        %>
+        
+        let itemsList = <%= itemsJson.toString() %>;
+        let itemCounter = 0;
+        
+        function addItemRow(itemId = '', quantity = 1, unitPrice = 0) {
+            // Remove empty message if present
+            const emptyRow = document.querySelector('.empty-items-row');
+            if (emptyRow) {
+                emptyRow.remove();
+            }
+            
+            itemCounter++;
+            const rowId = 'item_' + itemCounter;
+            
+            const row = document.createElement('tr');
+            row.id = rowId;
+            row.innerHTML = `
+                <td>
+                    <select name="itemID" class="item-input item-select" onchange="updateItemUnit(this, '${rowId}')" required>
+                        <option value="">Select Item</option>
+                        ${itemsList.map(item => 
+                            `<option value="${item.id}" ${item.id == itemId ? 'selected' : ''}>${item.name}</option>`
+                        ).join('')}
+                    </select>
+                    <div class="form-hint" id="unit_${rowId}" style="margin-top: 4px; font-size: 11px;"></div>
+                </td>
+                <td>
+                    <input type="number" name="quantity" class="item-input quantity-input" 
+                           value="${quantity}" min="1" required onchange="calculateItemTotal('${rowId}')">
+                </td>
+                <td>
+                    <input type="number" name="unitPrice" class="item-input price-input" 
+                           value="${unitPrice}" min="0" step="0.01" required onchange="calculateItemTotal('${rowId}')">
+                </td>
+                <td>
+                    <input type="text" class="item-input total-input" readonly value="$0.00" id="total_${rowId}">
+                </td>
+                <td>
+                    <button type="button" class="remove-item-btn" onclick="removeItemRow('${rowId}')">×</button>
+                </td>
+            `;
+            
+            document.getElementById('itemsTableBody').appendChild(row);
+            
+            // Set initial unit if item is preselected
+            if (itemId) {
+                const item = itemsList.find(i => i.id == itemId);
+                if (item) {
+                    document.getElementById('unit_' + rowId).textContent = 'Unit: ' + item.unit;
+                }
+            }
+            
+            calculateItemTotal(rowId);
+            updateOrderSummary();
+        }
+        
+        function removeItemRow(rowId) {
+            const row = document.getElementById(rowId);
+            row.remove();
+            
+            // Show empty message if no items left
+            if (document.getElementById('itemsTableBody').children.length === 0) {
+                const emptyRow = document.createElement('tr');
+                emptyRow.className = 'empty-items-row';
+                emptyRow.innerHTML = '<td colspan="5" class="empty-items">No items added. Click "Add Item" to start.</td>';
+                document.getElementById('itemsTableBody').appendChild(emptyRow);
+            }
+            
+            updateOrderSummary();
+        }
+        
+        function updateItemUnit(selectElement, rowId) {
+            const itemId = selectElement.value;
+            const item = itemsList.find(i => i.id == itemId);
+            const unitElement = document.getElementById('unit_' + rowId);
+            
+            if (item) {
+                unitElement.textContent = 'Unit: ' + item.unit;
+            } else {
+                unitElement.textContent = '';
+            }
+            
+            calculateItemTotal(rowId);
+        }
+        
+        function calculateItemTotal(rowId) {
+            const row = document.getElementById(rowId);
+            const quantity = parseFloat(row.querySelector('.quantity-input').value) || 0;
+            const unitPrice = parseFloat(row.querySelector('.price-input').value) || 0;
+            const total = quantity * unitPrice;
+            
+            document.getElementById('total_' + rowId).value = '$' + total.toFixed(2);
+            updateOrderSummary();
+        }
+        
+        function updateOrderSummary() {
+            let totalItems = 0;
+            let totalQuantity = 0;
+            let orderTotal = 0;
+            
+            const rows = document.querySelectorAll('#itemsTableBody tr:not(.empty-items-row)');
+            totalItems = rows.length;
+            
+            rows.forEach(row => {
+                const quantity = parseFloat(row.querySelector('.quantity-input').value) || 0;
+                const total = parseFloat(row.querySelector('.total-input').value.replace('$', '')) || 0;
+                
+                totalQuantity += quantity;
+                orderTotal += total;
+            });
+            
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalQuantity').textContent = totalQuantity;
+            document.getElementById('orderTotal').textContent = '$' + orderTotal.toFixed(2);
+        }
+        
+        // Form validation
+        document.getElementById('purchaseOrderForm').addEventListener('submit', function(event) {
+            const supplier = document.querySelector('select[name="supplierID"]');
+            const items = document.querySelectorAll('#itemsTableBody tr:not(.empty-items-row)');
+            
+            if (!supplier.value) {
+                alert('Please select a supplier.');
+                supplier.focus();
+                event.preventDefault();
+                return;
+            }
+            
+            if (items.length === 0) {
+                alert('Please add at least one item to the purchase order.');
+                event.preventDefault();
+                return;
+            }
+            
+            // Validate all items have valid data
+            let isValid = true;
+            items.forEach((row, index) => {
+                const itemSelect = row.querySelector('.item-select');
+                const quantity = row.querySelector('.quantity-input');
+                const price = row.querySelector('.price-input');
+                
+                if (!itemSelect.value) {
+                    alert(`Item ${index + 1}: Please select an item.`);
+                    itemSelect.focus();
+                    isValid = false;
+                } else if (parseFloat(quantity.value) <= 0) {
+                    alert(`Item ${index + 1}: Quantity must be greater than 0.`);
+                    quantity.focus();
+                    isValid = false;
+                } else if (parseFloat(price.value) <= 0) {
+                    alert(`Item ${index + 1}: Unit price must be greater than 0.`);
+                    price.focus();
+                    isValid = false;
+                }
+            });
+            
+            if (!isValid) {
+                event.preventDefault();
+            }
+        });
+        
+        // Add initial item row
+        document.addEventListener('DOMContentLoaded', function() {
+            addItemRow();
+        });
+    </script>
+</body>
+</html>

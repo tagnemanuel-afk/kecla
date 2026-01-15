@@ -126,6 +126,29 @@
                     </a>
                 </li>
             </div>
+            <div class="nav-section">
+    <div class="nav-section-title">Customer Management</div>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/customers" class="nav-link">
+            <span>Customers</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/customers/outstanding" class="nav-link">
+            <span>Outstanding Balances</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/customers/over-limit" class="nav-link">
+            <span>Credit Over Limits</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/customers/analytics" class="nav-link">
+            <span>Customer Analytics</span>
+        </a>
+    </li>
+</div>
             
             <li class="nav-item">
                 <a href="${pageContext.request.contextPath}/sales" class="nav-link">
@@ -141,6 +164,44 @@
                     </a>
                 </li>
             </div>
+            <div class="nav-section">
+    <div class="nav-section-title">Supplier Management</div>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/suppliers" class="nav-link">
+            <span>Suppliers</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/suppliers/top-suppliers" class="nav-link">
+            <span>Top Suppliers</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/suppliers/analytics" class="nav-link">
+            <span>Supplier Analytics</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/suppliers/performance" class="nav-link">
+            <span>Performance Report</span>
+        </a>
+    </li>
+</div>
+  <div class="nav-section">
+    <div class="nav-section-title">Purchase Management</div>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/purchase-orders" class="nav-link">
+            <span>Purchase List </span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="${pageContext.request.contextPath}/purchase-orders/create" class="nav-link">
+            <span>Register Purchase</span>
+        </a>
+    </li>
+
+</div>
         </ul>
     </nav>
+    
 </aside>
