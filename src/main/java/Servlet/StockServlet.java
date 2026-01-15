@@ -365,7 +365,7 @@ public class StockServlet extends HttpServlet {
             int quantityChange = Integer.parseInt(request.getParameter("quantityChange"));
             String adjustmentType = request.getParameter("adjustmentType");
             String reason = request.getParameter("reason");
-            String adjustedBy = (String) request.getSession().getAttribute("username");
+            String adjustedBy = "An Admin"; 
 
             Map<String, Object> result = stockDAO.createStockAdjustment(itemID, batchID, locationID, 
                                                                          quantityChange, adjustmentType, 

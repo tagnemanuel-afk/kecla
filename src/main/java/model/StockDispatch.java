@@ -64,10 +64,10 @@ public class StockDispatch {
 	        conn.setAutoCommit(false);
 	        try {
 	            // Check stock availability
-	            if (!Stock.checkAvailability(conn, itemID, batchID, locationID, quantity)) {
-	                conn.rollback();
-	                return false;
-	            }
+	          //  if (!Stock.checkAvailability(conn, itemID, batchID, locationID, quantity)) {
+	            //    conn.rollback();
+	             //   return false;
+	            //}
 
 	            String sql = "INSERT INTO StockDispatch (itemID, batchID, locationID, quantity, dispatchedBy, destination, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 	            try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {

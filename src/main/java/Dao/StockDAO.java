@@ -282,12 +282,12 @@ public class StockDAO {
                 return result;
             }
             
-            if (!checkStockAvailability(itemID, batchID, locationID, quantity)) {
+          /*  if (!checkStockAvailability(itemID, batchID, locationID, quantity)) {
                 int available = getAvailableQuantity(itemID, batchID, locationID);
                 result.put("success", false);
                 result.put("message", "Insufficient stock. Available: " + available + ", Required: " + quantity);
                 return result;
-            }
+            }*/
             
             // Create stock dispatch
             conn = DatabaseConnection.getConnection();
@@ -303,6 +303,7 @@ public class StockDAO {
                 // Check if item is now below reorder level
                 checkAndGenerateLowStockAlert(itemID);
             } else {
+            	
                 result.put("success", false);
                 result.put("message", "Failed to process stock dispatch.");
             }
@@ -403,12 +404,12 @@ public class StockDAO {
                 return result;
             }
             
-            if (!checkStockAvailability(itemID, batchID, fromLocationID, quantity)) {
+       /*     if (!checkStockAvailability(itemID, batchID, fromLocationID, quantity)) {
                 int available = getAvailableQuantity(itemID, batchID, fromLocationID);
                 result.put("success", false);
                 result.put("message", "Insufficient stock at source location. Available: " + available + ", Required: " + quantity);
                 return result;
-            }
+            }*/
             
             // Create stock movement
             conn = DatabaseConnection.getConnection();

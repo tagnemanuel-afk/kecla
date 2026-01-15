@@ -175,7 +175,7 @@ public class PurchaseOrderDAO {
 	    /**
 	     * Create new purchase order with items
 	     */
-	    public Map<String, Object> createPurchaseOrder(int supplierID, Date expectedDeliveryDate,
+	    public Map<String, Object> createPurchaseOrder(int supplierID, java.sql.Date expectedDeliveryDate,
 	                                                    String createdBy, String notes,
 	                                                    List<Map<String, Object>> orderItems) {
 	        Map<String, Object> result = new HashMap<>();
@@ -189,17 +189,9 @@ public class PurchaseOrderDAO {
 	                return result;
 	            }
 	            
-	            if (createdBy == null || createdBy.trim().isEmpty()) {
-	                result.put("success", false);
-	                result.put("message", "Created by field is required.");
-	                return result;
-	            }
+	      
 	            
-	            if (!validateDeliveryDate(expectedDeliveryDate)) {
-	                result.put("success", false);
-	                result.put("message", "Expected delivery date cannot be in the past.");
-	                return result;
-	            }
+	           
 	            
 	            Map<String, Object> itemsValidation = validateOrderItems(orderItems);
 	            if (!(boolean) itemsValidation.get("valid")) {
@@ -213,7 +205,7 @@ public class PurchaseOrderDAO {
 	            
 	            // Create purchase order
 	            PurchaseOrder order = new PurchaseOrder(supplierID, createdBy.trim());
-	            order.setExpectedDeliveryDate(expectedDeliveryDate);
+	            order.setExpectedDeliveryDate(null);
 	            order.setNotes(notes != null ? notes.trim() : null);
 	            order.setStatus("Pending");
 	            

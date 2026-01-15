@@ -156,7 +156,7 @@ public class PurchaseOrderServlet extends HttpServlet {
             }
             
             if ((Boolean) result.get("success")) {
-                List<PurchaseOrder> orders = (List<PurchaseOrder>) result.get("orders");
+                Object orders = result.get("orders");
                 request.setAttribute("purchaseOrders", orders);
                 request.setAttribute("filterStatus", status);
                 request.setAttribute("filterSupplier", supplierId);
@@ -167,7 +167,7 @@ public class PurchaseOrderServlet extends HttpServlet {
             }
             
             // Get suppliers for filter dropdown
-            List<Supplier> suppliers = (List<Supplier>) supplierDAO.getAllSuppliers(true);
+            Object suppliers =   supplierDAO.getAllSuppliers(true);
             request.setAttribute("suppliers", suppliers);
             
         } catch (ParseException e) {
@@ -183,7 +183,7 @@ public class PurchaseOrderServlet extends HttpServlet {
         
         try {
             // Get active suppliers
-            List<Supplier> suppliers = (List<Supplier>) supplierDAO.getAllSuppliers(true);
+        	Map<String, Object> suppliers =  supplierDAO.getAllSuppliers(false);
             request.setAttribute("suppliers", suppliers);
             
             // Get active items for quick selection
@@ -317,42 +317,104 @@ public class PurchaseOrderServlet extends HttpServlet {
     }
     
     // ==================== POST HANDLERS ====================
-    
-    private void createPurchaseOrder(HttpServletRequest request, HttpServletResponse response) 
-            throws ServletException, IOException {
+    private List<Map<String, Object>> parseOrderItemsFromJson(String orderItemsJson) {
+        List<Map<String, Object>> orderItems = new ArrayList<>();
+        
+        if (orderItemsJson == null || orderItemsJson.trim().isEmpty()) {
+            return orderItems;
+        }
         
         try {
-            int supplierID = Integer.parseInt(request.getParameter("supplierID"));
-            String expectedDeliveryDateStr = request.getParameter("expectedDeliveryDate");
-            String createdBy = (String) request.getSession().getAttribute("name");
-            String notes = request.getParameter("notes");
+            // Parse JSON using Gson
+            com.google.gson.Gson gson = new com.google.gson.Gson();
+            com.google.gson.JsonArray jsonArray = gson.fromJson(orderItemsJson, com.google.gson.JsonArray.class);
             
-            Date expectedDeliveryDate = null;
-            if (expectedDeliveryDateStr != null && !expectedDeliveryDateStr.isEmpty()) {
-                expectedDeliveryDate = (Date) dateFormat.parse(expectedDeliveryDateStr);
+            for (com.google.gson.JsonElement element : jsonArray) {
+                com.google.gson.JsonObject jsonObject = element.getAsJsonObject();
+                
+                Map<String, Object> item = new HashMap<>();
+                
+                // Get values from JSON object
+                if (jsonObject.has("itemID") && !jsonObject.get("itemID").isJsonNull()) {
+                    item.put("itemID", jsonObject.get("itemID").getAsInt());
+                }
+                
+                if (jsonObject.has("quantity") && !jsonObject.get("quantity").isJsonNull()) {
+                    item.put("quantity", jsonObject.get("quantity").getAsInt());
+                }
+                
+                if (jsonObject.has("unitPrice") && !jsonObject.get("unitPrice").isJsonNull()) {
+                    item.put("unitPrice", jsonObject.get("unitPrice").getAsDouble());
+                }
+                
+                // Only add if all required fields are present
+                if (item.containsKey("itemID") && item.containsKey("quantity") && item.containsKey("unitPrice")) {
+                    orderItems.add(item);
+                }
             }
             
-            // Parse order items from request
-            List<Map<String, Object>> orderItems = parseOrderItems(request);
-            
-            Map<String, Object> result = purchaseOrderDAO.createPurchaseOrder(
-                supplierID, expectedDeliveryDate, createdBy, notes, orderItems
-            );
-            
-            if ((Boolean) result.get("success")) {
-                int orderID = (Integer) result.get("orderID");
-                response.sendRedirect(request.getContextPath() + 
-                    "/purchase-orders/view?id=" + orderID + "&success=created");
-            } else {
-                request.setAttribute("error", result.get("message"));
+        } catch (Exception e) {
+            e.printStackTrace();
+            // Return empty list on parse error
+        }
+        
+        return orderItems;
+    }
+private void createPurchaseOrder(HttpServletRequest request, HttpServletResponse response) 
+        throws ServletException, IOException {
+    
+    try {
+        int supplierID = Integer.parseInt(request.getParameter("supplierID"));
+        String expectedDeliveryDateStr = request.getParameter("expectedDeliveryDate");
+        String createdBy = "An Admin";
+        String notes = request.getParameter("notes");
+        
+        // Parse order items from JSON
+        String orderItemsJson = request.getParameter("orderItemsJson");
+        List<Map<String, Object>> orderItems = parseOrderItemsFromJson(orderItemsJson);
+        
+        if (orderItems.isEmpty()) {
+            request.setAttribute("error", "Order must have at least one item.");
+            request.setAttribute("formData", request.getParameterMap());
+            showCreateForm(request, response);
+            return;
+        }
+        
+        Date expectedDeliveryDate = null;
+        if (expectedDeliveryDateStr != null && !expectedDeliveryDateStr.isEmpty()) {
+            try {
+                expectedDeliveryDate = Date.valueOf(expectedDeliveryDateStr);
+            } catch (IllegalArgumentException e) {
+                // Handle invalid date format
+                request.setAttribute("error", "Invalid date format. Use YYYY-MM-DD.");
                 request.setAttribute("formData", request.getParameterMap());
                 showCreateForm(request, response);
+                return;
             }
-        } catch (Exception e) {
-            request.setAttribute("error", "Error creating purchase order: " + e.getMessage());
+        }
+        
+        Map<String, Object> result = purchaseOrderDAO.createPurchaseOrder(
+            supplierID, expectedDeliveryDate, createdBy, notes, orderItems
+        );
+        
+        if ((Boolean) result.get("success")) {
+            int orderID = (Integer) result.get("orderID");
+            response.sendRedirect(request.getContextPath() + 
+                "/purchase-orders/view?id=" + orderID + "&success=created");
+        } else {
+            request.setAttribute("error", result.get("message"));
+            request.setAttribute("formData", request.getParameterMap());
             showCreateForm(request, response);
         }
+    } catch (NumberFormatException e) {
+        request.setAttribute("error", "Invalid supplier ID format.");
+        request.setAttribute("formData", request.getParameterMap());
+        showCreateForm(request, response);
+    } catch (Exception e) {
+        request.setAttribute("error", "Error creating purchase order: " + e.getMessage());
+        showCreateForm(request, response);
     }
+}
     
     private void updatePurchaseOrder(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException {

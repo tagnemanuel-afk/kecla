@@ -6,7 +6,7 @@ public class PurchaseOrder {
 	private int orderID;
     private int supplierID;
     private Timestamp orderDate;
-    private Date expectedDeliveryDate;
+    private java.sql.Date expectedDeliveryDate;
     private double totalAmount;
     private String status;
     private String createdBy;
@@ -33,7 +33,7 @@ public class PurchaseOrder {
     public void setOrderDate(Timestamp orderDate) { this.orderDate = orderDate; }
 
     public Date getExpectedDeliveryDate() { return expectedDeliveryDate; }
-    public void setExpectedDeliveryDate(Date expectedDeliveryDate) { this.expectedDeliveryDate = expectedDeliveryDate; }
+    public void setExpectedDeliveryDate(java.sql.Date expectedDeliveryDate) { this.expectedDeliveryDate = expectedDeliveryDate; }
 
     public double getTotalAmount() { return totalAmount; }
     public void setTotalAmount(double totalAmount) { this.totalAmount = totalAmount; }
@@ -52,7 +52,7 @@ public class PurchaseOrder {
         String sql = "INSERT INTO PurchaseOrder (supplierID, expectedDeliveryDate, totalAmount, status, createdBy, notes) VALUES (?, ?, ?, ?, ?, ?)";
         try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setInt(1, this.supplierID);
-            pstmt.setDate(2, this.expectedDeliveryDate);
+            pstmt.setDate(2, null);
             pstmt.setDouble(3, this.totalAmount);
             pstmt.setString(4, this.status);
             pstmt.setString(5, this.createdBy);
