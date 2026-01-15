@@ -3,15 +3,15 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 public class Batch {
-	 private int batchID;
-	    private int itemID;
-	    private String batchNumber;
-	    private Date manufacturingDate;
-	    private Date expirationDate;
-	    private int quantity;
-	    private double purchasePrice;
-	    private String storageConditions;
-	    private Timestamp createdDate;
+	public int batchID;
+	 public int itemID;
+	 public String batchNumber;
+	    public Date manufacturingDate;
+	    public Date expirationDate;
+	    public int quantity;
+	    public double purchasePrice;
+	    public String storageConditions;
+	    public Timestamp createdDate;
 
 	    // Constructors
 	    public Batch() {}

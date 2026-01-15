@@ -5,144 +5,112 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>New Stock Adjustment - Pharmacy Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>New Stock Adjustment - StockFlow</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --error: #DC2626;
-            --warning: #F59E0B;
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
-            color: var(--text);
-            line-height: 1.6;
-        }
-        
-        .layout {
-            display: flex;
-            min-height: 100vh;
-        }
-        
-        .main-content {
-            flex: 1;
-            margin-left: 280px;
-            transition: margin-left 0.3s ease;
-        }
+        <%@ include file="../../../common/styles.css" %>
         
         .content {
-            padding: 2rem;
-            max-width: 1000px;
+            padding: 32px 40px;
         }
         
         .breadcrumb {
             color: var(--text-muted);
-            font-size: 0.875rem;
-            margin-bottom: 1.5rem;
+            font-size: 14px;
+            margin-bottom: 24px;
         }
         
         .breadcrumb a {
             color: var(--primary);
             text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .breadcrumb a:hover {
+            text-decoration: underline;
+        }
+        
+        .breadcrumb span {
+            color: var(--text-muted);
         }
         
         .page-header {
-            margin-bottom: 2rem;
+            margin-bottom: 32px;
         }
         
         .page-header h1 {
-            font-family: 'Literata', serif;
-            font-size: 2rem;
-            font-weight: 700;
-            color: var(--primary-dark);
-            margin-bottom: 0.5rem;
+            font-family: 'Crimson Pro', serif;
+            font-size: 36px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
         }
         
         .page-header p {
             color: var(--text-muted);
-        }
-        
-        .alert {
-            padding: 1rem 1.5rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-        
-        .alert-error {
-            background: rgba(220, 38, 38, 0.1);
-            color: var(--error);
-            border-left: 4px solid var(--error);
-        }
-        
-        .alert-warning {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning);
-            border-left: 4px solid var(--warning);
+            font-size: 15px;
         }
         
         .form-card {
             background: var(--surface);
-            border-radius: 12px;
-            padding: 2rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 32px;
         }
         
         .info-box {
             background: rgba(245, 158, 11, 0.05);
+            border: 1px solid rgba(245, 158, 11, 0.2);
             border-left: 4px solid var(--warning);
-            padding: 1rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
         }
         
         .info-box strong {
             display: block;
-            margin-bottom: 0.5rem;
+            font-size: 14px;
+            font-weight: 600;
             color: var(--warning);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .info-box ul {
+            margin-left: 20px;
+            margin-top: 8px;
+        }
+        
+        .info-box li {
+            font-size: 14px;
+            color: var(--text);
+            margin-bottom: 6px;
+            line-height: 1.5;
         }
         
         .form-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 1.5rem;
-            margin-bottom: 1.5rem;
+            gap: 24px;
+            margin-bottom: 24px;
         }
         
         .form-group {
             display: flex;
             flex-direction: column;
+            gap: 8px;
         }
         
         .form-group.full-width {
-            grid-column: 1 / -1;
+            grid-column: span 2;
         }
         
         .form-group label {
-            margin-bottom: 0.5rem;
+            font-size: 14px;
             font-weight: 600;
             color: var(--text);
-            font-size: 0.9rem;
         }
         
         .form-group label .required {
@@ -152,63 +120,81 @@
         .form-group input,
         .form-group select,
         .form-group textarea {
-            width: 100%;
-            padding: 0.75rem;
-            border: 1px solid var(--border);
+            padding: 12px 16px;
+            border: 2px solid var(--border);
             border-radius: 8px;
-            font-size: 0.95rem;
-            font-family: 'Manrope', sans-serif;
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            background: white;
             transition: all 0.3s ease;
         }
         
         .form-group input:focus,
         .form-group select:focus,
         .form-group textarea:focus {
-            outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.1);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.08);
         }
         
         .form-group textarea {
             resize: vertical;
             min-height: 100px;
+            line-height: 1.5;
         }
         
         .form-group small {
-            margin-top: 0.25rem;
+            font-size: 12px;
             color: var(--text-muted);
-            font-size: 0.8rem;
+            margin-top: 4px;
         }
         
         .radio-group {
             display: flex;
-            gap: 2rem;
-            margin-top: 0.5rem;
+            gap: 24px;
+            margin-top: 4px;
         }
         
         .radio-option {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 8px;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .radio-option:hover {
+            border-color: var(--primary-light);
+        }
+        
+        .radio-option.selected {
+            border-color: var(--primary);
+            background: rgba(44, 95, 93, 0.05);
         }
         
         .radio-option input[type="radio"] {
-            width: auto;
-            margin: 0;
+            display: none;
         }
         
         .radio-option label {
             margin: 0;
-            font-weight: normal;
+            font-weight: 500;
             cursor: pointer;
+            font-size: 14px;
+            color: var(--text);
         }
         
         .stock-info {
-            background: var(--background);
-            padding: 1rem;
+            background: rgba(44, 95, 93, 0.02);
+            padding: 16px;
             border-radius: 8px;
-            margin-top: 0.5rem;
+            margin-top: 8px;
             display: none;
+            border: 1px solid var(--border);
         }
         
         .stock-info.show {
@@ -218,20 +204,30 @@
         .stock-info-item {
             display: flex;
             justify-content: space-between;
-            padding: 0.5rem 0;
+            padding: 8px 0;
             border-bottom: 1px solid var(--border);
+            font-size: 13px;
         }
         
         .stock-info-item:last-child {
             border-bottom: none;
         }
         
+        .stock-info-item span:first-child {
+            color: var(--text-muted);
+        }
+        
+        .stock-info-item strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+        
         .adjustment-preview {
-            background: var(--background);
+            background: rgba(44, 95, 93, 0.02);
             border: 2px solid var(--primary);
             border-radius: 12px;
-            padding: 1.5rem;
-            margin: 1.5rem 0;
+            padding: 24px;
+            margin: 24px 0;
             display: none;
         }
         
@@ -240,19 +236,23 @@
         }
         
         .preview-header {
+            font-size: 16px;
             font-weight: 600;
-            color: var(--primary-dark);
-            margin-bottom: 1rem;
-            font-size: 1.1rem;
+            color: var(--primary);
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         
         .preview-item {
             display: flex;
             justify-content: space-between;
-            padding: 0.75rem;
+            align-items: center;
+            padding: 12px 16px;
             background: var(--surface);
             border-radius: 8px;
-            margin-bottom: 0.5rem;
+            margin-bottom: 8px;
+            font-size: 14px;
         }
         
         .preview-item:last-child {
@@ -261,6 +261,7 @@
         
         .preview-value {
             font-weight: 600;
+            font-family: 'DM Sans', monospace;
         }
         
         .preview-value.increase {
@@ -273,65 +274,52 @@
         
         .form-actions {
             display: flex;
-            gap: 1rem;
+            gap: 16px;
             justify-content: flex-end;
-            margin-top: 2rem;
-            padding-top: 1.5rem;
+            margin-top: 32px;
+            padding-top: 24px;
             border-top: 1px solid var(--border);
         }
         
-        .btn {
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 600;
-            text-decoration: none;
-            display: inline-flex;
+        .alert {
+            padding: 16px 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
             align-items: center;
-            gap: 0.5rem;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            font-size: 0.95rem;
+            gap: 10px;
         }
         
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
+        .alert-error {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(220, 38, 38, 0.2);
         }
         
-        .btn-primary:hover {
-            background: var(--primary-light);
-            transform: translateY(-2px);
-        }
-        
-        .btn-secondary {
-            background: var(--border);
-            color: var(--text);
-        }
-        
-        .btn-secondary:hover {
-            background: var(--text-muted);
-            color: white;
-        }
-        
-        @media (max-width: 1024px) {
-            .main-content {
-                margin-left: 200px;
-            }
+        .alert-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.2);
         }
         
         @media (max-width: 768px) {
-            .main-content {
-                margin-left: 0;
-            }
-            
             .content {
-                padding: 1rem;
+                padding: 20px;
             }
             
             .form-grid {
                 grid-template-columns: 1fr;
+            }
+            
+            .form-group.full-width {
+                grid-column: span 1;
+            }
+            
+            .radio-group {
+                flex-direction: column;
+                gap: 12px;
             }
             
             .form-actions {
@@ -355,19 +343,19 @@
                 </div>
                 
                 <div class="page-header">
-                    <h1>⚙️ Stock Adjustment</h1>
+                    <h1>Stock Adjustment</h1>
                     <p>Create an adjustment for manual stock correction (requires approval)</p>
                 </div>
                 
                 <% if (request.getAttribute("error") != null) { %>
                     <div class="alert alert-error">
-                        ❌ <%= request.getAttribute("error") %>
+                        <%= request.getAttribute("error") %>
                     </div>
                 <% } %>
                 
                 <div class="info-box">
-                    <strong>⚠️ Important: Stock Adjustment Process</strong>
-                    <ul style="margin-left: 1.5rem; margin-top: 0.5rem;">
+                    <strong>Important: Stock Adjustment Process</strong>
+                    <ul>
                         <li>All adjustments require approval from an administrator</li>
                         <li>Provide a clear reason for the adjustment</li>
                         <li>Verify current stock levels before adjusting</li>
@@ -445,14 +433,14 @@
                             <div class="form-group full-width">
                                 <label>Adjustment Direction <span class="required">*</span></label>
                                 <div class="radio-group">
-                                    <div class="radio-option">
-                                        <input type="radio" id="increase" name="direction" value="increase" onchange="updatePreview()">
-                                        <label for="increase">➕ Increase Stock</label>
-                                    </div>
-                                    <div class="radio-option">
-                                        <input type="radio" id="decrease" name="direction" value="decrease" onchange="updatePreview()">
-                                        <label for="decrease">➖ Decrease Stock</label>
-                                    </div>
+                                    <label class="radio-option" id="increaseOption">
+                                        <input type="radio" id="increase" name="direction" value="increase" onchange="updateRadioSelection('increase')">
+                                        <span>Increase Stock</span>
+                                    </label>
+                                    <label class="radio-option" id="decreaseOption">
+                                        <input type="radio" id="decrease" name="direction" value="decrease" onchange="updateRadioSelection('decrease')">
+                                        <span>Decrease Stock</span>
+                                    </label>
                                 </div>
                                 <small>Choose whether to add or remove stock</small>
                             </div>
@@ -481,7 +469,7 @@
                         
                         <!-- Adjustment Preview -->
                         <div id="adjustmentPreview" class="adjustment-preview">
-                            <div class="preview-header">📊 Adjustment Preview</div>
+                            <div class="preview-header">Adjustment Preview</div>
                             <div class="preview-item">
                                 <span>Current Stock Level:</span>
                                 <span class="preview-value" id="previewCurrent">-</span>
@@ -497,15 +485,15 @@
                         </div>
                         
                         <div id="warningAlert" class="alert alert-warning" style="display: none;">
-                            ⚠️ <span id="warningMessage"></span>
+                            <span id="warningMessage"></span>
                         </div>
                         
                         <div class="form-actions">
                             <a href="${pageContext.request.contextPath}/stock/adjustments" class="btn btn-secondary">
-                                ← Cancel
+                                Cancel
                             </a>
                             <button type="submit" class="btn btn-primary" id="submitBtn">
-                                ✅ Submit for Approval
+                                Submit for Approval
                             </button>
                         </div>
                     </form>
@@ -537,6 +525,21 @@
                     <option value="2" data-stock="50">BATCH-002 (Exp: 2026-01-15)</option>
                 `;
             }, 500);
+        }
+        
+        function updateRadioSelection(direction) {
+            const increaseOption = document.getElementById('increaseOption');
+            const decreaseOption = document.getElementById('decreaseOption');
+            
+            if (direction === 'increase') {
+                increaseOption.classList.add('selected');
+                decreaseOption.classList.remove('selected');
+            } else {
+                decreaseOption.classList.add('selected');
+                increaseOption.classList.remove('selected');
+            }
+            
+            updatePreview();
         }
         
         function updateStockInfo() {

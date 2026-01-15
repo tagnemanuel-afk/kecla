@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="model.Item, model.Category, java.util.Map, java.text.DecimalFormat, java.text.SimpleDateFormat" %>
+<%@ page import="model.Item, model.Category, java.util.Map, java.text.DecimalFormat, java.text.SimpleDateFormat, java.util.Date" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -507,7 +507,15 @@
                         
                         <div class="info-item">
                             <div class="info-label">Last Updated</div>
-                         
+                            <div class="info-value">
+                                <%
+                                    // This would normally come from your database
+                                    // For now, showing the created date if no lastUpdated field exists
+                                    String lastUpdated = item.getCreatedDate() != null ? 
+                                        dateFormat.format(item.getCreatedDate()) : "N/A";
+                                %>
+                                <%= lastUpdated %>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -602,6 +610,9 @@
         function printItemDetails() {
             const printContent = document.querySelector('.content-container').innerHTML;
             const originalContent = document.body.innerHTML;
+            const currentDate = new Date();
+            const currentDateString = currentDate.toLocaleDateString();
+            const currentTimeString = currentDate.toLocaleTimeString();
             
             document.body.innerHTML = `
                 <!DOCTYPE html>
@@ -618,16 +629,17 @@
                         .info-item { margin-bottom: 10px; }
                         .info-label { font-weight: bold; font-size: 12px; color: #666; }
                         .info-value { font-size: 14px; }
+                        .no-print { display: none; }
                         @media print {
-                            .no-print { display: none; }
-                            body { padding: 0; }
+                            body { padding: 0; margin: 0; }
+                            .no-print { display: none !important; }
                         }
                     </style>
                 </head>
                 <body>
                     <div class="print-header">
                         <h1><%= item.getItemName() %></h1>
-                        <p>Printed on ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}</p>
+                        <p>Printed on ${currentDateString} at ${currentTimeString}</p>
                     </div>
                     <div class="print-content">
                         ${printContent}
@@ -640,9 +652,13 @@
                 </html>
             `;
             
-            window.print();
-            document.body.innerHTML = originalContent;
-            window.location.reload();
+            // Wait for the content to be rendered before printing
+            setTimeout(function() {
+                window.print();
+                // After printing, restore original content
+                document.body.innerHTML = originalContent;
+                window.location.reload();
+            }, 100);
         }
     </script>
 </body>

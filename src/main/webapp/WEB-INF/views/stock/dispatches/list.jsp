@@ -5,199 +5,120 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock Dispatches - Pharmacy Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Stock Dispatches - StockFlow</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --warning: #F59E0B;
-            --error: #DC2626;
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
-            color: var(--text);
-            line-height: 1.6;
-        }
-        
-        .layout {
-            display: flex;
-            min-height: 100vh;
-        }
-        
-        .main-content {
-            flex: 1;
-            margin-left: 280px;
-            transition: margin-left 0.3s ease;
-        }
+        <%@ include file="../../../common/styles.css" %>
         
         .content {
-            padding: 2rem;
+            padding: 32px 40px;
         }
         
         .breadcrumb {
             color: var(--text-muted);
-            font-size: 0.875rem;
-            margin-bottom: 1.5rem;
+            font-size: 14px;
+            margin-bottom: 24px;
         }
         
         .breadcrumb a {
             color: var(--primary);
             text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .breadcrumb a:hover {
+            text-decoration: underline;
+        }
+        
+        .breadcrumb span {
+            color: var(--text-muted);
         }
         
         .page-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 2rem;
+            margin-bottom: 32px;
         }
         
         .page-header h1 {
-            font-family: 'Literata', serif;
-            font-size: 2rem;
-            font-weight: 700;
-            color: var(--primary-dark);
-        }
-        
-        .btn {
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
+            font-family: 'Crimson Pro', serif;
+            font-size: 36px;
             font-weight: 600;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            transition: all 0.3s ease;
-            border: none;
-            cursor: pointer;
-            font-size: 0.95rem;
+            color: var(--text);
         }
         
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
-        }
-        
-        .btn-primary:hover {
-            background: var(--primary-light);
-            transform: translateY(-2px);
-        }
-        
-        .btn-danger {
-            background: var(--error);
-            color: white;
-            padding: 0.5rem 1rem;
-            font-size: 0.85rem;
-        }
-        
-        .btn-danger:hover {
-            background: #B91C1C;
-        }
-        
-        .filter-card {
+        .filter-container {
             background: var(--surface);
+            border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 24px;
         }
         
         .filter-form {
             display: flex;
-            gap: 1rem;
-            align-items: end;
+            gap: 16px;
+            align-items: flex-end;
             flex-wrap: wrap;
         }
         
-        .form-group {
+        .filter-group {
             flex: 1;
             min-width: 200px;
         }
         
-        .form-group label {
-            display: block;
-            margin-bottom: 0.5rem;
+        .filter-label {
+            font-size: 12px;
             font-weight: 600;
-            color: var(--text);
-            font-size: 0.9rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-bottom: 6px;
+            display: block;
         }
         
-        .form-group input {
+        .filter-input {
             width: 100%;
-            padding: 0.75rem;
-            border: 1px solid var(--border);
+            padding: 10px 14px;
+            border: 2px solid var(--border);
             border-radius: 8px;
-            font-size: 0.95rem;
+            font-size: 14px;
+            font-family: 'DM Sans', sans-serif;
+            background: white;
             transition: all 0.3s ease;
         }
         
-        .form-group input:focus {
-            outline: none;
+        .filter-input:focus {
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.1);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(44, 95, 93, 0.08);
         }
         
-        .alert {
-            padding: 1rem 1.5rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
+        .filter-button-group {
             display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            animation: slideIn 0.3s ease;
+            gap: 12px;
         }
         
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        
-        .alert-success {
-            background: rgba(5, 150, 105, 0.1);
-            color: var(--success);
-            border-left: 4px solid var(--success);
-        }
-        
-        .alert-error {
-            background: rgba(220, 38, 38, 0.1);
-            color: var(--error);
-            border-left: 4px solid var(--error);
-        }
-        
-        .table-card {
+        .table-container {
             background: var(--surface);
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border);
+            border-radius: 16px;
             overflow: hidden;
         }
         
-        .table-wrapper {
-            overflow-x: auto;
+        .table-header {
+            padding: 24px 28px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .table-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
         }
         
         table {
@@ -205,27 +126,27 @@
             border-collapse: collapse;
         }
         
-        thead {
-            background: var(--primary);
-            color: white;
-        }
-        
-        th {
-            padding: 1rem;
+        thead th {
+            padding: 16px 28px;
             text-align: left;
+            font-size: 13px;
             font-weight: 600;
-            font-size: 0.875rem;
+            color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(44, 95, 93, 0.02);
         }
         
-        td {
-            padding: 1rem;
+        tbody td {
+            padding: 20px 28px;
             border-bottom: 1px solid var(--border);
+            font-size: 14px;
+            color: var(--text);
         }
         
         tbody tr:hover {
-            background: var(--background);
+            background: rgba(44, 95, 93, 0.02);
         }
         
         tbody tr:last-child td {
@@ -233,11 +154,13 @@
         }
         
         .status-badge {
-            padding: 0.25rem 0.75rem;
-            border-radius: 12px;
-            font-size: 0.75rem;
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
             font-weight: 600;
             text-transform: uppercase;
+            letter-spacing: 0.3px;
         }
         
         .status-completed {
@@ -250,50 +173,107 @@
             color: var(--error);
         }
         
+        .quantity-cell {
+            font-family: 'DM Sans', monospace;
+            font-weight: 600;
+        }
+        
+        .destination-cell {
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
         .empty-state {
             text-align: center;
-            padding: 4rem 2rem;
+            padding: 60px 20px;
             color: var(--text-muted);
         }
         
-        .empty-icon {
-            font-size: 4rem;
-            margin-bottom: 1rem;
-            opacity: 0.5;
-        }
-        
         .empty-message {
-            font-size: 1.125rem;
-            margin-bottom: 0.5rem;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text);
         }
         
-        @media (max-width: 1024px) {
-            .main-content {
-                margin-left: 200px;
-            }
+        .empty-description {
+            font-size: 14px;
+            max-width: 400px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        
+        .alert {
+            padding: 16px 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .alert-success {
+            background: rgba(5, 150, 105, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(5, 150, 105, 0.2);
+        }
+        
+        .alert-error {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(220, 38, 38, 0.2);
+        }
+        
+        .btn-cancel {
+            background: rgba(220, 38, 38, 0.1);
+            color: var(--error);
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-cancel:hover {
+            background: var(--error);
+            color: white;
+        }
+        
+        .cancelled-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-style: italic;
         }
         
         @media (max-width: 768px) {
-            .main-content {
-                margin-left: 0;
-            }
-            
             .content {
-                padding: 1rem;
+                padding: 20px;
             }
             
             .page-header {
                 flex-direction: column;
                 align-items: flex-start;
-                gap: 1rem;
+                gap: 16px;
             }
             
             .filter-form {
                 flex-direction: column;
             }
             
-            .form-group {
+            .filter-group {
                 min-width: 100%;
+            }
+            
+            .filter-button-group {
+                width: 100%;
+            }
+            
+            .filter-button-group .btn {
+                flex: 1;
             }
         }
     </style>
@@ -312,20 +292,24 @@
                 </div>
                 
                 <div class="page-header">
-                    <h1>📤 Stock Dispatches</h1>
+                    <div class="page-title">
+                        <h1>Stock Dispatches</h1>
+                        <p style="color: var(--text-muted); font-size: 15px; margin-top: 8px;">
+                            Track stock movements to external locations
+                        </p>
+                    </div>
                     <a href="${pageContext.request.contextPath}/stock/dispatches/add" class="btn btn-primary">
-                        ➕ New Dispatch
+                        New Dispatch
                     </a>
                 </div>
                 
                 <% if (request.getParameter("success") != null) { %>
                     <div class="alert alert-success">
-                        ✅ 
                         <span>
                             <% if ("dispatched".equals(request.getParameter("success"))) { %>
-                                Stock dispatched successfully!
+                                Stock dispatched successfully
                             <% } else if ("cancelled".equals(request.getParameter("success"))) { %>
-                                Stock dispatch cancelled successfully!
+                                Stock dispatch cancelled successfully
                             <% } %>
                         </span>
                     </div>
@@ -333,30 +317,51 @@
                 
                 <% if (request.getParameter("error") != null) { %>
                     <div class="alert alert-error">
-                        ❌ <%= request.getParameter("error") %>
+                        <%= request.getParameter("error") %>
                     </div>
                 <% } %>
                 
                 <!-- Date Filter -->
-                <div class="filter-card">
+                <div class="filter-container">
                     <form method="get" action="${pageContext.request.contextPath}/stock/dispatches" class="filter-form">
-                        <div class="form-group">
-                            <label for="startDate">Start Date</label>
-                            <input type="date" id="startDate" name="startDate" value="${param.startDate}">
+                        <div class="filter-group">
+                            <label class="filter-label">Start Date</label>
+                            <input type="date" id="startDate" name="startDate" class="filter-input" 
+                                   value="${param.startDate}">
                         </div>
                         
-                        <div class="form-group">
-                            <label for="endDate">End Date</label>
-                            <input type="date" id="endDate" name="endDate" value="${param.endDate}">
+                        <div class="filter-group">
+                            <label class="filter-label">End Date</label>
+                            <input type="date" id="endDate" name="endDate" class="filter-input" 
+                                   value="${param.endDate}">
                         </div>
                         
-                        <button type="submit" class="btn btn-primary">🔍 Filter</button>
+                        <div class="filter-button-group">
+                            <button type="submit" class="btn btn-primary">Filter</button>
+                            <a href="${pageContext.request.contextPath}/stock/dispatches" class="btn btn-secondary">
+                                Clear
+                            </a>
+                        </div>
                     </form>
                 </div>
                 
                 <!-- Dispatches Table -->
-                <div class="table-card">
-                    <div class="table-wrapper">
+                <div class="table-container">
+                    <div class="table-header">
+                        <h2 class="table-title">Stock Dispatches</h2>
+                        <span style="font-size: 14px; color: var(--text-muted);">
+                            <%
+                                List<StockDispatch> dispatches = (List<StockDispatch>) request.getAttribute("dispatches");
+                                if (dispatches != null) {
+                                    out.print(dispatches.size() + " records");
+                                } else {
+                                    out.print("0 records");
+                                }
+                            %>
+                        </span>
+                    </div>
+                    
+                    <div style="overflow-x: auto;">
                         <table>
                             <thead>
                                 <tr>
@@ -374,7 +379,6 @@
                             </thead>
                             <tbody>
                                 <%
-                                    List<StockDispatch> dispatches = (List<StockDispatch>) request.getAttribute("dispatches");
                                     SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, yyyy HH:mm");
                                     
                                     if (dispatches != null && dispatches.size() > 0) {
@@ -386,12 +390,24 @@
                                     <tr>
                                         <td><strong>#<%= dispatch.getDispatchID() %></strong></td>
                                         <td><%= dateFormat.format(dispatch.getDispatchDate()) %></td>
-                                        <td><%= item != null ? item.getItemName() : "Unknown" %></td>
-                                        <td><%= batch != null ? batch.getBatchNumber() : "Unknown" %></td>
-                                        <td><%= location != null ? location.getLocationName() : "Unknown" %></td>
-                                        <td><strong><%= dispatch.getDestination() %></strong></td>
-                                        <td><strong><%= dispatch.getQuantity() %></strong></td>
-                                        <td><%= dispatch.getDispatchedBy() %></td>
+                                        <td>
+                                            <%= item != null ? item.getItemName() : "Unknown" %>
+                                        </td>
+                                        <td>
+                                            <%= batch != null ? batch.getBatchNumber() : "Unknown" %>
+                                        </td>
+                                        <td>
+                                            <%= location != null ? location.getLocationName() : "Unknown" %>
+                                        </td>
+                                        <td class="destination-cell">
+                                            <%= dispatch.getDestination() %>
+                                        </td>
+                                        <td class="quantity-cell">
+                                            <%= dispatch.getQuantity() %>
+                                        </td>
+                                        <td>
+                                            <%= dispatch.getDispatchedBy() %>
+                                        </td>
                                         <td>
                                             <span class="status-badge status-<%= dispatch.getStatus().toLowerCase() %>">
                                                 <%= dispatch.getStatus() %>
@@ -405,10 +421,10 @@
                                                     <input type="hidden" name="action" value="cancelDispatch">
                                                     <input type="hidden" name="dispatchID" value="<%= dispatch.getDispatchID() %>">
                                                     <input type="hidden" name="reason" value="Cancelled by user">
-                                                    <button type="submit" class="btn btn-danger">Cancel</button>
+                                                    <button type="submit" class="btn-cancel">Cancel</button>
                                                 </form>
                                             <% } else { %>
-                                                <span style="color: var(--text-muted); font-size: 0.875rem;">Cancelled</span>
+                                                <span class="cancelled-label">Cancelled</span>
                                             <% } %>
                                         </td>
                                     </tr>
@@ -419,9 +435,10 @@
                                     <tr>
                                         <td colspan="10">
                                             <div class="empty-state">
-                                                <div class="empty-icon">📤</div>
-                                                <div class="empty-message">No stock dispatches found</div>
-                                                <p>Try adjusting your date range or create a new dispatch</p>
+                                                <div class="empty-message">No Stock Dispatches Found</div>
+                                                <div class="empty-description">
+                                                    Try adjusting your date range or create a new dispatch
+                                                </div>
                                             </div>
                                         </td>
                                     </tr>
