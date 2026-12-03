@@ -1,13 +1,16 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES } from '../constants';
-import { Badge, Button, Card, Input } from '../components';
-import { colors, radius, spacing, typography } from '../theme';
+import { Badge, Button, Card, CataloguePicker, Input } from '../components';
+import { radius, spacing, typography, useTheme } from '../theme';
+import { triggerSelection } from '../utils/feedback';
 
 /**
- * Guided 2-step new product registration screen.
+ * Theme-aware guided new product registration screen.
  */
 export function NewItemScreen({
+  items = [],
   newCat,
   setNewCat,
   selectNewCategory,
@@ -22,30 +25,49 @@ export function NewItemScreen({
   savingNew,
   onSave,
 }) {
-  return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      {!newCat ? (
+  const { colors } = useTheme();
+  const [entryMode, setEntryMode] = useState('catalogue');
+  const [isProvisionalPrice, setIsProvisionalPrice] = useState(false);
+
+  const isBeerCategory = newCat?.key === 'Bières';
+  const showCatalogue = isBeerCategory && entryMode === 'catalogue';
+
+  const adjustQty = (delta) => {
+    triggerSelection();
+    const next = Math.max(0, Number(newStock || 0) + delta);
+    setNewStock(String(next));
+  };
+
+  if (!newCat) {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Card>
-          <Text style={styles.sectionTitle}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Étape 1 : Sélectionnez le type de boisson
           </Text>
-          <Text style={styles.hint}>
-            Cliquez sur la catégorie correspondante. Le conditionnement (Casier, Pack, Carton...) sera sélectionné automatiquement.
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
+            Pour les bières, choisissez directement depuis le catalogue officiel Boissons du Cameroun (SABC) & UCB / Kadji ou ajoutez une marque manuellement.
           </Text>
           <View style={styles.catGrid}>
             {CATEGORIES.map((cat) => (
               <Card
                 key={cat.key}
-                onPress={() => selectNewCategory(cat)}
-                style={styles.selectCatCard}
+                onPress={() => {
+                  setEntryMode(cat.key === 'Bières' ? 'catalogue' : 'manual');
+                  setIsProvisionalPrice(false);
+                  selectNewCategory(cat);
+                }}
+                style={[styles.selectCatCard, { backgroundColor: colors.bg }]}
               >
-                <Text style={styles.catIcon}>{cat.icon}</Text>
-                <Text style={styles.catCardTitle}>{cat.label}</Text>
-                <Text style={styles.catCardSub}>{cat.desc}</Text>
+                <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name={cat.iconName || 'cube-outline'} size={22} color={colors.primary} />
+                </View>
+                <Text style={[styles.catCardTitle, { color: colors.text }]}>{cat.label}</Text>
+                <Text style={[styles.catCardSub, { color: colors.textMuted }]}>{cat.desc}</Text>
                 <Badge
                   label={`Défaut : ${cat.defaultUnit}`}
                   variant="primary"
@@ -55,84 +77,228 @@ export function NewItemScreen({
             ))}
           </View>
         </Card>
-      ) : (
-        <Card>
-          <View style={styles.step2Header}>
-            <Text style={[styles.sectionTitle, { marginBottom: 0, flex: 1 }]}>
-              {newCat.icon} Enregistrer : {newCat.label}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <Card>
+        <View style={styles.step2Header}>
+          <View style={styles.step2TitleRow}>
+            <Ionicons name={newCat.iconName || 'cube-outline'} size={20} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { marginBottom: 0, flex: 1, color: colors.text }]}>
+              Enregistrer : {newCat.label}
             </Text>
-            <Button
-              title="← Changer catégorie"
-              onPress={() => setNewCat(null)}
-              variant="ghost"
-              size="md"
-              style={styles.changeCatBtn}
+          </View>
+          <Button
+            title="← Changer"
+            onPress={() => setNewCat(null)}
+            variant="ghost"
+            size="md"
+            style={styles.changeCatBtn}
+          />
+        </View>
+
+        {isBeerCategory && (
+          <View style={styles.modeSwitchRow}>
+            <Pressable
+              onPress={() => {
+                triggerSelection();
+                setEntryMode('catalogue');
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: entryMode === 'catalogue' }}
+              style={({ pressed }) => [
+                styles.modeBtn,
+                {
+                  borderColor: entryMode === 'catalogue' ? colors.primaryAction : colors.borderStrong,
+                  backgroundColor: entryMode === 'catalogue' ? colors.primaryAction : colors.surfaceMuted,
+                },
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  { color: entryMode === 'catalogue' ? colors.onPrimary : colors.textSecondary },
+                  entryMode === 'catalogue' && { fontWeight: '700' },
+                ]}
+              >
+                Catalogue SABC / UCB
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                triggerSelection();
+                setEntryMode('manual');
+                setIsProvisionalPrice(false);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: entryMode === 'manual' }}
+              style={({ pressed }) => [
+                styles.modeBtn,
+                {
+                  borderColor: entryMode === 'manual' ? colors.primaryAction : colors.borderStrong,
+                  backgroundColor: entryMode === 'manual' ? colors.primaryAction : colors.surfaceMuted,
+                },
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  { color: entryMode === 'manual' ? colors.onPrimary : colors.textSecondary },
+                  entryMode === 'manual' && { fontWeight: '700' },
+                ]}
+              >
+                + Saisie manuelle
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        {showCatalogue ? (
+          <CataloguePicker
+            existingItems={items}
+            onSelect={({ itemName, unit, provisionalPrice }) => {
+              setNewName(itemName);
+              setNewUnit(unit);
+              setNewPrice(provisionalPrice);
+              setIsProvisionalPrice(true);
+            }}
+          />
+        ) : (
+          <>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Conditionnement (cliquez pour choisir)
+            </Text>
+            <View style={styles.unitGrid}>
+              {newCat.units.map((u) => {
+                const selected = newUnit === u;
+                return (
+                  <Pressable
+                    key={u}
+                    onPress={() => {
+                      triggerSelection();
+                      setNewUnit(u);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.unitChip,
+                      {
+                        borderColor: selected ? colors.primary : colors.borderStrong,
+                        backgroundColor: selected ? colors.primarySoft : colors.bg,
+                      },
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    {selected ? (
+                      <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.unitChipText,
+                        { color: selected ? colors.primary : colors.text },
+                        selected && { fontWeight: '700' },
+                      ]}
+                    >
+                      {u}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Input
+              label="Nom de la boisson"
+              value={newName}
+              onChangeText={setNewName}
+              placeholder={
+                newCat.key === 'Bières'
+                  ? 'Ex: Autre marque 65cl'
+                  : newCat.key === 'Jus & Sodas'
+                  ? 'Ex: Top Ananas 1L'
+                  : 'Ex: Nom du produit'
+              }
+            />
+          </>
+        )}
+
+        <View style={styles.row}>
+          <View style={styles.flex1}>
+            <Input
+              label="Prix de vente (FCFA)"
+              helperText={
+                isProvisionalPrice
+                  ? 'Prix provisoire suggéré (modifiable)'
+                  : undefined
+              }
+              value={newPrice}
+              onChangeText={(val) => {
+                setNewPrice(val);
+                setIsProvisionalPrice(false);
+              }}
+              keyboardType="numeric"
+              placeholder="800"
             />
           </View>
 
-          <Text style={styles.label}>
-            Conditionnement (cliquez pour choisir — pas besoin d'écrire)
-          </Text>
-          <View style={styles.unitGrid}>
-            {newCat.units.map((u) => {
-              const selected = newUnit === u;
-              return (
-                <TouchableOpacity
-                  key={u}
-                  onPress={() => setNewUnit(u)}
-                  style={[styles.unitChip, selected && styles.unitChipActive]}
-                >
-                  <Text style={[styles.unitChipText, selected && styles.unitChipTextActive]}>
-                    {selected ? '✓ ' : ''}
-                    {u}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Input
-            label="Nom de la boisson"
-            value={newName}
-            onChangeText={setNewName}
-            placeholder={
-              newCat.key === 'Bières'
-                ? 'Ex: Kadji Beer 65cl'
-                : newCat.key === 'Jus & Sodas'
-                ? 'Ex: Top Ananas 1L'
-                : 'Ex: Nom du produit'
-            }
-          />
-
-          <View style={styles.row}>
-            <View style={styles.flex1}>
+          <View style={styles.flex1}>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Quantité initiale ({newUnit})
+            </Text>
+            <View style={styles.qtyStepper}>
+              <Pressable
+                onPress={() => adjustQty(-1)}
+                accessibilityRole="button"
+                accessibilityLabel="Diminuer la quantité initiale"
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  { borderColor: colors.borderStrong, backgroundColor: colors.surfaceMuted },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name="remove" size={18} color={colors.text} />
+              </Pressable>
               <Input
-                label="Prix unitaire (FCFA)"
-                value={newPrice}
-                onChangeText={setNewPrice}
-                keyboardType="numeric"
-                placeholder="7500"
-              />
-            </View>
-            <View style={styles.flex1}>
-              <Input
-                label={`Quantité initiale (${newUnit})`}
+                containerStyle={styles.qtyInputWrap}
+                inputStyle={styles.qtyInput}
                 value={newStock}
                 onChangeText={setNewStock}
                 keyboardType="numeric"
-                placeholder="20"
+                placeholder="0"
               />
+              <Pressable
+                onPress={() => adjustQty(1)}
+                accessibilityRole="button"
+                accessibilityLabel="Augmenter la quantité initiale"
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  { borderColor: colors.borderStrong, backgroundColor: colors.surfaceMuted },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name="add" size={18} color={colors.text} />
+              </Pressable>
             </View>
           </View>
+        </View>
 
-          <Button
-            title={`Enregistrer dans ${newCat.label}`}
-            onPress={onSave}
-            loading={savingNew}
-            size="lg"
-          />
-        </Card>
-      )}
+        <Button
+          title={`Enregistrer dans ${newCat.label}`}
+          onPress={onSave}
+          loading={savingNew}
+          variant="accent"
+          size="lg"
+        />
+      </Card>
     </ScrollView>
   );
 }
@@ -144,13 +310,11 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...typography.headline,
-    color: colors.text,
     marginBottom: spacing.sm,
   },
   hint: {
     ...typography.callout,
     fontWeight: '400',
-    color: colors.textMuted,
     marginBottom: spacing.md,
   },
   catGrid: {
@@ -161,20 +325,20 @@ const styles = StyleSheet.create({
   selectCatCard: {
     flex: 1,
     minWidth: 170,
-    backgroundColor: colors.bg,
-    borderWidth: 1.5,
   },
-  catIcon: {
-    fontSize: 30,
-    marginBottom: spacing.xs,
+  catIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
   },
   catCardTitle: {
     ...typography.headline,
-    color: colors.text,
   },
   catCardSub: {
     ...typography.caption,
-    color: colors.textMuted,
     marginTop: 2,
   },
   defaultBadge: {
@@ -187,14 +351,37 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
+  step2TitleRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   changeCatBtn: {
     minHeight: 38,
     paddingHorizontal: spacing.md,
   },
+  modeSwitchRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  modeBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  modeBtnText: {
+    ...typography.caption,
+    fontWeight: '600',
+  },
   label: {
     ...typography.caption,
     fontWeight: '600',
-    color: colors.text,
     marginBottom: spacing.xs,
   },
   unitGrid: {
@@ -204,30 +391,46 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   unitChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 40,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  unitChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
   },
   unitChipText: {
     ...typography.callout,
-    color: colors.text,
-  },
-  unitChipTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
   },
   row: {
     flexDirection: 'row',
     gap: spacing.md,
+    alignItems: 'flex-start',
   },
   flex1: {
     flex: 1,
+  },
+  qtyStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  stepBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyInputWrap: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  qtyInput: {
+    textAlign: 'center',
+    ...typography.tabular,
+    fontWeight: '700',
   },
 });

@@ -3,18 +3,19 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Button, Card, Input } from '../components';
-import { colors, radius, spacing, typography } from '../theme';
+import { Button, Card, Input, ThemeSelector } from '../components';
+import { radius, spacing, typography, useTheme } from '../theme';
 
 /**
- * Authentication screen (login & register) with server URL configuration.
+ * Theme-aware authentication screen (login & register) with server URL configuration.
  */
 export function AuthScreen({
   authMode,
@@ -34,9 +35,11 @@ export function AuthScreen({
   setAuthError,
   onSubmit,
 }) {
+  const { colors, isDark } = useTheme();
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <KeyboardAvoidingView
         style={styles.flex1}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -46,16 +49,29 @@ export function AuthScreen({
           keyboardShouldPersistTaps="handled"
         >
           <Card elevated style={styles.card}>
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.logoImage}
-              resizeMode="contain"
-              accessibilityLabel="Logo KeclaSARL"
-            />
-            <Text style={styles.title}>KeclaSARL</Text>
-            <Text style={styles.subtitle}>Dépôt de Boissons • Yaoundé, Jouvence</Text>
+            <View style={styles.logoWrap}>
+              <Image
+                source={require('../../assets/logo.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+                accessibilityLabel="Logo KeclaSARL"
+              />
+            </View>
+            <Text style={[styles.title, { color: colors.text }]}>KeclaSARL</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+              Dépôt de Boissons • Yaoundé, Jouvence
+            </Text>
 
-            {authError ? <Text style={styles.errorBox}>⚠ {authError}</Text> : null}
+            {authError ? (
+              <Text
+                style={[
+                  styles.errorBox,
+                  { color: colors.danger, backgroundColor: colors.dangerSoft },
+                ]}
+              >
+                ⚠ {authError}
+              </Text>
+            ) : null}
 
             {authMode === 'register' && (
               <>
@@ -106,19 +122,24 @@ export function AuthScreen({
               size="lg"
             />
 
-            <TouchableOpacity
+            <Pressable
               onPress={() => {
                 setAuthMode(authMode === 'login' ? 'register' : 'login');
                 setAuthError('');
               }}
-              style={styles.switchLink}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.switchLink, pressed && { opacity: 0.7 }]}
             >
-              <Text style={styles.linkText}>
+              <Text style={[styles.linkText, { color: colors.primary }]}>
                 {authMode === 'login'
                   ? 'Pas encore de compte ? Créer un compte'
                   : 'Déjà un compte ? Se connecter'}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
+
+            <View style={styles.themeWrap}>
+              <ThemeSelector />
+            </View>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -129,7 +150,6 @@ export function AuthScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
   },
   flex1: {
     flex: 1,
@@ -146,27 +166,28 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  logoImage: {
-    width: 180,
-    height: 110,
+  logoWrap: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    padding: spacing.xs,
     alignSelf: 'center',
     marginBottom: spacing.sm,
+  },
+  logoImage: {
+    width: 170,
+    height: 100,
   },
   title: {
     ...typography.display,
     textAlign: 'center',
-    color: colors.text,
   },
   subtitle: {
     ...typography.callout,
     fontWeight: '400',
-    color: colors.textMuted,
     textAlign: 'center',
     marginBottom: spacing.lg,
   },
   errorBox: {
-    backgroundColor: colors.dangerSoft,
-    color: colors.danger,
     padding: spacing.md,
     borderRadius: radius.sm,
     marginBottom: spacing.md,
@@ -177,7 +198,9 @@ const styles = StyleSheet.create({
   },
   linkText: {
     textAlign: 'center',
-    color: colors.primary,
     ...typography.callout,
+  },
+  themeWrap: {
+    marginTop: spacing.lg,
   },
 });

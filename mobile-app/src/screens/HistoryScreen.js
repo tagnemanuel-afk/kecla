@@ -1,29 +1,71 @@
 import React from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA } from '../constants';
-import { Card, EmptyState } from '../components';
-import { colors, spacing, typography } from '../theme';
+import { Badge, Button, Card, EmptyState } from '../components';
+import { spacing, typography, useTheme } from '../theme';
 
 /**
- * Sales invoice history screen using FlatList.
+ * Theme-aware sales invoice history screen using FlatList with PDF invoice retrieval.
  */
-export function HistoryScreen({ orders }) {
+export function HistoryScreen({ orders, onOpenInvoice, loadingInvoiceId }) {
+  const { colors } = useTheme();
+
   return (
     <FlatList
       data={orders}
       keyExtractor={(item) => String(item.salesOrderID)}
-      renderItem={({ item: o }) => (
-        <Card style={styles.card}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.title}>Facture #FAC-{o.salesOrderID}</Text>
-            <Text style={styles.amount}>{fmtFCFA(o.totalAmount)}</Text>
-          </View>
-          <Text style={styles.meta}>Client : {o.customerName}</Text>
-          <Text style={styles.meta}>
-            {new Date(o.orderDate).toLocaleString('fr-FR')}
-          </Text>
-        </Card>
-      )}
+      renderItem={({ item: o }) => {
+        const isCancelled =
+          o.status === 'Cancelled' || o.status === 'Failed';
+        const rawStatus = o.paymentStatus || o.status || 'Paid';
+        const statusLabel =
+          rawStatus === 'Paid' || rawStatus === 'Completed' ? 'Payée' : rawStatus;
+
+        return (
+          <Card style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                Facture #FAC-{o.salesOrderID}
+              </Text>
+              <Text style={[styles.amount, { color: colors.accent }]}>
+                {fmtFCFA(o.totalAmount)}
+              </Text>
+            </View>
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.meta, { color: colors.textMuted }]}>
+                  Client : {o.customerName}
+                </Text>
+                <Text style={[styles.meta, { color: colors.textMuted }]}>
+                  {new Date(o.orderDate).toLocaleString('fr-FR')}
+                </Text>
+              </View>
+              <Badge
+                label={statusLabel}
+                variant={isCancelled ? 'danger' : 'success'}
+              />
+            </View>
+            {!isCancelled && onOpenInvoice ? (
+              <Button
+                title="Facture / PDF"
+                onPress={() => onOpenInvoice(o.salesOrderID)}
+                loading={loadingInvoiceId === o.salesOrderID}
+                variant="secondary"
+                size="md"
+                leftIcon={
+                  <Ionicons
+                    name="document-text-outline"
+                    size={16}
+                    color={colors.primary}
+                  />
+                }
+                style={styles.invoiceBtn}
+              />
+            ) : null}
+          </Card>
+        );
+      }}
       ListEmptyComponent={
         <EmptyState
           icon="receipt-outline"
@@ -44,24 +86,28 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['3xl'],
   },
   card: {
-    gap: spacing.xs,
+    gap: spacing.xs + 2,
   },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
   },
   title: {
     ...typography.headline,
-    color: colors.text,
+    ...typography.tabular,
   },
   amount: {
     ...typography.headline,
-    color: colors.primary,
+    ...typography.tabular,
   },
   meta: {
     ...typography.caption,
-    color: colors.textMuted,
+  },
+  invoiceBtn: {
+    marginTop: spacing.xs,
+    minHeight: 40,
   },
   separator: {
     height: spacing.md,

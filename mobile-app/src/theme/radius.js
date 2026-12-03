@@ -1,10 +1,10 @@
 /**
- * Border radius scale for buttons, inputs, cards, and pills.
+ * Restrained Swiss/Industrial border radius scale (no bubbly consumer curves).
  */
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
+  sm: 4,
+  md: 6,
+  lg: 8,
+  xl: 10,
   full: 9999,
 };

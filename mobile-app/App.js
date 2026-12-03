@@ -3,10 +3,9 @@ import {
   Image,
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   StyleSheet,
-  Modal,
   Alert,
   Platform,
   KeyboardAvoidingView,
@@ -17,7 +16,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { apiRequest, getApiUrl, setApiUrl } from './src/api';
 import { CATEGORIES, getCategoryMeta } from './src/constants';
-import { BottomNav, Button, Input, ScreenHeader } from './src/components';
+import {
+  BottomNav,
+  Button,
+  EditProductModal,
+  ExportModal,
+  InvoicePreviewModal,
+  ScreenHeader,
+  ThemeSelector,
+} from './src/components';
 import {
   AuthScreen,
   CategoryScreen,
@@ -26,9 +33,21 @@ import {
   NewItemScreen,
   PosScreen,
 } from './src/screens';
-import { colors, radius, spacing, typography } from './src/theme';
+import { ThemeProvider, radius, spacing, useTheme } from './src/theme';
+import { triggerNotification } from './src/utils/feedback';
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppShell() {
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
@@ -68,12 +87,13 @@ export default function App() {
   const [newStock, setNewStock] = useState('0');
   const [savingNew, setSavingNew] = useState(false);
 
-  // Edit Modal
+  // Edit & Export & Invoice Modals
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [eName, setEName] = useState('');
-  const [eUnit, setEUnit] = useState('Casier 12');
-  const [ePrice, setEPrice] = useState('');
+  const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [invoicePreviewVisible, setInvoicePreviewVisible] = useState(false);
+  const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [loadingInvoiceId, setLoadingInvoiceId] = useState(null);
 
   // POS / Facture
   const [clientName, setClientName] = useState('');
@@ -164,30 +184,49 @@ export default function App() {
 
   async function saveNewProduct() {
     if (!newCat) return;
-    if (!newName.trim() || !newPrice) {
+    const trimmedName = newName.trim();
+    const trimmedUnit = newUnit.trim();
+    if (!trimmedName || !newPrice) {
       showNotice(
         'Champs requis',
-        'Veuillez saisir le nom de la boisson et le prix en FCFA.'
+        'Veuillez sélectionner ou saisir le nom de la boisson et le prix en FCFA.'
       );
       return;
     }
+
+    const isDuplicate = items.some(
+      (it) =>
+        (it.itemName || '').trim().toLowerCase() === trimmedName.toLowerCase() &&
+        (it.unit || '').trim().toLowerCase() === trimmedUnit.toLowerCase()
+    );
+    if (isDuplicate) {
+      triggerNotification('error');
+      showNotice(
+        'Produit déjà existant',
+        `${trimmedName} (${trimmedUnit}) existe déjà dans votre inventaire.`
+      );
+      return;
+    }
+
     setSavingNew(true);
     try {
       await apiRequest('/api/items', {
         method: 'POST',
         token,
         body: {
-          itemName: newName.trim(),
+          itemName: trimmedName,
           categoryName: newCat.key,
           unitPrice: Number(newPrice),
-          unit: newUnit,
+          unit: trimmedUnit,
           initialStock: Number(newStock || 0),
           reorderLevel: 5,
         },
       });
       await loadDashboard();
+      triggerNotification('success');
       navigateTo('category', newCat.key);
     } catch (err) {
+      triggerNotification('error');
       showNotice('Erreur', err.message);
     } finally {
       setSavingNew(false);
@@ -196,53 +235,63 @@ export default function App() {
 
   function openEditItem(item) {
     setEditingItem(item);
-    setEName(item.itemName || '');
-    setEUnit(item.unit || 'Casier 12');
-    setEPrice(String(item.unitPrice || ''));
     setEditModalVisible(true);
   }
 
-  async function saveEditItem() {
-    if (!eName.trim() || !ePrice) {
+  async function saveEditItem({ itemID, itemName, categoryName, unit, unitPrice }) {
+    if (!itemName || unitPrice == null) {
       showNotice('Attention', 'Nom et prix requis.');
       return;
     }
     try {
-      await apiRequest(`/api/items/${editingItem.itemID}`, {
+      await apiRequest(`/api/items/${itemID}`, {
         method: 'PUT',
         token,
         body: {
-          itemName: eName.trim(),
-          unitPrice: Number(ePrice),
-          unit: eUnit,
-          reorderLevel: 5,
+          itemName,
+          categoryName,
+          unitPrice,
+          unit,
+          reorderLevel: editingItem?.reorderLevel || 5,
         },
       });
       setEditModalVisible(false);
-      loadDashboard();
+      triggerNotification('success');
+      await loadDashboard();
     } catch (err) {
+      triggerNotification('error');
       showNotice('Erreur', err.message);
     }
   }
 
-  async function adjustStock(itemID, delta) {
+  async function adjustStock({ itemID, operationType, quantity, reason }) {
     try {
-      await apiRequest('/api/stock/adjust', {
+      const res = await apiRequest('/api/stock/adjust', {
         method: 'POST',
         token,
-        body: { itemID, delta },
+        body: { itemID, operationType, quantity, reason },
       });
-      loadDashboard();
+      triggerNotification('success');
+      await loadDashboard();
+      setEditingItem((prev) =>
+        prev && prev.itemID === itemID
+          ? { ...prev, currentStock: res.newStock }
+          : prev
+      );
+      setEditModalVisible(false);
     } catch (err) {
-      showNotice('Erreur', err.message);
+      triggerNotification('error');
+      showNotice('Erreur Stock', err.message);
     }
   }
 
   async function deleteItem(itemID) {
     try {
       await apiRequest(`/api/items/${itemID}`, { method: 'DELETE', token });
+      triggerNotification('success');
       loadDashboard();
     } catch (err) {
+      triggerNotification('error');
       showNotice('Erreur', err.message);
     }
   }
@@ -294,21 +343,61 @@ export default function App() {
         token,
         body: { customerName: clientName.trim(), items: cart },
       });
-      setLastInvoice({
+
+      let fullInvoice = {
         salesOrderID: data.salesOrderID,
         customerName: data.customerName,
         totalAmount: data.totalAmount,
         items: [...cart],
         date: new Date().toLocaleString('fr-FR'),
-      });
+        paymentStatus: 'Paid',
+      };
+
+      try {
+        const detail = await apiRequest(`/api/sales/${data.salesOrderID}`, { token });
+        if (detail?.order) {
+          fullInvoice = {
+            ...detail.order,
+            items: Array.isArray(detail.items) ? detail.items : [...cart],
+          };
+        }
+      } catch {
+        // Fallback to local snapshot if detail fetch fails
+      }
+
+      setLastInvoice(fullInvoice);
+      setPreviewInvoice(fullInvoice);
+      setInvoicePreviewVisible(true);
       setCart([]);
       setClientName('');
+      triggerNotification('success');
       loadDashboard();
       loadSales();
     } catch (err) {
+      triggerNotification('error');
       showNotice('Erreur Facture', err.message);
     } finally {
       setSubmittingInvoice(false);
+    }
+  }
+
+  async function openHistoricalInvoice(salesOrderID) {
+    if (loadingInvoiceId) return;
+    setLoadingInvoiceId(salesOrderID);
+    try {
+      const detail = await apiRequest(`/api/sales/${salesOrderID}`, { token });
+      if (detail?.order) {
+        setPreviewInvoice({
+          ...detail.order,
+          items: Array.isArray(detail.items) ? detail.items : [],
+        });
+        setInvoicePreviewVisible(true);
+      }
+    } catch (err) {
+      triggerNotification('error');
+      showNotice('Erreur Facture', err.message);
+    } finally {
+      setLoadingInvoiceId(null);
     }
   }
 
@@ -329,31 +418,29 @@ export default function App() {
 
   if (!token) {
     return (
-      <SafeAreaProvider>
-        <AuthScreen
-          authMode={authMode}
-          setAuthMode={setAuthMode}
-          name={name}
-          setName={setName}
-          email={email}
-          setEmail={setEmail}
-          userID={userID}
-          setUserID={setUserID}
-          password={password}
-          setPassword={setPassword}
-          serverUrl={serverUrl}
-          setServerUrl={setServerUrl}
-          authLoading={authLoading}
-          authError={authError}
-          setAuthError={setAuthError}
-          onSubmit={handleAuth}
-        />
-      </SafeAreaProvider>
+      <AuthScreen
+        authMode={authMode}
+        setAuthMode={setAuthMode}
+        name={name}
+        setName={setName}
+        email={email}
+        setEmail={setEmail}
+        userID={userID}
+        setUserID={setUserID}
+        password={password}
+        setPassword={setPassword}
+        serverUrl={serverUrl}
+        setServerUrl={setServerUrl}
+        authLoading={authLoading}
+        authError={authError}
+        setAuthError={setAuthError}
+        onSubmit={handleAuth}
+      />
     );
   }
 
   const SidebarContent = () => (
-    <View style={styles.sidebar}>
+    <View style={[styles.sidebar, { backgroundColor: colors.sidebar }]}>
       <View style={styles.sidebarBrand}>
         <View style={styles.sidebarLogo}>
           <Image
@@ -364,88 +451,176 @@ export default function App() {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.sidebarTitle}>KeclaSARL</Text>
-          <Text style={styles.sidebarSub}>Yaoundé • Jouvence</Text>
+          <Text style={[styles.sidebarTitle, { color: colors.sidebarText }]}>KeclaSARL</Text>
+          <Text style={[styles.sidebarSub, { color: colors.sidebarMuted }]}>
+            Yaoundé • Jouvence
+          </Text>
         </View>
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sideSection}>MENU PRINCIPAL</Text>
-        <TouchableOpacity
+        <Text style={[styles.sideSection, { color: colors.sidebarMuted }]}>MENU PRINCIPAL</Text>
+        <Pressable
           onPress={() => navigateTo('dashboard')}
-          style={[styles.sideItem, screen === 'dashboard' && styles.sideItemActive]}
-        >
-          <Text style={[styles.sideText, screen === 'dashboard' && styles.sideTextActive]}>
-            📊 Tableau de bord
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => navigateTo('new')}
-          style={[
-            styles.sideItemCta,
-            screen === 'new' && { backgroundColor: colors.accent },
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.sideItem,
+            screen === 'dashboard' && styles.sideItemActive,
+            pressed && { opacity: 0.75 },
           ]}
         >
-          <Text style={styles.sideTextCta}>➕ Nouvel Enregistrement</Text>
-        </TouchableOpacity>
+          <Ionicons
+            name="grid-outline"
+            size={16}
+            color={screen === 'dashboard' ? '#FFFFFF' : colors.sidebarText}
+          />
+          <Text
+            style={[
+              styles.sideText,
+              { color: colors.sidebarText },
+              screen === 'dashboard' && styles.sideTextActive,
+            ]}
+          >
+            Tableau de bord
+          </Text>
+        </Pressable>
 
-        <TouchableOpacity
+        <Pressable
+          onPress={() => navigateTo('new')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.sideItemCta,
+            { backgroundColor: screen === 'new' ? colors.accent : colors.primaryAction },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.sideTextCta}>Nouvel Enregistrement</Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => navigateTo('pos')}
-          style={[styles.sideItem, screen === 'pos' && styles.sideItemActive]}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.sideItem,
+            screen === 'pos' && styles.sideItemActive,
+            pressed && { opacity: 0.75 },
+          ]}
         >
-          <Text style={[styles.sideText, screen === 'pos' && styles.sideTextActive]}>
-            🧾 Caisse & Facture
+          <Ionicons
+            name="receipt-outline"
+            size={16}
+            color={screen === 'pos' ? '#FFFFFF' : colors.sidebarText}
+          />
+          <Text
+            style={[
+              styles.sideText,
+              { color: colors.sidebarText },
+              screen === 'pos' && styles.sideTextActive,
+            ]}
+          >
+            Caisse & Facture
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
+        <Pressable
           onPress={() => navigateTo('history')}
-          style={[styles.sideItem, screen === 'history' && styles.sideItemActive]}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.sideItem,
+            screen === 'history' && styles.sideItemActive,
+            pressed && { opacity: 0.75 },
+          ]}
         >
-          <Text style={[styles.sideText, screen === 'history' && styles.sideTextActive]}>
-            📜 Historique Factures
+          <Ionicons
+            name="time-outline"
+            size={16}
+            color={screen === 'history' ? '#FFFFFF' : colors.sidebarText}
+          />
+          <Text
+            style={[
+              styles.sideText,
+              { color: colors.sidebarText },
+              screen === 'history' && styles.sideTextActive,
+            ]}
+          >
+            Historique Factures
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <Text style={[styles.sideSection, { marginTop: 18 }]}>
+        <Pressable
+          onPress={() => setExportModalVisible(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.sideItem, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="download-outline" size={16} color={colors.sidebarText} />
+          <Text style={[styles.sideText, { color: colors.sidebarText }]}>
+            Exporter (.xlsx)
+          </Text>
+        </Pressable>
+
+        <Text style={[styles.sideSection, { marginTop: 18, color: colors.sidebarMuted }]}>
           CATÉGORIES (RESTANT)
         </Text>
         {categoryStats.map((cat) => {
           const active = screen === 'category' && selectedCategory === cat.key;
           return (
-            <TouchableOpacity
+            <Pressable
               key={cat.key}
               onPress={() => navigateTo('category', cat.key)}
-              style={[styles.sideCatItem, active && styles.sideItemActive]}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.sideCatItem,
+                active && styles.sideItemActive,
+                pressed && { opacity: 0.75 },
+              ]}
             >
-              <Text
-                style={[styles.sideText, active && styles.sideTextActive]}
-                numberOfLines={1}
-              >
-                {cat.icon} {cat.label}
-              </Text>
+              <View style={styles.sideCatLeft}>
+                <Ionicons
+                  name={cat.iconName || 'cube-outline'}
+                  size={15}
+                  color={active ? '#FFFFFF' : colors.sidebarMuted}
+                />
+                <Text
+                  style={[
+                    styles.sideText,
+                    { color: colors.sidebarText },
+                    active && styles.sideTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {cat.label}
+                </Text>
+              </View>
               <View style={styles.sideBadge}>
                 <Text style={styles.sideBadgeText}>{cat.totalQty}</Text>
               </View>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
 
+      <View style={styles.sidebarThemeBox}>
+        <ThemeSelector />
+      </View>
+
       <View style={styles.sidebarFooter}>
-        <Text style={styles.sidebarUser} numberOfLines={1}>
-          👤 {user?.name}
-        </Text>
-        <TouchableOpacity
+        <View style={styles.sidebarUserRow}>
+          <Ionicons name="person-circle-outline" size={18} color={colors.sidebarText} />
+          <Text style={[styles.sidebarUser, { color: colors.sidebarText }]} numberOfLines={1}>
+            {user?.name}
+          </Text>
+        </View>
+        <Pressable
           onPress={() => {
             setToken(null);
             setUser(null);
           }}
-          style={styles.logoutBtn}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.75 }]}
         >
           <Text style={styles.logoutText}>Déconnexion</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     </View>
   );
@@ -464,202 +639,181 @@ export default function App() {
     screen === 'dashboard'
       ? 'Tableau de bord Magasin'
       : screen === 'category'
-      ? `${activeCatStats.icon} ${activeCatStats.label}`
+      ? activeCatStats.label
       : screen === 'new'
-      ? '➕ Nouvel Enregistrement'
+      ? 'Nouvel Enregistrement'
       : screen === 'pos'
-      ? '🧾 Caisse & Facture Client'
-      : '📜 Historique des Factures';
+      ? 'Caisse & Facture Client'
+      : 'Historique des Factures';
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView
-        style={styles.safe}
-        edges={isDesktop ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
-      >
-        <StatusBar style="dark" />
-        <View style={styles.shell}>
-          {isDesktop && <SidebarContent />}
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: colors.bg }]}
+      edges={isDesktop ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
+    >
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <View style={styles.shell}>
+        {isDesktop && <SidebarContent />}
 
-          <KeyboardAvoidingView
-            style={styles.mainArea}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <ScreenHeader
-              title={screenTitle}
-              subtitle="KeclaSARL • Yaoundé, Jouvence"
-              rightAction={
-                <View style={styles.headerActions}>
+        <KeyboardAvoidingView
+          style={[styles.mainArea, { backgroundColor: colors.bg }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScreenHeader
+            title={screenTitle}
+            subtitle="KeclaSARL • Yaoundé, Jouvence"
+            rightAction={
+              <View style={styles.headerActions}>
+                {!isDesktop && <ThemeSelector compact />}
+                <Button
+                  title="Excel"
+                  onPress={() => setExportModalVisible(true)}
+                  variant="secondary"
+                  size="md"
+                  leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
+                  style={styles.headerCta}
+                />
+                {isDesktop && (
                   <Button
                     title="+ Enregistrer"
                     onPress={() => navigateTo('new')}
                     size="md"
                     style={styles.headerCta}
                   />
-                  {!isDesktop && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setToken(null);
-                        setUser(null);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Déconnexion"
-                      style={styles.mobileLogoutBtn}
-                    >
-                      <Ionicons
-                        name="log-out-outline"
-                        size={20}
-                        color={colors.danger}
-                      />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              }
-            />
-
-            <View style={styles.contentWrap}>
-              {screen === 'dashboard' && (
-                <DashboardScreen
-                  summary={summary}
-                  categoryStats={categoryStats}
-                  filteredItems={filteredItems}
-                  search={search}
-                  setSearch={setSearch}
-                  loading={loading}
-                  onNavigate={navigateTo}
-                  onAdjustStock={adjustStock}
-                  onEditItem={openEditItem}
-                  onDeleteItem={deleteItem}
-                />
-              )}
-
-              {screen === 'category' && (
-                <CategoryScreen
-                  categoryStats={categoryStats}
-                  activeCatStats={activeCatStats}
-                  onSelectCategory={(catKey) => setSelectedCategory(catKey)}
-                  onAddInCategory={(cat) => {
-                    setScreen('new');
-                    selectNewCategory(cat);
-                  }}
-                  onAdjustStock={adjustStock}
-                  onEditItem={openEditItem}
-                  onDeleteItem={deleteItem}
-                />
-              )}
-
-              {screen === 'new' && (
-                <NewItemScreen
-                  newCat={newCat}
-                  setNewCat={setNewCat}
-                  selectNewCategory={selectNewCategory}
-                  newUnit={newUnit}
-                  setNewUnit={setNewUnit}
-                  newName={newName}
-                  setNewName={setNewName}
-                  newPrice={newPrice}
-                  setNewPrice={setNewPrice}
-                  newStock={newStock}
-                  setNewStock={setNewStock}
-                  savingNew={savingNew}
-                  onSave={saveNewProduct}
-                />
-              )}
-
-              {screen === 'pos' && (
-                <PosScreen
-                  clientName={clientName}
-                  setClientName={setClientName}
-                  items={items}
-                  cart={cart}
-                  cartTotal={cartTotal}
-                  lastInvoice={lastInvoice}
-                  submittingInvoice={submittingInvoice}
-                  onAddToCart={addToCart}
-                  onUpdateCartQty={updateCartQty}
-                  onSubmitInvoice={submitInvoice}
-                />
-              )}
-
-              {screen === 'history' && <HistoryScreen orders={orders} />}
-            </View>
-
-            {!isDesktop && (
-              <BottomNav activeScreen={screen} onNavigate={navigateTo} />
-            )}
-          </KeyboardAvoidingView>
-        </View>
-
-        {/* Edit Modal */}
-        <Modal visible={editModalVisible} transparent animationType="fade">
-          <KeyboardAvoidingView
-            style={styles.modalOverlay}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          >
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Modifier la boisson</Text>
-              <Input label="Nom" value={eName} onChangeText={setEName} />
-              <Text style={styles.label}>Conditionnement (sélectionner)</Text>
-              <View style={styles.unitGrid}>
-                {[
-                  'Casier 12',
-                  'Casier 24',
-                  'Pack 6',
-                  'Pack 12',
-                  'Carton 12',
-                  'Palette',
-                  'Bouteille',
-                ].map((u) => (
-                  <TouchableOpacity
-                    key={u}
-                    onPress={() => setEUnit(u)}
-                    style={[styles.unitChip, eUnit === u && styles.unitChipActive]}
+                )}
+                {!isDesktop && (
+                  <Pressable
+                    onPress={() => {
+                      setToken(null);
+                      setUser(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Déconnexion"
+                    style={({ pressed }) => [
+                      styles.mobileLogoutBtn,
+                      { backgroundColor: colors.dangerSoft },
+                      pressed && { opacity: 0.75 },
+                    ]}
                   >
-                    <Text
-                      style={[
-                        styles.unitChipText,
-                        eUnit === u && styles.unitChipTextActive,
-                      ]}
-                    >
-                      {u}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                    <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+                  </Pressable>
+                )}
               </View>
-              <Input
-                label="Prix unitaire (FCFA)"
-                value={ePrice}
-                onChangeText={setEPrice}
-                keyboardType="numeric"
+            }
+          />
+
+          <View style={styles.contentWrap}>
+            {screen === 'dashboard' && (
+              <DashboardScreen
+                summary={summary}
+                categoryStats={categoryStats}
+                filteredItems={filteredItems}
+                search={search}
+                setSearch={setSearch}
+                loading={loading}
+                onNavigate={navigateTo}
+                onEditItem={openEditItem}
+                onDeleteItem={deleteItem}
               />
-              <View style={styles.modalActions}>
-                <Button
-                  title="Annuler"
-                  onPress={() => setEditModalVisible(false)}
-                  variant="ghost"
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  title="Enregistrer"
-                  onPress={saveEditItem}
-                  variant="primary"
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
-      </SafeAreaView>
-    </SafeAreaProvider>
+            )}
+
+            {screen === 'category' && (
+              <CategoryScreen
+                categoryStats={categoryStats}
+                activeCatStats={activeCatStats}
+                onSelectCategory={(catKey) => setSelectedCategory(catKey)}
+                onAddInCategory={(cat) => {
+                  setScreen('new');
+                  selectNewCategory(cat);
+                }}
+                onEditItem={openEditItem}
+                onDeleteItem={deleteItem}
+              />
+            )}
+
+            {screen === 'new' && (
+              <NewItemScreen
+                items={items}
+                newCat={newCat}
+                setNewCat={setNewCat}
+                selectNewCategory={selectNewCategory}
+                newUnit={newUnit}
+                setNewUnit={setNewUnit}
+                newName={newName}
+                setNewName={setNewName}
+                newPrice={newPrice}
+                setNewPrice={setNewPrice}
+                newStock={newStock}
+                setNewStock={setNewStock}
+                savingNew={savingNew}
+                onSave={saveNewProduct}
+              />
+            )}
+
+            {screen === 'pos' && (
+              <PosScreen
+                clientName={clientName}
+                setClientName={setClientName}
+                items={items}
+                cart={cart}
+                cartTotal={cartTotal}
+                lastInvoice={lastInvoice}
+                submittingInvoice={submittingInvoice}
+                onAddToCart={addToCart}
+                onUpdateCartQty={updateCartQty}
+                onSubmitInvoice={submitInvoice}
+                onOpenInvoice={(inv) => {
+                  setPreviewInvoice(inv);
+                  setInvoicePreviewVisible(true);
+                }}
+              />
+            )}
+
+            {screen === 'history' && (
+              <HistoryScreen
+                orders={orders}
+                onOpenInvoice={openHistoricalInvoice}
+                loadingInvoiceId={loadingInvoiceId}
+              />
+            )}
+          </View>
+
+          {!isDesktop && <BottomNav activeScreen={screen} onNavigate={navigateTo} />}
+        </KeyboardAvoidingView>
+      </View>
+
+      <EditProductModal
+        visible={editModalVisible}
+        item={editingItem}
+        isDesktop={isDesktop}
+        onClose={() => setEditModalVisible(false)}
+        onSaveInfo={saveEditItem}
+        onAdjustStock={adjustStock}
+      />
+
+      <ExportModal
+        visible={exportModalVisible}
+        token={token}
+        items={items}
+        isDesktop={isDesktop}
+        onClose={() => setExportModalVisible(false)}
+      />
+
+      <InvoicePreviewModal
+        visible={invoicePreviewVisible}
+        invoice={previewInvoice}
+        isDesktop={isDesktop}
+        onClose={() => setInvoicePreviewVisible(false)}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+  safe: { flex: 1 },
   shell: { flex: 1, flexDirection: 'row' },
   sidebar: {
     width: 265,
-    backgroundColor: colors.sidebar,
     padding: spacing.lg,
     justifyContent: 'space-between',
     height: '100%',
@@ -670,23 +824,22 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: spacing.lg,
     borderBottomWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.12)',
     marginBottom: 14,
   },
   sidebarLogo: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
     padding: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sidebarLogoImg: { width: '100%', height: '100%' },
-  sidebarTitle: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
-  sidebarSub: { color: colors.sidebarMuted, fontSize: 11 },
+  sidebarTitle: { fontSize: 16, fontWeight: '700' },
+  sidebarSub: { fontSize: 11 },
   sideSection: {
-    color: colors.sidebarMuted,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1,
@@ -694,30 +847,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   sideItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     marginBottom: spacing.xs,
   },
   sideItemActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  sideText: { color: colors.sidebarText, fontSize: 13, fontWeight: '500', flex: 1 },
-  sideTextActive: { color: colors.onPrimary, fontWeight: '700' },
+  sideText: { fontSize: 13, fontWeight: '500', flex: 1 },
+  sideTextActive: { color: '#FFFFFF', fontWeight: '700' },
   sideItemCta: {
-    backgroundColor: colors.primaryLight,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingVertical: 11,
     paddingHorizontal: spacing.md,
-    borderRadius: 10,
+    borderRadius: 8,
     marginVertical: 6,
   },
-  sideTextCta: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
+  sideTextCta: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   sideCatItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.sm,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 8,
     marginBottom: 3,
+  },
+  sideCatLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingRight: spacing.xs,
   },
   sideBadge: {
     backgroundColor: 'rgba(255,255,255,0.15)',
@@ -725,17 +890,27 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.md,
   },
-  sideBadgeText: { color: colors.onPrimary, fontSize: 11, fontWeight: '700' },
+  sideBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  sidebarThemeBox: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
   sidebarFooter: {
     borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.12)',
     paddingTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  sidebarUser: { color: colors.sidebarText, fontSize: 12, flex: 1 },
+  sidebarUserRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  sidebarUser: { fontSize: 12, flex: 1 },
   logoutBtn: {
     backgroundColor: 'rgba(220,38,38,0.25)',
     paddingHorizontal: 10,
@@ -743,74 +918,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   logoutText: { color: '#FCA5A5', fontSize: 11, fontWeight: '700' },
-  mainArea: { flex: 1, backgroundColor: colors.bg },
+  mainArea: { flex: 1 },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   headerCta: {
-    minHeight: 38,
+    minHeight: 36,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
   mobileLogoutBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: radius.sm,
-    backgroundColor: colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   contentWrap: { flex: 1 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    justifyContent: 'center',
-    padding: 18,
-  },
-  modalCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  modalTitle: {
-    ...typography.headline,
-    marginBottom: spacing.md,
-    color: colors.text,
-  },
-  label: {
-    ...typography.caption,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  unitGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: 14,
-  },
-  unitChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  unitChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  unitChipText: { ...typography.callout, color: colors.text },
-  unitChipTextActive: { color: colors.primary, fontWeight: '700' },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: spacing.sm,
-  },
 });

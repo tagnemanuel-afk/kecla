@@ -1,10 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, shadows, spacing } from '../theme';
+import { radius, shadows, spacing, useTheme } from '../theme';
+import { useReducedMotion } from '../utils/feedback';
 
 /**
- * Unified surface container with consistent border, radius, padding, and subtle elevation.
- * Renders as a Pressable when `onPress` is provided.
+ * Unified surface container with theme-aware background, border, radius, and padding.
  */
 export function Card({
   children,
@@ -13,8 +13,15 @@ export function Card({
   elevated = false,
   style,
 }) {
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+
   const cardStyle = [
     styles.base,
+    {
+      backgroundColor: colors.surface,
+      borderColor: colors.borderStrong,
+    },
     padded && styles.padded,
     elevated && shadows.sm,
     style,
@@ -24,8 +31,12 @@ export function Card({
     return (
       <Pressable
         onPress={onPress}
+        android_ripple={{ color: colors.ripple }}
         accessibilityRole="button"
-        style={({ pressed }) => [cardStyle, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          cardStyle,
+          pressed && (reducedMotion ? styles.pressedReduced : styles.pressed),
+        ]}
       >
         {children}
       </Pressable>
@@ -37,16 +48,17 @@ export function Card({
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
   },
   padded: {
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   pressed: {
     opacity: 0.92,
     transform: [{ scale: 0.99 }],
+  },
+  pressedReduced: {
+    opacity: 0.92,
   },
 });

@@ -1,21 +1,29 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '../theme';
+import { spacing, typography, useTheme } from '../theme';
 
 /**
- * Consistent screen top header with title, optional subtitle, and left/right action slots.
+ * Theme-aware screen top header with title, optional subtitle, and left/right action slots.
  */
 export function ScreenHeader({ title, subtitle, leftAction, rightAction, style }) {
+  const { colors } = useTheme();
+
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.surface, borderBottomColor: colors.border },
+        style,
+      ]}
+    >
       <View style={styles.left}>
         {leftAction}
         <View style={styles.titleWrap}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
               {subtitle}
             </Text>
           ) : null}
@@ -28,9 +36,7 @@ export function ScreenHeader({ title, subtitle, leftAction, rightAction, style }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     flexDirection: 'row',
@@ -49,11 +55,9 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typography.title2,
-    color: colors.text,
   },
   subtitle: {
     ...typography.caption,
-    color: colors.textMuted,
     marginTop: 2,
   },
   right: {

@@ -1,12 +1,13 @@
 import React from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA } from '../constants';
 import { Badge, Card, EmptyState, Input } from '../components';
 import { ProductCard } from '../components/ProductCard';
-import { colors, spacing, typography } from '../theme';
+import { spacing, typography, useTheme } from '../theme';
 
 /**
- * Dashboard screen showing KPIs, category overview, and searchable FlatList of products.
+ * Theme-aware dashboard screen showing KPIs, category overview, and searchable FlatList of products.
  */
 export function DashboardScreen({
   summary,
@@ -16,29 +17,30 @@ export function DashboardScreen({
   setSearch,
   loading,
   onNavigate,
-  onAdjustStock,
   onEditItem,
   onDeleteItem,
 }) {
+  const { colors } = useTheme();
+
   const renderHeader = () => (
     <View style={styles.header}>
       <View style={styles.kpiGrid}>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Références</Text>
-          <Text style={styles.kpiVal}>{summary.totalItems}</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Références</Text>
+          <Text style={[styles.kpiVal, { color: colors.text }]}>{summary.totalItems}</Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Stock Total</Text>
-          <Text style={styles.kpiVal}>{summary.totalUnits}</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Total</Text>
+          <Text style={[styles.kpiVal, { color: colors.text }]}>{summary.totalUnits}</Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Valeur Stock</Text>
-          <Text style={[styles.kpiVal, styles.kpiValuePrimary]}>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Valeur Stock</Text>
+          <Text style={[styles.kpiVal, styles.kpiValuePrimary, { color: colors.primary }]}>
             {fmtFCFA(summary.totalValue)}
           </Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Stock Faible</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Faible</Text>
           <Text style={[styles.kpiVal, { color: colors.warning }]}>
             {summary.lowStockItems}
           </Text>
@@ -46,7 +48,7 @@ export function DashboardScreen({
       </View>
 
       <Card>
-        <Text style={styles.sectionTitle}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Catégories du Magasin (cliquez pour voir les détails)
         </Text>
         <View style={styles.catGrid}>
@@ -54,14 +56,16 @@ export function DashboardScreen({
             <Card
               key={cat.key}
               onPress={() => onNavigate('category', cat.key)}
-              style={styles.catCard}
+              style={[styles.catCard, { backgroundColor: colors.bg }]}
             >
               <View style={styles.rowBetween}>
-                <Text style={styles.catIcon}>{cat.icon}</Text>
+                <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
+                </View>
                 <Badge label={`${cat.totalQty} en stock`} variant="primary" />
               </View>
-              <Text style={styles.catCardTitle}>{cat.label}</Text>
-              <Text style={styles.catCardSub}>
+              <Text style={[styles.catCardTitle, { color: colors.text }]}>{cat.label}</Text>
+              <Text style={[styles.catCardSub, { color: colors.textMuted }]}>
                 {cat.items.length} produit(s) • {fmtFCFA(cat.totalVal)}
               </Text>
             </Card>
@@ -71,7 +75,9 @@ export function DashboardScreen({
 
       <Card style={styles.searchCard}>
         <View style={styles.searchHeader}>
-          <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Tous les Produits</Text>
+          <Text style={[styles.sectionTitle, { marginBottom: 0, color: colors.text }]}>
+            Tous les Produits
+          </Text>
           <Input
             containerStyle={styles.searchInputWrap}
             placeholder="Rechercher (Kadji, Jus, RT...)"
@@ -93,7 +99,6 @@ export function DashboardScreen({
       renderItem={({ item }) => (
         <ProductCard
           item={item}
-          onAdjustStock={onAdjustStock}
           onEdit={onEditItem}
           onDelete={onDeleteItem}
         />
@@ -136,7 +141,7 @@ const styles = StyleSheet.create({
   kpiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   kpiCard: {
     flex: 1,
@@ -145,22 +150,18 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     ...typography.overline,
-    color: colors.textMuted,
-    textTransform: 'none',
-    letterSpacing: 0,
   },
   kpiVal: {
     ...typography.title1,
-    color: colors.text,
+    ...typography.tabular,
     marginTop: spacing.xs,
   },
   kpiValuePrimary: {
     fontSize: 15,
-    color: colors.primary,
+    ...typography.tabular,
   },
   sectionTitle: {
     ...typography.headline,
-    color: colors.text,
     marginBottom: spacing.md,
   },
   catGrid: {
@@ -171,7 +172,6 @@ const styles = StyleSheet.create({
   catCard: {
     flex: 1,
     minWidth: 160,
-    backgroundColor: colors.bg,
     gap: spacing.xs + 2,
   },
   rowBetween: {
@@ -179,16 +179,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  catIcon: {
-    fontSize: 24,
+  catIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   catCardTitle: {
     ...typography.headline,
-    color: colors.text,
   },
   catCardSub: {
     ...typography.caption,
-    color: colors.textMuted,
   },
   searchCard: {
     paddingBottom: spacing.md,

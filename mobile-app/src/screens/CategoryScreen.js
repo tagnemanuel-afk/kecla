@@ -1,22 +1,25 @@
 import React from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA } from '../constants';
 import { Card, EmptyState } from '../components';
 import { ProductCard } from '../components/ProductCard';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, useTheme } from '../theme';
+import { triggerSelection } from '../utils/feedback';
 
 /**
- * Category detail screen with horizontal category switcher, KPIs, and FlatList of products.
+ * Theme-aware category detail screen.
  */
 export function CategoryScreen({
   categoryStats,
   activeCatStats,
   onSelectCategory,
   onAddInCategory,
-  onAdjustStock,
   onEditItem,
   onDeleteItem,
 }) {
+  const { colors } = useTheme();
+
   const renderHeader = () => (
     <View style={styles.header}>
       {categoryStats ? (
@@ -28,49 +31,92 @@ export function CategoryScreen({
           {categoryStats.map((cat) => {
             const active = cat.key === activeCatStats.key;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={cat.key}
-                onPress={() => onSelectCategory(cat.key)}
-                style={[styles.catPill, active && styles.catPillActive]}
+                onPress={() => {
+                  triggerSelection();
+                  onSelectCategory(cat.key);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [
+                  styles.catPill,
+                  {
+                    backgroundColor: active ? colors.primarySoft : colors.surface,
+                    borderColor: active ? colors.primary : colors.borderStrong,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
               >
-                <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
-                  {cat.icon} {cat.label} ({cat.totalQty})
+                <Ionicons
+                  name={cat.iconName || 'cube-outline'}
+                  size={14}
+                  color={active ? colors.primary : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.catPillText,
+                    { color: active ? colors.primary : colors.textSecondary },
+                    active && { fontWeight: '700' },
+                  ]}
+                >
+                  {cat.label} ({cat.totalQty})
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </ScrollView>
       ) : null}
 
-      <View style={styles.banner}>
+      <View style={[styles.banner, { backgroundColor: colors.primaryAction }]}>
         <View style={styles.bannerText}>
-          <Text style={styles.bannerTitle}>
-            {activeCatStats.icon} {activeCatStats.label}
+          <View style={styles.bannerTitleRow}>
+            <Ionicons
+              name={activeCatStats.iconName || 'cube-outline'}
+              size={22}
+              color={colors.onPrimary}
+            />
+            <Text style={[styles.bannerTitle, { color: colors.onPrimary }]}>
+              {activeCatStats.label}
+            </Text>
+          </View>
+          <Text style={[styles.bannerSub, { color: colors.onPrimary, opacity: 0.85 }]}>
+            {activeCatStats.desc}
           </Text>
-          <Text style={styles.bannerSub}>{activeCatStats.desc}</Text>
         </View>
-        <TouchableOpacity
+        <Pressable
           onPress={() => onAddInCategory(activeCatStats)}
-          style={styles.bannerBtn}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.bannerBtn,
+            { backgroundColor: colors.onPrimary },
+            pressed && { opacity: 0.85 },
+          ]}
         >
-          <Text style={styles.bannerBtnText}>+ Ajouter ici</Text>
-        </TouchableOpacity>
+          <Text style={[styles.bannerBtnText, { color: colors.primaryAction }]}>
+            + Ajouter ici
+          </Text>
+        </Pressable>
       </View>
 
       <View style={styles.kpiGrid}>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Produits dans la catégorie</Text>
-          <Text style={styles.kpiVal}>{activeCatStats.items.length}</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+            Produits dans la catégorie
+          </Text>
+          <Text style={[styles.kpiVal, { color: colors.text }]}>
+            {activeCatStats.items.length}
+          </Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Stock Restant</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Restant</Text>
           <Text style={[styles.kpiVal, { color: colors.primary }]}>
             {activeCatStats.totalQty}
           </Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Valeur Restante</Text>
-          <Text style={[styles.kpiVal, { fontSize: 15 }]}>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Valeur Restante</Text>
+          <Text style={[styles.kpiVal, { fontSize: 15, color: colors.text }]}>
             {fmtFCFA(activeCatStats.totalVal)}
           </Text>
         </Card>
@@ -85,7 +131,6 @@ export function CategoryScreen({
       renderItem={({ item }) => (
         <ProductCard
           item={item}
-          onAdjustStock={onAdjustStock}
           onEdit={onEditItem}
           onDelete={onDeleteItem}
         />
@@ -122,30 +167,21 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   catPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-  },
-  catPillActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
   },
   catPillText: {
     ...typography.caption,
     fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  catPillTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
   },
   banner: {
-    backgroundColor: colors.primary,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -154,23 +190,24 @@ const styles = StyleSheet.create({
   bannerText: {
     flex: 1,
   },
+  bannerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   bannerTitle: {
     ...typography.title1,
-    color: colors.onPrimary,
   },
   bannerSub: {
     ...typography.caption,
-    color: colors.primarySoft,
     marginTop: 2,
   },
   bannerBtn: {
-    backgroundColor: colors.onPrimary,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,
   },
   bannerBtnText: {
-    color: colors.primary,
     ...typography.caption,
     fontWeight: '700',
   },
@@ -186,12 +223,11 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     ...typography.caption,
-    color: colors.textMuted,
     fontWeight: '600',
   },
   kpiVal: {
     ...typography.title1,
-    color: colors.text,
+    ...typography.tabular,
     marginTop: spacing.xs,
   },
   separator: {

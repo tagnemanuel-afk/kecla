@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, shadows, spacing, typography } from '../theme';
+import { shadows, spacing, typography, useTheme } from '../theme';
 
 const TABS = [
   { key: 'dashboard', label: 'Accueil', icon: 'grid-outline', activeIcon: 'grid' },
@@ -13,9 +13,10 @@ const TABS = [
 ];
 
 /**
- * Mobile bottom navigation bar with safe-area bottom inset handling.
+ * Theme-aware mobile bottom navigation bar with safe-area bottom inset handling.
  */
 export function BottomNav({ activeScreen, onNavigate }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
@@ -26,7 +27,11 @@ export function BottomNav({ activeScreen, onNavigate }) {
       style={[
         styles.container,
         shadows.md,
-        { paddingBottom: bottomPadding },
+        {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          paddingBottom: bottomPadding,
+        },
       ]}
     >
       {TABS.map((tab) => {
@@ -50,6 +55,7 @@ export function BottomNav({ activeScreen, onNavigate }) {
             <Text
               style={[
                 styles.label,
+                { color: isActive ? colors.primary : colors.textMuted },
                 isNarrow && styles.labelNarrow,
                 isActive && styles.labelActive,
               ]}
@@ -69,14 +75,12 @@ export function BottomNav({ activeScreen, onNavigate }) {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.xs,
     ...Platform.select({
       web: {
-        boxShadow: '0 -2px 10px rgba(17, 24, 39, 0.06)',
+        boxShadow: '0 -2px 10px rgba(15, 23, 42, 0.12)',
       },
     }),
   },
@@ -93,13 +97,11 @@ const styles = StyleSheet.create({
   label: {
     ...typography.caption,
     fontSize: 11,
-    color: colors.textMuted,
   },
   labelNarrow: {
     fontSize: 10,
   },
   labelActive: {
-    color: colors.primary,
     fontWeight: '700',
   },
 });

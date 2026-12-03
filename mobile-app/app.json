@@ -1,21 +1,31 @@
 {
   "expo": {
-    "name": "KeclaSARL Dépôt",
+    "name": "KECLA SARL",
     "slug": "keclasarl-depot",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/logo.png",
     "android": {
       "package": "cm.keclasarl.depot",
       "adaptiveIcon": {
-        "backgroundColor": "#2C5F5D"
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#0F2942"
       }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "name": "KECLA SARL",
+      "shortName": "KECLA SARL",
+      "description": "Gestion de stock, caisse POS et facturation pour KECLA SARL — Jouvence, Yaoundé",
+      "display": "standalone",
+      "backgroundColor": "#0B1220",
+      "themeColor": "#0F2942",
+      "favicon": "./assets/logo.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-sharing"
     ]
   }
 }

@@ -1,38 +1,7 @@
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { colors, radius, spacing, typography } from '../theme';
-
-const VARIANT_STYLES = {
-  primary: {
-    container: { backgroundColor: colors.primary },
-    text: { color: colors.onPrimary },
-    spinner: colors.onPrimary,
-  },
-  secondary: {
-    container: {
-      backgroundColor: colors.primarySoft,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    text: { color: colors.primary },
-    spinner: colors.primary,
-  },
-  ghost: {
-    container: {
-      backgroundColor: 'transparent',
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    text: { color: colors.text },
-    spinner: colors.text,
-  },
-  danger: {
-    container: { backgroundColor: colors.danger },
-    text: { color: colors.onPrimary },
-    spinner: colors.onPrimary,
-  },
-};
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { radius, spacing, typography, useTheme } from '../theme';
+import { triggerImpact, useReducedMotion } from '../utils/feedback';
 
 const SIZE_STYLES = {
   md: {
@@ -50,7 +19,7 @@ const SIZE_STYLES = {
 };
 
 /**
- * Reusable accessible button with >=44pt touch target, press feedback, and optional haptics.
+ * Reusable accessible button with >=44pt touch target, theme support, press feedback, and haptics.
  */
 export function Button({
   title,
@@ -64,15 +33,52 @@ export function Button({
   style,
   textStyle,
 }) {
-  const v = VARIANT_STYLES[variant] || VARIANT_STYLES.primary;
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+
+  const variantMap = {
+    primary: {
+      container: { backgroundColor: colors.primaryAction },
+      text: { color: colors.onPrimary },
+      spinner: colors.onPrimary,
+    },
+    accent: {
+      container: { backgroundColor: colors.accent },
+      text: { color: '#0B1220' === colors.bg ? '#0B1220' : colors.onPrimary },
+      spinner: '#0B1220' === colors.bg ? '#0B1220' : colors.onPrimary,
+    },
+    secondary: {
+      container: {
+        backgroundColor: colors.primarySoft,
+        borderWidth: 1,
+        borderColor: colors.borderStrong,
+      },
+      text: { color: colors.primary },
+      spinner: colors.primary,
+    },
+    ghost: {
+      container: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.borderStrong,
+      },
+      text: { color: colors.text },
+      spinner: colors.text,
+    },
+    danger: {
+      container: { backgroundColor: colors.danger },
+      text: { color: colors.onPrimary },
+      spinner: colors.onPrimary,
+    },
+  };
+
+  const v = variantMap[variant] || variantMap.primary;
   const s = SIZE_STYLES[size] || SIZE_STYLES.md;
   const isDisabled = disabled || loading;
 
   const handlePress = () => {
     if (isDisabled) return;
-    if (haptic && Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
+    if (haptic) triggerImpact();
     onPress?.();
   };
 
@@ -80,6 +86,7 @@ export function Button({
     <Pressable
       onPress={handlePress}
       disabled={isDisabled}
+      android_ripple={{ color: colors.ripple }}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
@@ -90,7 +97,7 @@ export function Button({
           paddingHorizontal: s.paddingHorizontal,
           paddingVertical: s.paddingVertical,
         },
-        pressed && !isDisabled && styles.pressed,
+        pressed && !isDisabled && (reducedMotion ? styles.pressedReduced : styles.pressed),
         isDisabled && styles.disabled,
         style,
       ]}
@@ -121,6 +128,9 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.88,
     transform: [{ scale: 0.98 }],
+  },
+  pressedReduced: {
+    opacity: 0.88,
   },
   disabled: {
     opacity: 0.5,

@@ -1,11 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, useTheme } from '../theme';
 import { Button } from './Button';
 
 /**
- * Consistent empty state with vector icon, title, description, and optional CTA.
+ * Theme-aware empty state with vector icon, title, description, and optional CTA.
  */
 export function EmptyState({
   icon = 'cube-outline',
@@ -15,13 +15,23 @@ export function EmptyState({
   onAction,
   style,
 }) {
+  const { colors } = useTheme();
+
   return (
-    <View style={[styles.container, style]}>
-      <View style={styles.iconWrap}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+        style,
+      ]}
+    >
+      <View style={[styles.iconWrap, { backgroundColor: colors.primarySoft }]}>
         <Ionicons name={icon} size={28} color={colors.primary} />
       </View>
-      <Text style={styles.title}>{title}</Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      {description ? (
+        <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text>
+      ) : null}
       {actionLabel && onAction ? (
         <Button
           title={actionLabel}
@@ -37,10 +47,8 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing['2xl'],
     alignItems: 'center',
     justifyContent: 'center',
@@ -49,20 +57,17 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: radius.full,
-    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
   title: {
     ...typography.headline,
-    color: colors.text,
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
   description: {
     ...typography.body,
-    color: colors.textMuted,
     textAlign: 'center',
   },
   button: {

@@ -1,4 +1,8 @@
-let baseUrl = 'https://kecla-production.up.railway.app';
+// Utilise EXPO_PUBLIC_API_URL si défini (ex: Railway en production),
+// sinon repli sur https://kecla-production.up.railway.app.
+let baseUrl = (process.env.EXPO_PUBLIC_API_URL || 'https://kecla-production.up.railway.app')
+  .trim()
+  .replace(/\/+$/, '');
 
 export function getApiUrl() {
   return baseUrl;
@@ -20,7 +24,27 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  const data = await res.json().catch(() => ({ success: false, message: 'Réponse serveur invalide.' }));
+  const rawText = await res.text();
+  let data = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!data) {
+    if (res.status === 404) {
+      throw new Error(
+        `Endpoint introuvable (${path} — HTTP 404). Vérifiez que le backend Railway est à jour.`
+      );
+    }
+    throw new Error(
+      `Réponse serveur non-JSON (HTTP ${res.status}). Vérifiez l'URL du serveur.`
+    );
+  }
+
   if (!res.ok || data.success === false) {
     throw new Error(data.message || `Erreur HTTP ${res.status}`);
   }

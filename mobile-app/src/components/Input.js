@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { radius, spacing, typography, useTheme } from '../theme';
 
 /**
- * Accessible form input with label, focus ring, helper text, and error state.
+ * Accessible, theme-aware form input with label, focus ring, helper text, and error state.
  */
 export function Input({
   label,
@@ -15,11 +15,12 @@ export function Input({
   onBlur,
   ...props
 }) {
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
       <TextInput
         placeholderTextColor={colors.textMuted}
         onFocus={(e) => {
@@ -32,16 +33,21 @@ export function Input({
         }}
         style={[
           styles.input,
-          focused && styles.inputFocused,
-          error && styles.inputError,
+          {
+            backgroundColor: colors.surfaceMuted,
+            borderColor: colors.borderStrong,
+            color: colors.text,
+          },
+          focused && { borderColor: colors.primary, backgroundColor: colors.surface },
+          error && { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
           inputStyle,
         ]}
         {...props}
       />
       {error ? (
-        <Text style={styles.errorText}>{error}</Text>
+        <Text style={[styles.helperText, { color: colors.danger }]}>{error}</Text>
       ) : helperText ? (
-        <Text style={styles.helperText}>{helperText}</Text>
+        <Text style={[styles.helperText, { color: colors.textMuted }]}>{helperText}</Text>
       ) : null}
     </View>
   );
@@ -54,36 +60,18 @@ const styles = StyleSheet.create({
   label: {
     ...typography.caption,
     fontWeight: '600',
-    color: colors.text,
     marginBottom: spacing.xs,
   },
   input: {
     minHeight: 44,
-    backgroundColor: colors.surfaceMuted,
     borderWidth: 1.5,
-    borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     ...typography.body,
-    color: colors.text,
-  },
-  inputFocused: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-  },
-  inputError: {
-    borderColor: colors.danger,
-    backgroundColor: colors.dangerSoft,
-  },
-  errorText: {
-    ...typography.caption,
-    color: colors.danger,
-    marginTop: spacing.xs,
   },
   helperText: {
     ...typography.caption,
-    color: colors.textMuted,
     marginTop: spacing.xs,
   },
 });

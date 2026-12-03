@@ -1,20 +1,30 @@
 /**
- * Semantic typography scale with paired fontSize, lineHeight, and fontWeight.
+ * Semantic typography scale for dense POS/ERP legibility.
+ * Includes `tabular` helper for aligned FCFA prices, quantities, and totals.
  */
 export const typography = {
-  display: {
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: '700',
+  tabular: {
+    fontVariant: ['tabular-nums'],
   },
-  title1: {
-    fontSize: 20,
+  heroTotal: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  display: {
+    fontSize: 22,
     lineHeight: 28,
     fontWeight: '700',
   },
+  title1: {
+    fontSize: 19,
+    lineHeight: 25,
+    fontWeight: '700',
+  },
   title2: {
-    fontSize: 17,
-    lineHeight: 24,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: '700',
   },
   headline: {
@@ -41,7 +51,7 @@ export const typography = {
     fontSize: 11,
     lineHeight: 14,
     fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
 };
