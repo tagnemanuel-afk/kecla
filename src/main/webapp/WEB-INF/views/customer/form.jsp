@@ -1,11 +1,12 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ page import="model.Customer" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= "edit".equals(request.getAttribute("formAction")) ? "Edit Customer" : "New Customer" %> - StockFlow</title>
+    <title><%= "edit".equals(request.getAttribute("formAction")) ? "Edit Customer" : "New Customer" %> - KeclaSARL</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>

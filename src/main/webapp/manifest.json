@@ -1,0 +1,20 @@
+{
+  "name": "KeclaSARL - Dépôt de Boissons Yaoundé Jouvence",
+  "short_name": "KeclaSARL",
+  "description": "Gestion de stock, boissons et facturation pour KeclaSARL Yaoundé Jouvence",
+  "start_url": "./dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F8F6F3",
+  "theme_color": "#2C5F5D",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

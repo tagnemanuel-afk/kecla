@@ -2,218 +2,117 @@
 <%@ page import="model.*, java.util.*, java.text.*" %>
 <%
     Map<String, Object> batchesData = (Map<String, Object>) request.getAttribute("batchesData");
-    List<Map<String, Object>> batches = batchesData != null ? 
+    List<Map<String, Object>> batches = batchesData != null ?
         (List<Map<String, Object>>) batchesData.get("batches") : new ArrayList<>();
     Item item = batchesData != null ? (Item) batchesData.get("item") : null;
     int totalBatches = batchesData != null ? (Integer) batchesData.get("totalBatches") : 0;
-    
-    SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, yyyy");
+
+    SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.FRENCH);
+    NumberFormat currencyFormat = NumberFormat.getNumberInstance(Locale.FRANCE);
+    currencyFormat.setMinimumFractionDigits(0);
+    currencyFormat.setMaximumFractionDigits(0);
 %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Batches by Item - PharmStock</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Lots par produit - KeclaSARL</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --warning: #F59E0B;
-            --error: #DC2626;
-        }
+        <%@ include file="../../common/styles.css" %>
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
-            color: var(--text);
-            line-height: 1.6;
-        }
-
-        .layout {
-            display: flex;
-            min-height: 100vh;
-        }
-
-        .main-content {
-            flex: 1;
-            margin-left: 280px;
-            transition: margin-left 0.3s ease;
-        }
-
-        .content-wrapper {
-            padding: 2rem;
+        .content-container {
             max-width: 1200px;
             margin: 0 auto;
-        }
-
-        .breadcrumb {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            color: var(--text-muted);
-            font-size: 0.875rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .breadcrumb a {
-            color: var(--primary);
-            text-decoration: none;
         }
 
         .page-header {
             display: flex;
             justify-content: space-between;
-            align-items: start;
-            margin-bottom: 2rem;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
         }
 
-        .page-title {
-            font-family: 'Literata', serif;
-            font-size: 2rem;
-            font-weight: 700;
-            color: var(--primary-dark);
+        .page-title h1 {
+            font-size: 30px;
+            margin-bottom: 6px;
         }
 
-        .page-subtitle {
+        .page-title p {
             color: var(--text-muted);
-            margin-top: 0.25rem;
-        }
-
-        .btn {
-            padding: 0.75rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 600;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            cursor: pointer;
-            border: none;
-            transition: all 0.2s ease;
-            font-size: 0.875rem;
-        }
-
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
-        }
-
-        .btn-primary:hover {
-            background: var(--primary-light);
-            transform: translateY(-2px);
+            font-size: 14px;
         }
 
         .info-card {
             background: var(--surface);
-            border-radius: 12px;
-            padding: 1.5rem;
             border: 1px solid var(--border);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-            margin-bottom: 1.5rem;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-xs);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .info-card h2 {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 12px;
         }
 
         .info-row {
             display: flex;
             justify-content: space-between;
-            padding: 0.75rem 0;
+            gap: 16px;
+            padding: 12px 0;
             border-bottom: 1px solid var(--border);
+            font-size: 14px;
         }
 
         .info-row:last-child {
             border-bottom: none;
+            padding-bottom: 0;
         }
 
         .info-label {
-            font-weight: 600;
             color: var(--text-muted);
+            font-weight: 500;
         }
 
         .info-value {
             color: var(--text);
-            font-weight: 500;
-        }
-
-        .table-container {
-            background: var(--surface);
-            border-radius: 12px;
-            overflow: hidden;
-            border: 1px solid var(--border);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th {
-            background: var(--background);
-            padding: 1rem;
-            text-align: left;
             font-weight: 600;
-            color: var(--text);
-            font-size: 0.875rem;
-            border-bottom: 1px solid var(--border);
+            text-align: right;
         }
 
-        td {
-            padding: 1rem;
-            border-bottom: 1px solid var(--border);
-            font-size: 0.875rem;
-        }
-
-        tr:last-child td {
-            border-bottom: none;
-        }
-
-        tr:hover {
-            background: var(--background);
+        .table-scroll {
+            overflow-x: auto;
         }
 
         .badge {
-            padding: 0.375rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
             font-weight: 600;
-            display: inline-block;
         }
 
-        .badge-expired {
-            background: rgba(220, 38, 38, 0.1);
-            color: var(--error);
-        }
-
+        .badge-expired,
         .badge-critical {
             background: rgba(220, 38, 38, 0.1);
             color: var(--error);
         }
 
         .badge-warning {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning);
+            background: rgba(245, 158, 11, 0.12);
+            color: #B45309;
         }
 
         .badge-attention {
-            background: rgba(234, 179, 8, 0.1);
-            color: #EAB308;
+            background: rgba(201, 155, 100, 0.16);
+            color: #8A5A24;
         }
 
         .badge-good {
@@ -223,181 +122,186 @@
 
         .action-buttons {
             display: flex;
-            gap: 0.5rem;
+            align-items: center;
+            gap: 6px;
         }
 
         .btn-icon {
-            padding: 0.5rem;
-            border-radius: 6px;
-            border: none;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            background: transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
             color: var(--text-muted);
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
 
         .btn-icon:hover {
-            background: var(--background);
+            background: var(--surface-muted);
             color: var(--primary);
         }
 
         .empty-state {
+            padding: 48px 24px;
             text-align: center;
-            padding: 3rem;
             color: var(--text-muted);
         }
 
         .empty-state-icon {
-            font-size: 3rem;
-            margin-bottom: 1rem;
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 16px;
+            border-radius: 16px;
+            background: var(--surface-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
         }
 
-        @media (max-width: 768px) {
-            .main-content {
-                margin-left: 0;
-            }
+        .empty-state h3 {
+            font-size: 17px;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
 
-            .content-wrapper {
-                padding: 1rem;
-            }
-
-            .page-header {
-                flex-direction: column;
-                gap: 1rem;
-            }
-
-            .table-container {
-                overflow-x: auto;
-            }
-
-            table {
-                min-width: 800px;
-            }
+        .empty-state p {
+            margin-bottom: 18px;
         }
     </style>
 </head>
 <body>
     <div class="layout">
         <%@ include file="../../common/sidebar.jsp" %>
-        
+
         <main class="main-content">
             <%@ include file="../../common/topbar.jsp" %>
-            
-            <div class="content-wrapper">
-                <div class="breadcrumb">
-                    <a href="${pageContext.request.contextPath}/dashboard">Dashboard</a>
-                    <span>/</span>
-                    <a href="${pageContext.request.contextPath}/batches">Batches</a>
-                    <span>/</span>
-                    <span>By Item</span>
-                </div>
 
-                <% if (item == null) { %>
-                    <div style="background: rgba(220, 38, 38, 0.1); padding: 1rem; border-radius: 8px; border-left: 4px solid var(--error); color: var(--error); margin-bottom: 1rem;">
-                        Item not found.
-                    </div>
-                    <a href="${pageContext.request.contextPath}/batches" class="btn btn-primary">
-                        ← Back to Batches
-                    </a>
-                <% } else { %>
-                    <div class="page-header">
-                        <div>
-                            <h1 class="page-title">Batches for <%= item.getItemName() %></h1>
-                            <p class="page-subtitle">View all batches for this item</p>
+            <div class="content">
+                <div class="content-container">
+                    <% if (item == null) { %>
+                        <div class="alert alert-error" style="margin-top: 8px;">
+                            <span>Produit introuvable.</span>
                         </div>
-                        <a href="${pageContext.request.contextPath}/batches" class="btn btn-primary">
-                            ← Back to Batches
+                        <a href="${pageContext.request.contextPath}/batches" class="btn btn-secondary">
+                            Retour aux lots
                         </a>
-                    </div>
+                    <% } else { %>
+                        <div class="page-header">
+                            <div class="page-title">
+                                <h1>Lots de <%= item.getItemName() %></h1>
+                                <p>Consultez tous les lots enregistrés pour ce produit.</p>
+                            </div>
+                            <a href="${pageContext.request.contextPath}/batches" class="btn btn-secondary">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                                Retour aux lots
+                            </a>
+                        </div>
 
-                    <div class="info-card">
-                        <h3 style="margin-bottom: 1rem; color: var(--primary-dark);">Item Information</h3>
-                        <div class="info-row">
-                            <span class="info-label">Item Name</span>
-                            <span class="info-value"><strong><%= item.getItemName() %></strong></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Unit</span>
-                            <span class="info-value"><%= item.getUnit() %></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Unit Price</span>
-                            <span class="info-value">$<%= String.format("%.2f", item.getUnitPrice()) %></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-label">Total Batches</span>
-                            <span class="info-value"><%= totalBatches %></span>
-                        </div>
-                    </div>
-
-                    <% if (batches.isEmpty()) { %>
-                        <div class="table-container">
-                            <div class="empty-state">
-                                <div class="empty-state-icon">📦</div>
-                                <h3>No Batches Found</h3>
-                                <p>This item has no batches registered yet.</p>
-                                <a href="${pageContext.request.contextPath}/batches/add" class="btn btn-primary" style="margin-top: 1rem;">
-                                    + Add First Batch
-                                </a>
+                        <div class="info-card">
+                            <h2>Informations produit</h2>
+                            <div class="info-row">
+                                <span class="info-label">Nom du produit</span>
+                                <span class="info-value"><%= item.getItemName() %></span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Unité</span>
+                                <span class="info-value"><%= item.getUnit() != null ? item.getUnit() : "-" %></span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Prix unitaire</span>
+                                <span class="info-value"><%= currencyFormat.format(item.getUnitPrice()) %> FCFA</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Nombre de lots</span>
+                                <span class="info-value"><%= totalBatches %></span>
                             </div>
                         </div>
-                    <% } else { %>
-                        <div class="table-container">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Batch Number</th>
-                                        <th>Manufacturing Date</th>
-                                        <th>Expiration Date</th>
-                                        <th>Days Remaining</th>
-                                        <th>Current Stock</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <% for (Map<String, Object> batchInfo : batches) {
-                                        Batch batch = (Batch) batchInfo.get("batch");
-                                        int currentStock = (Integer) batchInfo.get("currentStock");
-                                        boolean isExpired = (Boolean) batchInfo.get("isExpired");
-                                        int daysUntilExpiration = (Integer) batchInfo.get("daysUntilExpiration");
-                                        String expirationStatus = (String) batchInfo.get("expirationStatus");
-                                        
-                                        String statusBadge = "";
-                                        if (isExpired) {
-                                            statusBadge = "<span class='badge badge-expired'>EXPIRED</span>";
-                                        } else if (daysUntilExpiration <= 7) {
-                                            statusBadge = "<span class='badge badge-critical'>CRITICAL</span>";
-                                        } else if (daysUntilExpiration <= 30) {
-                                            statusBadge = "<span class='badge badge-warning'>WARNING</span>";
-                                        } else if (daysUntilExpiration <= 90) {
-                                            statusBadge = "<span class='badge badge-attention'>ATTENTION</span>";
-                                        } else {
-                                            statusBadge = "<span class='badge badge-good'>GOOD</span>";
-                                        }
-                                    %>
-                                    <tr>
-                                        <td><strong><%= batch.getBatchNumber() %></strong></td>
-                                        <td><%= dateFormat.format(batch.getManufacturingDate()) %></td>
-                                        <td><%= dateFormat.format(batch.getExpirationDate()) %></td>
-                                        <td><%= daysUntilExpiration %> days</td>
-                                        <td><%= currentStock %> units</td>
-                                        <td><%= statusBadge %></td>
-                                        <td>
-                                            <div class="action-buttons">
-                                                <a href="${pageContext.request.contextPath}/batches/view?id=<%= batch.getBatchID() %>" 
-                                                   class="btn-icon" title="View Details">👁️</a>
-                                                <a href="${pageContext.request.contextPath}/batches/edit?id=<%= batch.getBatchID() %>" 
-                                                   class="btn-icon" title="Edit">✏️</a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
+
+                        <% if (batches.isEmpty()) { %>
+                            <div class="data-table-container">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon" aria-hidden="true">
+                                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
+                                    </div>
+                                    <h3>Aucun lot enregistré</h3>
+                                    <p>Ce produit n'a pas encore de lot enregistré.</p>
+                                    <a href="${pageContext.request.contextPath}/batches/add" class="btn btn-primary">
+                                        Ajouter un premier lot
+                                    </a>
+                                </div>
+                            </div>
+                        <% } else { %>
+                            <div class="data-table-container">
+                                <div class="table-scroll">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>N° de lot</th>
+                                                <th>Fabrication</th>
+                                                <th>Expiration</th>
+                                                <th>Jours restants</th>
+                                                <th>Stock actuel</th>
+                                                <th>Statut</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% for (Map<String, Object> batchInfo : batches) {
+                                                Batch batch = (Batch) batchInfo.get("batch");
+                                                int currentStock = (Integer) batchInfo.get("currentStock");
+                                                boolean isExpired = (Boolean) batchInfo.get("isExpired");
+                                                int daysUntilExpiration = (Integer) batchInfo.get("daysUntilExpiration");
+
+                                                String statusLabel;
+                                                String statusClass;
+                                                if (isExpired) {
+                                                    statusLabel = "Expiré";
+                                                    statusClass = "badge-expired";
+                                                } else if (daysUntilExpiration <= 7) {
+                                                    statusLabel = "Critique";
+                                                    statusClass = "badge-critical";
+                                                } else if (daysUntilExpiration <= 30) {
+                                                    statusLabel = "Alerte";
+                                                    statusClass = "badge-warning";
+                                                } else if (daysUntilExpiration <= 90) {
+                                                    statusLabel = "À surveiller";
+                                                    statusClass = "badge-attention";
+                                                } else {
+                                                    statusLabel = "Bon";
+                                                    statusClass = "badge-good";
+                                                }
+                                            %>
+                                                <tr>
+                                                    <td><strong><%= batch.getBatchNumber() %></strong></td>
+                                                    <td><%= dateFormat.format(batch.getManufacturingDate()) %></td>
+                                                    <td><%= dateFormat.format(batch.getExpirationDate()) %></td>
+                                                    <td><%= isExpired ? "-" : daysUntilExpiration + " j" %></td>
+                                                    <td><%= currentStock %> unités</td>
+                                                    <td><span class="badge <%= statusClass %>"><%= statusLabel %></span></td>
+                                                    <td>
+                                                        <div class="action-buttons">
+                                                            <a href="${pageContext.request.contextPath}/batches/view?id=<%= batch.getBatchID() %>"
+                                                               class="btn-icon" title="Voir le lot" aria-label="Voir le lot">
+                                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                                            </a>
+                                                            <a href="${pageContext.request.contextPath}/batches/edit?id=<%= batch.getBatchID() %>"
+                                                               class="btn-icon" title="Modifier le lot" aria-label="Modifier le lot">
+                                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                                                            </a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            <% } %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        <% } %>
                     <% } %>
-                <% } %>
+                </div>
             </div>
         </main>
     </div>

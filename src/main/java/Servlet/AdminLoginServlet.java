@@ -44,7 +44,7 @@ public class AdminLoginServlet extends HttpServlet {
         // Validate input
         if (userID == null || userID.trim().isEmpty() || 
             password == null || password.isEmpty()) {
-            request.setAttribute("error", "Please enter both userID and password.");
+            request.setAttribute("error", "Veuillez saisir votre identifiant et votre mot de passe.");
             RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/admin/login.jsp");
             dispatcher.forward(request, response);
             return;

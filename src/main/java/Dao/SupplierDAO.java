@@ -572,7 +572,7 @@ public class SupplierDAO {
             }
             
             conn = DatabaseConnection.getConnection();
-            String sql = "SELECT * FROM Supplier WHERE supplierName ILIKE ? AND isActive=true ORDER BY supplierName";
+            String sql = "SELECT * FROM Supplier WHERE supplierName LIKE ? AND isActive=true ORDER BY supplierName";
             List<Supplier> suppliers = new java.util.ArrayList<>();
             
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {

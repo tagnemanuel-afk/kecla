@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.Item, model.Category, java.util.Map, java.text.DecimalFormat, java.text.SimpleDateFormat, java.util.Date" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Item Details - Stock Management System</title>
+    <title>Détails Produit - KeclaSARL Yaoundé Jouvence</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -423,7 +423,7 @@
                         </div>
                         
                         <div class="stat-card">
-                            <div class="stat-value">$<%= df.format(currentStock * item.getUnitPrice()) %></div>
+                            <div class="stat-value"><%= df.format(currentStock * item.getUnitPrice()) %> FCFA</div>
                             <div class="stat-label">Total Value</div>
                             <div class="stat-note">Current stock value</div>
                         </div>
@@ -482,7 +482,7 @@
                         
                         <div class="info-item">
                             <div class="info-label">Unit Price</div>
-                            <div class="info-value">$<%= df.format(item.getUnitPrice()) %></div>
+                            <div class="info-value"><%= df.format(item.getUnitPrice()) %> FCFA</div>
                             <div class="info-value-sub">Price per <%= item.getUnit() %></div>
                         </div>
                         

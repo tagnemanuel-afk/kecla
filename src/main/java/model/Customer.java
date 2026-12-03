@@ -178,7 +178,7 @@ public class Customer {
 
     public static List<Customer> searchByName(Connection conn, String searchTerm) throws SQLException {
         List<Customer> customers = new ArrayList<>();
-        String sql = "SELECT * FROM Customer WHERE customerName ILIKE ? AND isActive=true ORDER BY customerName";
+        String sql = "SELECT * FROM Customer WHERE customerName LIKE ? AND isActive=true ORDER BY customerName";
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, "%" + searchTerm + "%");
             try (ResultSet rs = pstmt.executeQuery()) {

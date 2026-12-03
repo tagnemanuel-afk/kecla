@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="model.Admin, java.util.List, java.text.SimpleDateFormat" %>
+<%@ page import="model.Admin, java.util.List, java.util.Locale, java.text.SimpleDateFormat" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Administrators - Stock Management System</title>
+    <title>Manage Administrators - KeclaSARL</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -205,54 +205,58 @@
 
             <div class="page-header">
                 <div class="page-title">
-                    <h1>Manage Administrators</h1>
-                    <p>View and manage system administrators</p>
+                    <h1>Gérer les administrateurs</h1>
+                    <p>Consultez et gérez les comptes qui accèdent au dépôt.</p>
                 </div>
                 <a href="${pageContext.request.contextPath}/admin/manage?action=add" class="btn btn-primary">
-                    <span>➕</span>
-                    <span>Add New Admin</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M12 5v14m-7-7h14"/>
+                    </svg>
+                    <span>Nouvel administrateur</span>
                 </a>
             </div>
 
             <% if (request.getParameter("success") != null) { %>
                 <div class="alert alert-success">
-                    <span>✓</span>
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 10.5L8 14.5L16 5.5"/>
+                    </svg>
                     <% if ("created".equals(request.getParameter("success"))) { %>
-                        Administrator created successfully!
+                        Administrateur créé avec succès.
                     <% } else if ("updated".equals(request.getParameter("success"))) { %>
-                        Administrator updated successfully!
+                        Administrateur mis à jour avec succès.
                     <% } %>
                 </div>
             <% } %>
 
             <% if (request.getParameter("message") != null) { %>
                 <div class="alert alert-success">
-                    <span>ℹ</span>
-                    <%= request.getParameter("message") %>
+                    <span><%= request.getParameter("message") %></span>
                 </div>
             <% } %>
 
             <div class="table-container">
                 <div class="table-header">
-                    <h2 class="table-title">All Administrators</h2>
-                    <input type="text" class="search-box" placeholder="Search administrators..." id="searchInput">
+                    <h2 class="table-title">Tous les administrateurs</h2>
+                    <input type="text" class="search-box" placeholder="Rechercher un administrateur…" id="searchInput" aria-label="Rechercher un administrateur">
                 </div>
 
                 <%
                     List<Admin> admins = (List<Admin>) request.getAttribute("admins");
-                    SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, yyyy HH:mm");
+                    SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRENCH);
                 %>
 
                 <% if (admins != null && !admins.isEmpty()) { %>
-                    <table id="adminTable">
+                    <div class="table-responsive">
+                    <table id="adminTable" class="data-table">
                         <thead>
                             <tr>
-                                <th>User ID</th>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Role</th>
-                                <th>Status</th>
-                                <th>Last Login</th>
+                                <th>Identifiant</th>
+                                <th>Nom</th>
+                                <th>E-mail</th>
+                                <th>Rôle</th>
+                                <th>Statut</th>
+                                <th>Dernière connexion</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -265,28 +269,28 @@
                                     <td><span class="badge badge-role"><%= admin.getRole() %></span></td>
                                     <td>
                                         <% if (admin.isActive()) { %>
-                                            <span class="badge badge-active">Active</span>
+                                            <span class="badge badge-active">Actif</span>
                                         <% } else { %>
-                                            <span class="badge badge-inactive">Inactive</span>
+                                            <span class="badge badge-inactive">Inactif</span>
                                         <% } %>
                                     </td>
                                     <td>
                                         <%= admin.getLastLogin() != null ? 
-                                            dateFormat.format(admin.getLastLogin()) : "Never" %>
+                                            dateFormat.format(admin.getLastLogin()) : "Jamais" %>
                                     </td>
                                     <td>
                                         <div class="action-buttons">
                                             <a href="${pageContext.request.contextPath}/admin/manage?action=view&id=<%= admin.getAdminID() %>" 
-                                               class="btn-small btn-view">View</a>
+                                               class="btn-small btn-view">Voir</a>
                                             <a href="${pageContext.request.contextPath}/admin/manage?action=edit&id=<%= admin.getAdminID() %>" 
-                                               class="btn-small btn-edit">Edit</a>
+                                               class="btn-small btn-edit">Modifier</a>
                                             <% if (admin.isActive() && admin.getAdminID() != (int) session.getAttribute("adminID")) { %>
                                                 <form method="post" action="${pageContext.request.contextPath}/admin/manage" style="display: inline;">
                                                     <input type="hidden" name="action" value="deactivate">
                                                     <input type="hidden" name="id" value="<%= admin.getAdminID() %>">
                                                     <button type="submit" class="btn-small btn-deactivate" 
-                                                            onclick="return confirm('Deactivate this administrator?')">
-                                                        Deactivate
+                                                            onclick="return confirm('Désactiver cet administrateur ?')">
+                                                        Désactiver
                                                     </button>
                                                 </form>
                                             <% } else if (!admin.isActive()) { %>
@@ -294,7 +298,7 @@
                                                     <input type="hidden" name="action" value="reactivate">
                                                     <input type="hidden" name="id" value="<%= admin.getAdminID() %>">
                                                     <button type="submit" class="btn-small btn-activate">
-                                                        Activate
+                                                        Réactiver
                                                     </button>
                                                 </form>
                                             <% } %>
@@ -304,11 +308,18 @@
                             <% } %>
                         </tbody>
                     </table>
+                    </div>
                 <% } else { %>
                     <div class="empty-state">
-                        <div class="empty-state-icon">👥</div>
-                        <h3>No Administrators Found</h3>
-                        <p>Start by adding your first administrator.</p>
+                        <div class="empty-state-icon" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </div>
+                        <h3>Aucun administrateur</h3>
+                        <p>Commencez par ajouter votre premier administrateur.</p>
                     </div>
                 <% } %>
             </div>

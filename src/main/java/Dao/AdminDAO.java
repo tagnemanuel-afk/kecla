@@ -397,6 +397,69 @@ public class AdminDAO {
         
         return result;
     }
+
+    /**
+     * Public self-registration for new accounts (including first admin account on empty DB)
+     */
+    public Map<String, Object> registerAccount(String userID, String password, String name, String email) {
+        Map<String, Object> result = new HashMap<>();
+        Connection conn = null;
+
+        try {
+            if (!validateUserID(userID)) {
+                result.put("success", false);
+                result.put("message", "Identifiant invalide (3 à 50 caractères alphanumériques ou _).");
+                return result;
+            }
+            if (!validateName(name)) {
+                result.put("success", false);
+                result.put("message", "Nom complet invalide (2 à 100 caractères).");
+                return result;
+            }
+            if (!validateEmail(email)) {
+                result.put("success", false);
+                result.put("message", "Format d'email invalide.");
+                return result;
+            }
+            if (password == null || password.length() < 6) {
+                result.put("success", false);
+                result.put("message", "Le mot de passe doit contenir au moins 6 caractères.");
+                return result;
+            }
+            if (userIDExists(userID)) {
+                result.put("success", false);
+                result.put("message", "Cet identifiant est déjà utilisé.");
+                return result;
+            }
+            if (emailExists(email)) {
+                result.put("success", false);
+                result.put("message", "Cet email est déjà utilisé.");
+                return result;
+            }
+
+            conn = DatabaseConnection.getConnection();
+            String hashedPassword = hashPassword(password);
+            Admin admin = new Admin(userID.trim(), hashedPassword, name.trim(), email.trim(), "ADMIN");
+
+            if (admin.create(conn)) {
+                result.put("success", true);
+                result.put("message", "Compte créé avec succès.");
+                result.put("adminID", admin.getAdminID());
+                result.put("role", "ADMIN");
+            } else {
+                result.put("success", false);
+                result.put("message", "Impossible de créer le compte.");
+            }
+        } catch (SQLException e) {
+            result.put("success", false);
+            result.put("message", "Erreur base de données : " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            DatabaseConnection.closeConnection(conn);
+        }
+
+        return result;
+    }
     
     /**
      * Update admin information (except password)

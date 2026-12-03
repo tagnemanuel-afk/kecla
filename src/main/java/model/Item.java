@@ -172,7 +172,7 @@ public class Item {
 
 	    public static List<Item> searchByName(Connection conn, String searchTerm) throws SQLException {
 	        List<Item> items = new ArrayList<>();
-	        String sql = "SELECT * FROM Item WHERE itemName ILIKE ? AND isActive=true ORDER BY itemName";
+	        String sql = "SELECT * FROM Item WHERE itemName LIKE ? AND isActive=true ORDER BY itemName";
 	        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
 	            pstmt.setString(1, "%" + searchTerm + "%");
 	            try (ResultSet rs = pstmt.executeQuery()) {

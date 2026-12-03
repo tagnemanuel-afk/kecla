@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.Category, java.util.List" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add New Item - Stock Management System</title>
+    <title>Ajouter un Produit - KeclaSARL Yaoundé Jouvence</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -315,7 +315,7 @@
             <div class="content-container">
                 <div class="page-header">
                     <div class="page-title">
-                        <h1>Add New Item</h1>
+                        <h1>Ajouter une Boisson / Produit</h1>
                         <p>Create a new product in your inventory catalog</p>
                     </div>
                     <a href="${pageContext.request.contextPath}/items" class="back-link">
@@ -443,24 +443,24 @@
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="unitPrice" class="form-label">
-                                    Unit Price
+                                    Prix Unitaire (FCFA)
                                     <span class="required">*</span>
                                 </label>
                                 <div style="position: relative;">
-                                    <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted);">$</span>
+                                    <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; font-weight: 600;">FCFA</span>
                                     <input 
                                         type="number" 
                                         id="unitPrice" 
                                         name="unitPrice" 
                                         class="form-input" 
-                                        style="padding-left: 30px;"
-                                        placeholder="0.00"
-                                        step="0.01"
-                                        min="0.01"
+                                        style="padding-right: 54px;"
+                                        placeholder="7500"
+                                        step="50"
+                                        min="1"
                                         required
                                     >
                                 </div>
-                                <div class="form-help">Selling price per unit (in USD)</div>
+                                <div class="form-help">Prix de vente par unité (en FCFA)</div>
                             </div>
                             
                             <div class="form-group">

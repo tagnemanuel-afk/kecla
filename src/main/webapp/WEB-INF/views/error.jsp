@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page isErrorPage="true" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error - StockFlow</title>
+    <title>Error - KeclaSARL</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../common/styles.css" %>
@@ -157,19 +157,19 @@
                             if (statusCode != null) {
                                 switch (statusCode) {
                                     case 404:
-                                        out.print("Page Not Found");
+                                        out.print("Page introuvable");
                                         break;
                                     case 403:
-                                        out.print("Access Denied");
+                                        out.print("Accès refusé");
                                         break;
                                     case 500:
-                                        out.print("Internal Server Error");
+                                        out.print("Erreur interne du serveur");
                                         break;
                                     default:
-                                        out.print("An Error Occurred");
+                                        out.print("Une erreur est survenue");
                                 }
                             } else {
-                                out.print("An Error Occurred");
+                                out.print("Une erreur est survenue");
                             }
                         }
                     %>
@@ -183,7 +183,7 @@
                         } else if (exception != null) {
                             out.print(exception.getMessage());
                         } else {
-                            out.print("We're sorry, but something went wrong. Please try again later.");
+                            out.print("Nous sommes désolés, une erreur inattendue est survenue. Veuillez réessayer plus tard.");
                         }
                     %>
                 </p>
@@ -191,12 +191,12 @@
                 <% if (exception != null && "true".equals(request.getParameter("debug"))) { %>
                     <div class="error-details">
                         <div class="error-details-title">
-                            Error Details (Debug Mode)
+                            Détails de l'erreur (mode débogage)
                         </div>
                         <div class="error-details-content">
-                            <strong>Exception Type:</strong> <%= exception.getClass().getName() %><br><br>
-                            <strong>Message:</strong> <%= exception.getMessage() %><br><br>
-                            <strong>Stack Trace:</strong><br>
+                            <strong>Type d'exception :</strong> <%= exception.getClass().getName() %><br><br>
+                            <strong>Message :</strong> <%= exception.getMessage() %><br><br>
+                            <strong>Trace de la pile :</strong><br>
                             <%
                                 java.io.PrintWriter pw = new java.io.PrintWriter(out);
                                 exception.printStackTrace(pw);
@@ -210,21 +210,20 @@
                 
                 <div class="action-buttons">
                     <a href="javascript:history.back()" class="btn btn-secondary">
-                        Go Back
+                        Retour
                     </a>
                     <a href="${pageContext.request.contextPath}/dashboard" class="btn btn-primary">
-                        Go to Dashboard
+                        Aller au tableau de bord
                     </a>
                     <a href="${pageContext.request.contextPath}/customers" class="btn btn-secondary">
-                        Back to Customers
+                        Retour aux clients
                     </a>
                 </div>
                 
                 <div class="support-info">
-                    <div class="support-title">Need Help?</div>
+                    <div class="support-title">Besoin d'aide ?</div>
                     <div class="support-text">
-                        If this error persists, please contact system administration with the error details above.
-                        You can reach support at support@stockflow.com or call +1 (555) 123-4567.
+                        Si cette erreur persiste, contactez l'administrateur du dépôt en lui communiquant les détails ci-dessus.
                     </div>
                 </div>
             </div>

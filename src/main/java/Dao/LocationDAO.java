@@ -422,7 +422,7 @@ public class LocationDAO {
         Connection conn = null;
         try {
             conn = DatabaseConnection.getConnection();
-            String sql = "SELECT * FROM Location WHERE locationName ILIKE ? ORDER BY locationName";
+            String sql = "SELECT * FROM Location WHERE locationName LIKE ? ORDER BY locationName";
             List<Location> locations = new ArrayList<>();
             
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {

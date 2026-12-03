@@ -1,567 +1,311 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.*, java.util.*, java.text.*" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sales Orders - Stock Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#245B58">
+    <link rel="manifest" href="${pageContext.request.contextPath}/manifest.json">
+    <title>Historique des factures - KeclaSARL</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --warning: #F59E0B;
-            --error: #DC2626;
-            --info: #3B82F6;
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
-            color: var(--text);
-            line-height: 1.6;
-        }
-        
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 2px solid var(--border);
-        }
-        
-        .page-title {
-            font-family: 'Literata', serif;
-            font-size: 32px;
-            font-weight: 700;
-            color: var(--primary);
-        }
-        
-        .actions {
-            display: flex;
-            gap: 12px;
-        }
-        
-        .btn {
-            padding: 12px 24px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            font-family: 'Manrope', sans-serif;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            text-decoration: none;
-        }
-        
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
-        }
-        
-        .btn-primary:hover {
-            background: var(--primary-light);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(44, 95, 93, 0.3);
-        }
-        
-        .btn-outline {
-            background: transparent;
-            border: 2px solid var(--primary);
-            color: var(--primary);
-        }
-        
-        .btn-outline:hover {
-            background: var(--primary);
-            color: white;
-        }
-        
-        /* Filters Section */
-        .filters-card {
-            background: var(--surface);
-            border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 24px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-        }
-        
-        .filters-title {
-            font-size: 18px;
-            font-weight: 600;
-            margin-bottom: 16px;
-            color: var(--primary);
-        }
-        
-        .filter-form {
+        <%@ include file="../../common/styles.css" %>
+
+        .filters-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             gap: 16px;
             align-items: end;
         }
-        
-        .form-group {
+
+        .filter-actions {
             display: flex;
-            flex-direction: column;
+            justify-content: flex-end;
+            margin-top: 16px;
         }
-        
-        .form-label {
+
+        .table-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .summary-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding-top: 16px;
+            margin-top: 18px;
+            border-top: 1px solid var(--border);
+            color: var(--text-muted);
             font-size: 14px;
-            font-weight: 600;
-            margin-bottom: 8px;
+        }
+
+        .summary-total {
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .order-ref {
+            font-weight: 700;
             color: var(--text);
         }
-        
-        .form-select, .form-input {
-            padding: 12px 16px;
-            border: 2px solid var(--border);
-            border-radius: 8px;
-            font-size: 14px;
-            font-family: 'Manrope', sans-serif;
-            transition: all 0.2s;
-        }
-        
-        .form-select:focus, .form-input:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 4px rgba(44, 95, 93, 0.1);
-        }
-        
-        /* Orders Table */
-        .orders-card {
-            background: var(--surface);
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-        }
-        
-        .table-container {
-            overflow-x: auto;
-        }
-        
-        .orders-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        
-        .orders-table th {
-            background: rgba(44, 95, 93, 0.05);
-            padding: 16px;
-            text-align: left;
-            font-weight: 600;
-            color: var(--primary);
-            border-bottom: 2px solid var(--border);
-            font-size: 14px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        
-        .orders-table td {
-            padding: 16px;
-            border-bottom: 1px solid var(--border);
-            font-size: 14px;
-        }
-        
-        .orders-table tr:hover {
-            background: rgba(44, 95, 93, 0.02);
-        }
-        
-        .status-badge {
-            display: inline-block;
-            padding: 6px 12px;
-            border-radius: 20px;
+
+        .order-meta {
             font-size: 12px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        
-        .status-pending {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning);
-        }
-        
-        .status-approved {
-            background: rgba(59, 130, 246, 0.1);
-            color: var(--info);
-        }
-        
-        .status-completed {
-            background: rgba(5, 150, 105, 0.1);
-            color: var(--success);
-        }
-        
-        .status-cancelled {
-            background: rgba(220, 38, 38, 0.1);
-            color: var(--error);
-        }
-        
-        .amount {
-            font-weight: 700;
-            color: var(--primary);
-        }
-        
-        .actions-cell {
-            display: flex;
-            gap: 8px;
-        }
-        
-        .action-btn {
-            padding: 8px 12px;
-            border: none;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            text-decoration: none;
-        }
-        
-        .action-view {
-            background: rgba(59, 130, 246, 0.1);
-            color: var(--info);
-        }
-        
-        .action-view:hover {
-            background: var(--info);
-            color: white;
-        }
-        
-        .action-edit {
-            background: rgba(245, 158, 11, 0.1);
-            color: var(--warning);
-        }
-        
-        .action-edit:hover {
-            background: var(--warning);
-            color: white;
-        }
-        
-        /* Alerts */
-        .alert {
-            padding: 16px 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            animation: slideDown 0.3s ease;
-        }
-        
-        @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        
-        .alert-success {
-            background: rgba(5, 150, 105, 0.1);
-            border: 2px solid var(--success);
-            color: var(--success);
-        }
-        
-        .alert-error {
-            background: rgba(220, 38, 38, 0.1);
-            border: 2px solid var(--error);
-            color: var(--error);
-        }
-        
-        /* Empty State */
-        .empty-state {
-            text-align: center;
-            padding: 60px 20px;
             color: var(--text-muted);
+            margin-top: 2px;
         }
-        
-        .empty-icon {
-            font-size: 64px;
-            margin-bottom: 16px;
-            opacity: 0.3;
-        }
-        
-        /* Responsive */
-        @media (max-width: 768px) {
-            .header {
+
+        @media (max-width: 640px) {
+            .page-header {
                 flex-direction: column;
-                gap: 16px;
-                align-items: stretch;
+                align-items: flex-start;
             }
-            
-            .actions {
+
+            .page-header .btn {
+                width: 100%;
                 justify-content: center;
-            }
-            
-            .filter-form {
-                grid-template-columns: 1fr;
-            }
-            
-            .orders-table th, 
-            .orders-table td {
-                padding: 12px 8px;
-                font-size: 12px;
-            }
-            
-            .action-btn {
-                padding: 6px 8px;
-                font-size: 11px;
             }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <div class="header">
-            <h1 class="page-title">Sales Orders</h1>
-            <div class="actions">
-                <a href="${pageContext.request.contextPath}/sales" class="btn btn-primary">
-                    <span>🛒</span> New Sale
-                </a>
-                <a href="${pageContext.request.contextPath}/sales" class="btn btn-outline">
-                    <span>←</span> Back to POS
-                </a>
-            </div>
-        </div>
-        
-        <!-- Success/Error Messages -->
-        <c:if test="${not empty sessionScope.success}">
-            <div class="alert alert-success">
-                <span style="font-size: 20px;">✓</span>
-                <span>${sessionScope.success}</span>
-            </div>
-            <c:remove var="success" scope="session"/>
-        </c:if>
-        
-        <c:if test="${not empty sessionScope.error}">
-            <div class="alert alert-error">
-                <span style="font-size: 20px;">✕</span>
-                <span>${sessionScope.error}</span>
-            </div>
-            <c:remove var="error" scope="session"/>
-        </c:if>
-        
-        <c:if test="${not empty error}">
-            <div class="alert alert-error">
-                <span style="font-size: 20px;">✕</span>
-                <span>${error}</span>
-            </div>
-        </c:if>
-        
-        <!-- Filters -->
-        <div class="filters-card">
-            <h2 class="filters-title">Filter Orders</h2>
-            <form class="filter-form" method="get" action="${pageContext.request.contextPath}/sales/list">
-                <div class="form-group">
-                    <label class="form-label" for="status">Status</label>
-                    <select class="form-select" id="status" name="status">
-                        <option value="">All Statuses</option>
-                        <option value="Pending" ${param.status == 'Pending' ? 'selected' : ''}>Pending</option>
-                        <option value="Approved" ${param.status == 'Approved' ? 'selected' : ''}>Approved</option>
-                        <option value="Completed" ${param.status == 'Completed' ? 'selected' : ''}>Completed</option>
-                        <option value="Cancelled" ${param.status == 'Cancelled' ? 'selected' : ''}>Cancelled</option>
-                    </select>
+    <div class="layout">
+        <%@ include file="../../common/sidebar.jsp" %>
+
+        <main class="main-content">
+            <%@ include file="../../common/topbar.jsp" %>
+
+            <div class="content-container">
+                <div class="page-header">
+                    <div class="page-title">
+                        <h1>Historique des factures</h1>
+                        <p>Consultez, filtrez et suivez toutes les ventes enregistrées au dépôt.</p>
+                    </div>
+                    <a href="${pageContext.request.contextPath}/sales" class="btn btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M12 5v14m-7-7h14"/>
+                        </svg>
+                        <span>Nouvelle vente</span>
+                    </a>
                 </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="customerId">Customer</label>
-                    <select class="form-select" id="customerId" name="customerId">
-                        <option value="">All Customers</option>
-                        <c:forEach var="customer" items="${customers}">
-                            <option value="${customer.customerID}" ${param.customerId == customer.customerID.toString() ? 'selected' : ''}>
-                                ${customer.customerName}
-                            </option>
-                        </c:forEach>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="startDate">Start Date</label>
-                    <input type="date" class="form-input" id="startDate" name="startDate" value="${param.startDate}">
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="endDate">End Date</label>
-                    <input type="date" class="form-input" id="endDate" name="endDate" value="${param.endDate}">
-                </div>
-                
-                <div class="form-group">
-                    <button type="submit" class="btn btn-primary" style="margin-top: 8px;">
-                        <span>🔍</span> Apply Filters
-                    </button>
-                </div>
-            </form>
-        </div>
-        
-        <!-- Orders Table -->
-        <div class="orders-card">
-            <div class="table-container">
-                <c:choose>
-                    <c:when test="${not empty orders and orders.size() > 0}">
-                        <table class="orders-table">
-                            <thead>
-                                <tr>
-                                    <th>Order #</th>
-                                    <th>Date</th>
-                                    <th>Customer</th>
-                                    <th>Status</th>
-                                    <th>Items</th>
-                                    <th>Amount</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <c:forEach var="order" items="${orders}">
-                                    <tr>
-                                        <td>
-                                            <strong>#${order.salesOrderID}</strong>
-                                            <div style="font-size: 12px; color: var(--text-muted);">
-                                                ${order.createdBy}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <c:if test="${not empty order.orderDate}">
-                                                ${order.orderDate.toString().substring(0, 10)}
-                                            </c:if>
-                                        </td>
-                                        <td>
-                                            Customer #${order.customerID}
-                                        </td>
-                                        <td>
-                                            <c:choose>
-                                                <c:when test="${order.status == 'Pending'}">
-                                                    <span class="status-badge status-pending">Pending</span>
-                                                </c:when>
-                                                <c:when test="${order.status == 'Approved'}">
-                                                    <span class="status-badge status-approved">Approved</span>
-                                                </c:when>
-                                                <c:when test="${order.status == 'Completed'}">
-                                                    <span class="status-badge status-completed">Completed</span>
-                                                </c:when>
-                                                <c:when test="${order.status == 'Cancelled'}">
-                                                    <span class="status-badge status-cancelled">Cancelled</span>
-                                                </c:when>
-                                                <c:otherwise>
-                                                    <span class="status-badge">${order.status}</span>
-                                                </c:otherwise>
-                                            </c:choose>
-                                        </td>
-                                        <td>
-                                            <c:set var="itemCount" value="${itemCounts[order.salesOrderID]}" />
-                                            ${itemCount != null ? itemCount : 0} items
-                                        </td>
-                                        <td class="amount">
-                                            $${order.totalAmount}
-                                        </td>
-                                        <td>
-                                            <div class="actions-cell">
-                                                <a href="${pageContext.request.contextPath}/sales/order/view?id=${order.salesOrderID}" 
-                                                   class="action-btn action-view">
-                                                    👁 View
-                                                </a>
-                                                <a href="${pageContext.request.contextPath}/sales/receipt?orderId=${order.salesOrderID}" 
-                                                   target="_blank"
-                                                   class="action-btn action-edit">
-                                                    🖨 Print
-                                                </a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </c:forEach>
-                            </tbody>
-                        </table>
-                        
-                        <!-- Summary -->
-                        <div style="margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--border);">
-                            <div style="display: flex; justify-content: space-between; align-items: center;">
-                                <div style="color: var(--text-muted);">
-                                    Showing ${orders.size()} orders
-                                </div>
-                                <div style="font-weight: 600; color: var(--primary);">
-                                    <c:set var="totalRevenue" value="0" />
-                                    <c:forEach var="order" items="${orders}">
-                                        <c:set var="totalRevenue" value="${totalRevenue + order.totalAmount}" />
+
+                <c:if test="${not empty sessionScope.success}">
+                    <div class="alert alert-success">
+                        <span>${sessionScope.success}</span>
+                    </div>
+                    <c:remove var="success" scope="session"/>
+                </c:if>
+
+                <c:if test="${not empty sessionScope.error}">
+                    <div class="alert alert-error">
+                        <span>${sessionScope.error}</span>
+                    </div>
+                    <c:remove var="error" scope="session"/>
+                </c:if>
+
+                <c:if test="${not empty error}">
+                    <div class="alert alert-error">
+                        <span>${error}</span>
+                    </div>
+                </c:if>
+
+                <div class="card">
+                    <div class="table-header">
+                        <h2 class="card-title">Filtrer les ventes</h2>
+                    </div>
+                    <form method="get" action="${pageContext.request.contextPath}/sales/list">
+                        <div class="filters-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="status">Statut</label>
+                                <select class="form-select" id="status" name="status">
+                                    <option value="">Tous les statuts</option>
+                                    <option value="Pending" ${param.status == 'Pending' ? 'selected' : ''}>En attente</option>
+                                    <option value="Approved" ${param.status == 'Approved' ? 'selected' : ''}>Approuvée</option>
+                                    <option value="Completed" ${param.status == 'Completed' ? 'selected' : ''}>Terminée</option>
+                                    <option value="Cancelled" ${param.status == 'Cancelled' ? 'selected' : ''}>Annulée</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="customerId">Client</label>
+                                <select class="form-select" id="customerId" name="customerId">
+                                    <option value="">Tous les clients</option>
+                                    <c:forEach var="customer" items="${customers}">
+                                        <option value="${customer.customerID}" ${param.customerId == customer.customerID.toString() ? 'selected' : ''}>
+                                            ${customer.customerName}
+                                        </option>
                                     </c:forEach>
-                                    Total Revenue: $<fmt:formatNumber value="${totalRevenue}" pattern="#,##0.00"/>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="startDate">Date de début</label>
+                                <input type="date" class="form-input" id="startDate" name="startDate" value="${param.startDate}">
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="endDate">Date de fin</label>
+                                <input type="date" class="form-input" id="endDate" name="endDate" value="${param.endDate}">
+                            </div>
+                        </div>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-primary">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <path d="m21 21-4.35-4.35"/>
+                                </svg>
+                                <span>Appliquer les filtres</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="table-header">
+                        <h2 class="card-title">Ventes enregistrées</h2>
+                    </div>
+
+                    <c:choose>
+                        <c:when test="${not empty orders and orders.size() > 0}">
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Facture</th>
+                                            <th>Date</th>
+                                            <th>Client</th>
+                                            <th>Statut</th>
+                                            <th>Articles</th>
+                                            <th>Montant</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <c:forEach var="order" items="${orders}">
+                                            <tr>
+                                                <td>
+                                                    <div class="order-ref">#${order.salesOrderID}</div>
+                                                    <div class="order-meta">${order.createdBy}</div>
+                                                </td>
+                                                <td>
+                                                    <fmt:formatDate value="${order.orderDate}" pattern="dd/MM/yyyy HH:mm"/>
+                                                </td>
+                                                <td>
+                                                    <c:choose>
+                                                        <c:when test="${not empty customerNames[order.customerID]}">
+                                                            ${customerNames[order.customerID]}
+                                                        </c:when>
+                                                        <c:otherwise>Client #${order.customerID}</c:otherwise>
+                                                    </c:choose>
+                                                </td>
+                                                <td>
+                                                    <c:choose>
+                                                        <c:when test="${order.status == 'Pending'}">
+                                                            <span class="badge badge-warning">En attente</span>
+                                                        </c:when>
+                                                        <c:when test="${order.status == 'Approved'}">
+                                                            <span class="badge badge-info">Approuvée</span>
+                                                        </c:when>
+                                                        <c:when test="${order.status == 'Completed'}">
+                                                            <span class="badge badge-success">Terminée</span>
+                                                        </c:when>
+                                                        <c:when test="${order.status == 'Cancelled'}">
+                                                            <span class="badge badge-error">Annulée</span>
+                                                        </c:when>
+                                                        <c:otherwise>
+                                                            <span class="badge">${order.status}</span>
+                                                        </c:otherwise>
+                                                    </c:choose>
+                                                </td>
+                                                <td>
+                                                    <c:set var="itemCount" value="${itemCounts[order.salesOrderID]}"/>
+                                                    ${itemCount != null ? itemCount : 0}
+                                                </td>
+                                                <td>
+                                                    <strong><fmt:formatNumber value="${order.totalAmount}" pattern="#,##0"/> FCFA</strong>
+                                                </td>
+                                                <td>
+                                                    <div class="action-buttons">
+                                                        <a href="${pageContext.request.contextPath}/sales/order/view?id=${order.salesOrderID}"
+                                                           class="btn btn-sm btn-view">Voir</a>
+                                                        <a href="${pageContext.request.contextPath}/sales/receipt?orderId=${order.salesOrderID}"
+                                                           target="_blank"
+                                                           class="btn btn-sm btn-secondary">Reçu</a>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </c:forEach>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="summary-bar">
+                                <span>${orders.size()} vente(s) affichée(s)</span>
+                                <span>
+                                    <c:set var="totalRevenue" value="0"/>
+                                    <c:forEach var="order" items="${orders}">
+                                        <c:set var="totalRevenue" value="${totalRevenue + order.totalAmount}"/>
+                                    </c:forEach>
+                                    Chiffre d'affaires filtré :
+                                    <span class="summary-total"><fmt:formatNumber value="${totalRevenue}" pattern="#,##0"/> FCFA</span>
+                                </span>
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="empty-state">
+                                <div class="empty-state-icon" aria-hidden="true">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <path d="M14 2v6h6M9 13h6M9 17h6"/>
+                                    </svg>
+                                </div>
+                                <h3>Aucune vente trouvée</h3>
+                                <p>Aucune vente ne correspond aux filtres sélectionnés. Créez une vente ou ajustez vos critères.</p>
+                                <div class="action-buttons" style="justify-content: center; margin-top: 20px;">
+                                    <a href="${pageContext.request.contextPath}/sales" class="btn btn-primary">Créer une vente</a>
                                 </div>
                             </div>
-                        </div>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="empty-state">
-                            <div class="empty-icon">📋</div>
-                            <h3 style="margin-bottom: 8px;">No Orders Found</h3>
-                            <p>No sales orders found in the system. Create your first sale to get started.</p>
-                            <div style="margin-top: 20px;">
-                                <a href="${pageContext.request.contextPath}/sales" class="btn btn-primary">
-                                    🛒 Create First Sale
-                                </a>
-                            </div>
-                        </div>
-                    </c:otherwise>
-                </c:choose>
+                        </c:otherwise>
+                    </c:choose>
+                </div>
             </div>
-        </div>
+        </main>
     </div>
-    
+
     <script>
-        // Set default dates for filter
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
+            const startDate = document.getElementById('startDate');
+            const endDate = document.getElementById('endDate');
             const today = new Date().toISOString().split('T')[0];
+
             const oneMonthAgo = new Date();
             oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
             const oneMonthAgoStr = oneMonthAgo.toISOString().split('T')[0];
-            
-            // Only set defaults if not already set by user
-            if (!document.getElementById('startDate').value) {
-                document.getElementById('startDate').value = oneMonthAgoStr;
+
+            if (!startDate.value) {
+                startDate.value = oneMonthAgoStr;
             }
-            if (!document.getElementById('endDate').value) {
-                document.getElementById('endDate').value = today;
+            if (!endDate.value) {
+                endDate.value = today;
             }
-            
-            // Ensure end date is not before start date
-            document.getElementById('startDate').addEventListener('change', function() {
-                document.getElementById('endDate').min = this.value;
+
+            startDate.addEventListener('change', function () {
+                endDate.min = this.value;
             });
-            
-            document.getElementById('endDate').addEventListener('change', function() {
-                document.getElementById('startDate').max = this.value;
+            endDate.addEventListener('change', function () {
+                startDate.max = this.value;
             });
         });
     </script>

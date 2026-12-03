@@ -5,12 +5,14 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 public class DatabaseConnection {
-	 private static final String DB_URL = "jdbc:postgresql://localhost:5432/OopStock";
-	    private static final String DB_USER = "admin2";
-	    private static final String DB_PASSWORD = "admin";
+	 private static final String DB_URL = System.getenv("DB_URL") != null
+	            ? System.getenv("DB_URL")
+	            : "jdbc:mysql://localhost:3306/keclasarl_stock?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8";
+	    private static final String DB_USER = System.getenv("DB_USER") != null ? System.getenv("DB_USER") : "root";
+	    private static final String DB_PASSWORD = System.getenv("DB_PASSWORD") != null ? System.getenv("DB_PASSWORD") : "";
 	    
-	    // Database driver
-	    private static final String DB_DRIVER = "org.postgresql.Driver";
+	    // Database driver (MySQL)
+	    private static final String DB_DRIVER = "com.mysql.cj.jdbc.Driver";
 	    
 	    // Single instance of connection (optional - for singleton pattern)
 	    private static Connection connection = null;

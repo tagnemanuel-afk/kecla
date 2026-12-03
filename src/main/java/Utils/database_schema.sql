@@ -1,132 +1,136 @@
--- Database Creation Script for Perishable Products Stock Management System
--- PostgreSQL
+-- Script de création de base de données MySQL - KeclaSARL (Yaoundé, Jouvence)
+-- Base de données : keclasarl_stock
 
--- Drop tables if they exist (in reverse order of dependencies)
-DROP TABLE IF EXISTS Report CASCADE;
-DROP TABLE IF EXISTS Alert CASCADE;
-DROP TABLE IF EXISTS Payment CASCADE;
-DROP TABLE IF EXISTS Invoice CASCADE;
-DROP TABLE IF EXISTS SalesOrderItem CASCADE;
-DROP TABLE IF EXISTS SalesOrder CASCADE;
-DROP TABLE IF EXISTS Customer CASCADE;
-DROP TABLE IF EXISTS PurchaseOrderItem CASCADE;
-DROP TABLE IF EXISTS PurchaseOrder CASCADE;
-DROP TABLE IF EXISTS Supplier CASCADE;
-DROP TABLE IF EXISTS StockAdjustment CASCADE;
-DROP TABLE IF EXISTS StockMovement CASCADE;
-DROP TABLE IF EXISTS StockDispatch CASCADE;
-DROP TABLE IF EXISTS StockEntry CASCADE;
-DROP TABLE IF EXISTS Stock CASCADE;
-DROP TABLE IF EXISTS Location CASCADE;
-DROP TABLE IF EXISTS Batch CASCADE;
-DROP TABLE IF EXISTS Item CASCADE;
-DROP TABLE IF EXISTS Category CASCADE;
-DROP TABLE IF EXISTS Admin CASCADE;
+CREATE DATABASE IF NOT EXISTS keclasarl_stock CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE keclasarl_stock;
+
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS Report;
+DROP TABLE IF EXISTS Alert;
+DROP TABLE IF EXISTS Payment;
+DROP TABLE IF EXISTS Invoice;
+DROP TABLE IF EXISTS SalesOrderItem;
+DROP TABLE IF EXISTS SalesOrder;
+DROP TABLE IF EXISTS Customer;
+DROP TABLE IF EXISTS PurchaseOrderItem;
+DROP TABLE IF EXISTS PurchaseOrder;
+DROP TABLE IF EXISTS Supplier;
+DROP TABLE IF EXISTS StockAdjustment;
+DROP TABLE IF EXISTS StockMovement;
+DROP TABLE IF EXISTS StockDispatch;
+DROP TABLE IF EXISTS StockEntry;
+DROP TABLE IF EXISTS Stock;
+DROP TABLE IF EXISTS Location;
+DROP TABLE IF EXISTS Batch;
+DROP TABLE IF EXISTS Item;
+DROP TABLE IF EXISTS Category;
+DROP TABLE IF EXISTS Admin;
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- Admin Table
 CREATE TABLE Admin (
-    adminID SERIAL PRIMARY KEY,
+    adminID INT AUTO_INCREMENT PRIMARY KEY,
     userID VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
     role VARCHAR(50) NOT NULL,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    lastLogin TIMESTAMP,
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    lastLogin DATETIME NULL,
     isActive BOOLEAN DEFAULT TRUE
-);
+) ENGINE=InnoDB;
 
 -- Category Table
 CREATE TABLE Category (
-    categoryID SERIAL PRIMARY KEY,
+    categoryID INT AUTO_INCREMENT PRIMARY KEY,
     categoryName VARCHAR(100) UNIQUE NOT NULL,
     description TEXT,
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
 
 -- Item Table
 CREATE TABLE Item (
-    itemID SERIAL PRIMARY KEY,
-    categoryID INTEGER NOT NULL,
+    itemID INT AUTO_INCREMENT PRIMARY KEY,
+    categoryID INT NOT NULL,
     itemName VARCHAR(200) NOT NULL,
     description TEXT,
     barcode VARCHAR(100) UNIQUE,
     unitPrice DECIMAL(10,2) NOT NULL,
     unit VARCHAR(50) NOT NULL,
-    reorderLevel INTEGER DEFAULT 0,
+    reorderLevel INT DEFAULT 0,
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (categoryID) REFERENCES Category(categoryID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- Batch Table
 CREATE TABLE Batch (
-    batchID SERIAL PRIMARY KEY,
-    itemID INTEGER NOT NULL,
+    batchID INT AUTO_INCREMENT PRIMARY KEY,
+    itemID INT NOT NULL,
     batchNumber VARCHAR(100) UNIQUE NOT NULL,
     manufacturingDate DATE NOT NULL,
     expirationDate DATE NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 0,
+    quantity INT NOT NULL DEFAULT 0,
     purchasePrice DECIMAL(10,2) NOT NULL,
     storageConditions TEXT,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- Location Table
 CREATE TABLE Location (
-    locationID SERIAL PRIMARY KEY,
+    locationID INT AUTO_INCREMENT PRIMARY KEY,
     locationName VARCHAR(100) UNIQUE NOT NULL,
     locationType VARCHAR(50) NOT NULL,
     address TEXT,
     contactPerson VARCHAR(100),
     phone VARCHAR(20),
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
 
 -- Stock Table
 CREATE TABLE Stock (
-    stockID SERIAL PRIMARY KEY,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    locationID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 0,
-    lastUpdated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    stockID INT AUTO_INCREMENT PRIMARY KEY,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    locationID INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 0,
+    lastUpdated DATETIME DEFAULT CURRENT_TIMESTAMP,
     status VARCHAR(50) DEFAULT 'Available',
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT,
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT,
     FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT,
-    UNIQUE(itemID, batchID, locationID)
-);
+    UNIQUE KEY uq_stock_item_batch_loc (itemID, batchID, locationID)
+) ENGINE=InnoDB;
 
 -- Supplier Table
 CREATE TABLE Supplier (
-    supplierID SERIAL PRIMARY KEY,
+    supplierID INT AUTO_INCREMENT PRIMARY KEY,
     supplierName VARCHAR(200) UNIQUE NOT NULL,
     contactPerson VARCHAR(100),
     email VARCHAR(100),
     phone VARCHAR(20),
     address TEXT,
-    leadTimeDays INTEGER DEFAULT 0,
+    leadTimeDays INT DEFAULT 0,
     rating DECIMAL(3,2) DEFAULT 0.00,
     paymentTerms TEXT,
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
 
 -- StockEntry Table
 CREATE TABLE StockEntry (
-    entryID SERIAL PRIMARY KEY,
-    supplierID INTEGER NOT NULL,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    locationID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
+    entryID INT AUTO_INCREMENT PRIMARY KEY,
+    supplierID INT NOT NULL,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    locationID INT NOT NULL,
+    quantity INT NOT NULL,
     unitPrice DECIMAL(10,2) NOT NULL,
     totalAmount DECIMAL(12,2) NOT NULL,
-    entryDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    entryDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     receivedBy VARCHAR(100) NOT NULL,
     status VARCHAR(50) DEFAULT 'Completed',
     notes TEXT,
@@ -134,16 +138,16 @@ CREATE TABLE StockEntry (
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT,
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT,
     FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- StockDispatch Table
 CREATE TABLE StockDispatch (
-    dispatchID SERIAL PRIMARY KEY,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    locationID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
-    dispatchDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dispatchID INT AUTO_INCREMENT PRIMARY KEY,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    locationID INT NOT NULL,
+    quantity INT NOT NULL,
+    dispatchDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     dispatchedBy VARCHAR(100) NOT NULL,
     destination TEXT NOT NULL,
     status VARCHAR(50) DEFAULT 'Completed',
@@ -151,17 +155,17 @@ CREATE TABLE StockDispatch (
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT,
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT,
     FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- StockMovement Table
 CREATE TABLE StockMovement (
-    movementID SERIAL PRIMARY KEY,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    fromLocationID INTEGER NOT NULL,
-    toLocationID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
-    movementDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    movementID INT AUTO_INCREMENT PRIMARY KEY,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    fromLocationID INT NOT NULL,
+    toLocationID INT NOT NULL,
+    quantity INT NOT NULL,
+    movementDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     movedBy VARCHAR(100) NOT NULL,
     reason TEXT,
     status VARCHAR(50) DEFAULT 'Completed',
@@ -169,53 +173,53 @@ CREATE TABLE StockMovement (
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT,
     FOREIGN KEY (fromLocationID) REFERENCES Location(locationID) ON DELETE RESTRICT,
     FOREIGN KEY (toLocationID) REFERENCES Location(locationID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- StockAdjustment Table
 CREATE TABLE StockAdjustment (
-    adjustmentID SERIAL PRIMARY KEY,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    locationID INTEGER NOT NULL,
-    quantityChange INTEGER NOT NULL,
+    adjustmentID INT AUTO_INCREMENT PRIMARY KEY,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    locationID INT NOT NULL,
+    quantityChange INT NOT NULL,
     adjustmentType VARCHAR(50) NOT NULL,
     reason TEXT NOT NULL,
-    adjustmentDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    adjustmentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     adjustedBy VARCHAR(100) NOT NULL,
     status VARCHAR(50) DEFAULT 'Pending',
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT,
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT,
     FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- PurchaseOrder Table
 CREATE TABLE PurchaseOrder (
-    orderID SERIAL PRIMARY KEY,
-    supplierID INTEGER NOT NULL,
-    orderDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    orderID INT AUTO_INCREMENT PRIMARY KEY,
+    supplierID INT NOT NULL,
+    orderDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     expectedDeliveryDate DATE,
     totalAmount DECIMAL(12,2) NOT NULL,
     status VARCHAR(50) DEFAULT 'Pending',
     createdBy VARCHAR(100) NOT NULL,
     notes TEXT,
     FOREIGN KEY (supplierID) REFERENCES Supplier(supplierID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- PurchaseOrderItem Table
 CREATE TABLE PurchaseOrderItem (
-    orderItemID SERIAL PRIMARY KEY,
-    orderID INTEGER NOT NULL,
-    itemID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
+    orderItemID INT AUTO_INCREMENT PRIMARY KEY,
+    orderID INT NOT NULL,
+    itemID INT NOT NULL,
+    quantity INT NOT NULL,
     unitPrice DECIMAL(10,2) NOT NULL,
     totalPrice DECIMAL(12,2) NOT NULL,
     FOREIGN KEY (orderID) REFERENCES PurchaseOrder(orderID) ON DELETE CASCADE,
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- Customer Table
 CREATE TABLE Customer (
-    customerID SERIAL PRIMARY KEY,
+    customerID INT AUTO_INCREMENT PRIMARY KEY,
     customerName VARCHAR(200) UNIQUE NOT NULL,
     contactPerson VARCHAR(100),
     email VARCHAR(100),
@@ -225,14 +229,14 @@ CREATE TABLE Customer (
     creditLimit DECIMAL(12,2) DEFAULT 0.00,
     paymentTerms TEXT,
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
 
 -- SalesOrder Table
 CREATE TABLE SalesOrder (
-    salesOrderID SERIAL PRIMARY KEY,
-    customerID INTEGER NOT NULL,
-    orderDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    salesOrderID INT AUTO_INCREMENT PRIMARY KEY,
+    customerID INT NOT NULL,
+    orderDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     deliveryDate DATE,
     subtotal DECIMAL(12,2) NOT NULL,
     tax DECIMAL(10,2) DEFAULT 0.00,
@@ -242,29 +246,29 @@ CREATE TABLE SalesOrder (
     createdBy VARCHAR(100) NOT NULL,
     notes TEXT,
     FOREIGN KEY (customerID) REFERENCES Customer(customerID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- SalesOrderItem Table
 CREATE TABLE SalesOrderItem (
-    salesOrderItemID SERIAL PRIMARY KEY,
-    salesOrderID INTEGER NOT NULL,
-    itemID INTEGER NOT NULL,
-    batchID INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
+    salesOrderItemID INT AUTO_INCREMENT PRIMARY KEY,
+    salesOrderID INT NOT NULL,
+    itemID INT NOT NULL,
+    batchID INT NOT NULL,
+    quantity INT NOT NULL,
     unitPrice DECIMAL(10,2) NOT NULL,
     discount DECIMAL(10,2) DEFAULT 0.00,
     totalPrice DECIMAL(12,2) NOT NULL,
     FOREIGN KEY (salesOrderID) REFERENCES SalesOrder(salesOrderID) ON DELETE CASCADE,
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE RESTRICT,
     FOREIGN KEY (batchID) REFERENCES Batch(batchID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- Invoice Table
 CREATE TABLE Invoice (
-    invoiceID SERIAL PRIMARY KEY,
-    salesOrderID INTEGER NOT NULL,
-    customerID INTEGER NOT NULL,
-    invoiceDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    invoiceID INT AUTO_INCREMENT PRIMARY KEY,
+    salesOrderID INT NOT NULL,
+    customerID INT NOT NULL,
+    invoiceDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     dueDate DATE NOT NULL,
     subtotal DECIMAL(12,2) NOT NULL,
     tax DECIMAL(10,2) DEFAULT 0.00,
@@ -274,46 +278,46 @@ CREATE TABLE Invoice (
     status VARCHAR(50) DEFAULT 'Unpaid',
     FOREIGN KEY (salesOrderID) REFERENCES SalesOrder(salesOrderID) ON DELETE RESTRICT,
     FOREIGN KEY (customerID) REFERENCES Customer(customerID) ON DELETE RESTRICT
-);
+) ENGINE=InnoDB;
 
 -- Payment Table
 CREATE TABLE Payment (
-    paymentID SERIAL PRIMARY KEY,
+    paymentID INT AUTO_INCREMENT PRIMARY KEY,
     paymentType VARCHAR(50) NOT NULL,
-    referenceID INTEGER NOT NULL,
+    referenceID INT NOT NULL,
     amount DECIMAL(12,2) NOT NULL,
-    paymentDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    paymentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     paymentMethod VARCHAR(50) NOT NULL,
     status VARCHAR(50) DEFAULT 'Completed',
     processedBy VARCHAR(100) NOT NULL,
     notes TEXT
-);
+) ENGINE=InnoDB;
 
 -- Alert Table
 CREATE TABLE Alert (
-    alertID SERIAL PRIMARY KEY,
+    alertID INT AUTO_INCREMENT PRIMARY KEY,
     alertType VARCHAR(50) NOT NULL,
-    itemID INTEGER,
+    itemID INT,
     message TEXT NOT NULL,
-    createdDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     isRead BOOLEAN DEFAULT FALSE,
     severity VARCHAR(20) DEFAULT 'Medium',
     FOREIGN KEY (itemID) REFERENCES Item(itemID) ON DELETE CASCADE
-);
+) ENGINE=InnoDB;
 
 -- Report Table
 CREATE TABLE Report (
-    reportID SERIAL PRIMARY KEY,
+    reportID INT AUTO_INCREMENT PRIMARY KEY,
     reportType VARCHAR(100) NOT NULL,
     startDate DATE,
     endDate DATE,
     generatedBy VARCHAR(100) NOT NULL,
-    generatedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    generatedDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     format VARCHAR(20) DEFAULT 'PDF',
     filePath TEXT
-);
+) ENGINE=InnoDB;
 
--- Create Indexes for Performance
+-- Indexes
 CREATE INDEX idx_item_category ON Item(categoryID);
 CREATE INDEX idx_item_barcode ON Item(barcode);
 CREATE INDEX idx_batch_item ON Batch(itemID);

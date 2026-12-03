@@ -559,7 +559,7 @@ public class BatchDAO {
         try {
             conn = DatabaseConnection.getConnection();
             
-            String sql = "SELECT * FROM Batch WHERE batchNumber ILIKE ? ORDER BY expirationDate";
+            String sql = "SELECT * FROM Batch WHERE batchNumber LIKE ? ORDER BY expirationDate";
             List<Map<String, Object>> batchesWithInfo = new ArrayList<>();
             
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {

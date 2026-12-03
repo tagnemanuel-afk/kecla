@@ -1,12 +1,12 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.*, java.util.*, java.text.*" %>
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock Dashboard - Pharmacy Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Vue du stock — KeclaSARL</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         :root {
             --primary: #2C5F5D;
@@ -32,8 +32,8 @@
         }
         
         body {
-            font-family: 'Manrope', sans-serif;
-            background: var(--background);
+            font-family: var(--font-sans);
+            background: var(--bg);
             color: var(--text);
             line-height: 1.6;
         }
@@ -78,10 +78,10 @@
         }
         
         .page-header h1 {
-            font-family: 'Literata', serif;
+            font-family: var(--font-sans);
             font-size: 2rem;
             font-weight: 700;
-            color: var(--primary-dark);
+            color: var(--text);
             margin-bottom: 0.5rem;
         }
         
@@ -175,10 +175,10 @@
         }
         
         .card-title {
-            font-family: 'Literata', serif;
+            font-family: var(--font-sans);
             font-size: 1.25rem;
             font-weight: 600;
-            color: var(--primary-dark);
+            color: var(--text);
         }
         
         .card-link {
@@ -345,13 +345,13 @@
             
             <div class="content">
                 <div class="breadcrumb">
-                    <a href="${pageContext.request.contextPath}/dashboard">Dashboard</a> / 
-                    <span>Stock Overview</span>
+                    <a href="${pageContext.request.contextPath}/dashboard">Tableau de bord</a> / 
+                    <span>Vue du stock</span>
                 </div>
                 
                 <div class="page-header">
-                    <h1>📦 Stock Dashboard</h1>
-                    <p>Monitor your inventory levels, track stock movements, and manage alerts</p>
+                    <h1>Vue d'ensemble du stock</h1>
+                    <p>Surveillez les niveaux de stock, les mouvements et les alertes du dépôt.</p>
                 </div>
                 
                 <%
@@ -364,62 +364,58 @@
                     int uniqueItems = valuation != null ? (Integer) valuation.get("uniqueItems") : 0;
                     int totalUnits = valuation != null ? (Integer) valuation.get("totalUnits") : 0;
                     
-                    NumberFormat currencyFormat = NumberFormat.getCurrencyInstance(new Locale("en", "US"));
-                    NumberFormat numberFormat = NumberFormat.getNumberInstance(new Locale("en", "US"));
+                    DecimalFormat currencyFormat = new DecimalFormat("#,##0");
+                    NumberFormat numberFormat = NumberFormat.getNumberInstance(Locale.FRENCH);
                 %>
                 
                 <!-- Statistics Grid -->
                 <div class="stats-grid">
                     <div class="stat-card success">
                         <div class="stat-header">
-                            <div class="stat-icon">💰</div>
+                            <div class="stat-label">Valeur totale du stock</div>
                         </div>
-                        <div class="stat-label">Total Stock Value</div>
-                        <div class="stat-value"><%= currencyFormat.format(totalValue) %></div>
-                        <div class="stat-description">Current inventory valuation</div>
+                        <div class="stat-value"><%= currencyFormat.format(totalValue) %> FCFA</div>
+                        <div class="stat-description">Valorisation actuelle de l'inventaire</div>
                     </div>
                     
                     <div class="stat-card info">
                         <div class="stat-header">
-                            <div class="stat-icon">📦</div>
+                            <div class="stat-label">Références</div>
                         </div>
-                        <div class="stat-label">Unique Items</div>
                         <div class="stat-value"><%= numberFormat.format(uniqueItems) %></div>
-                        <div class="stat-description">Different products in stock</div>
+                        <div class="stat-description">Produits différents en stock</div>
                     </div>
                     
                     <div class="stat-card">
                         <div class="stat-header">
-                            <div class="stat-icon">📊</div>
+                            <div class="stat-label">Unités totales</div>
                         </div>
-                        <div class="stat-label">Total Units</div>
                         <div class="stat-value"><%= numberFormat.format(totalUnits) %></div>
-                        <div class="stat-description">Total quantity in inventory</div>
+                        <div class="stat-description">Quantité totale en inventaire</div>
                     </div>
                     
                     <div class="stat-card <%= (lowStockItems != null && lowStockItems.size() > 0) ? "warning" : "success" %>">
                         <div class="stat-header">
-                            <div class="stat-icon">⚠️</div>
+                            <div class="stat-label">Alertes stock faible</div>
                         </div>
-                        <div class="stat-label">Low Stock Alerts</div>
                         <div class="stat-value"><%= lowStockItems != null ? lowStockItems.size() : 0 %></div>
-                        <div class="stat-description">Items below reorder level</div>
+                        <div class="stat-description">Produits sous le seuil de réapprovisionnement</div>
                     </div>
                 </div>
                 
                 <!-- Quick Actions -->
                 <div class="action-buttons">
                     <a href="${pageContext.request.contextPath}/stock/entries/add" class="btn btn-primary">
-                        ➕ Receive Stock
+                        Enregistrer une entrée
                     </a>
                     <a href="${pageContext.request.contextPath}/stock/dispatches/add" class="btn btn-secondary">
-                        📤 Dispatch Stock
+                        Enregistrer une sortie
                     </a>
                     <a href="${pageContext.request.contextPath}/stock/movements/add" class="btn btn-secondary">
-                        🔄 Move Stock
+                        Déplacer du stock
                     </a>
                     <a href="${pageContext.request.contextPath}/stock/adjustments/add" class="btn btn-secondary">
-                        ⚙️ Adjust Stock
+                        Ajuster le stock
                     </a>
                 </div>
                 
@@ -428,8 +424,8 @@
                     <!-- Low Stock Alerts -->
                     <div class="dashboard-card">
                         <div class="card-header">
-                            <h2 class="card-title">⚠️ Low Stock Alerts</h2>
-                            <a href="${pageContext.request.contextPath}/items/lowstock" class="card-link">View All →</a>
+                            <h2 class="card-title">Alertes stock faible</h2>
+                            <a href="${pageContext.request.contextPath}/items/lowstock" class="card-link">Tout voir →</a>
                         </div>
                         
                         <% if (lowStockItems != null && lowStockItems.size() > 0) { %>
@@ -445,19 +441,19 @@
                                         <div class="alert-info">
                                             <div class="alert-name"><%= item.getItemName() %></div>
                                             <div class="alert-details">
-                                                Current: <%= currentStock %> | Reorder: <%= item.getReorderLevel() %>
+                                                Actuel : <%= currentStock %> | Seuil : <%= item.getReorderLevel() %>
                                             </div>
                                         </div>
                                         <span class="alert-badge <%= isCritical ? "badge-error" : "badge-warning" %>">
-                                            <%= isCritical ? "Out of Stock" : "Low Stock" %>
+                                            <%= isCritical ? "Rupture" : "Stock faible" %>
                                         </span>
                                     </li>
                                 <% } %>
                             </ul>
                         <% } else { %>
                             <div class="empty-state">
-                                <div class="empty-icon">✅</div>
-                                <div class="empty-message">All items are adequately stocked</div>
+                                <div class="empty-icon">✓</div>
+                                <div class="empty-message">Tous les produits sont suffisamment approvisionnés</div>
                             </div>
                         <% } %>
                     </div>
@@ -465,8 +461,8 @@
                     <!-- Pending Adjustments -->
                     <div class="dashboard-card">
                         <div class="card-header">
-                            <h2 class="card-title">⏳ Pending Adjustments</h2>
-                            <a href="${pageContext.request.contextPath}/stock/adjustments" class="card-link">View All →</a>
+                            <h2 class="card-title">Ajustements en attente</h2>
+                            <a href="${pageContext.request.contextPath}/stock/adjustments" class="card-link">Tout voir →</a>
                         </div>
                         
                         <% if (pendingAdjustments != null && pendingAdjustments.size() > 0) { %>
@@ -480,20 +476,20 @@
                                 %>
                                     <li class="alert-item">
                                         <div class="alert-info">
-                                            <div class="alert-name"><%= item != null ? item.getItemName() : "Unknown Item" %></div>
+                                            <div class="alert-name"><%= item != null ? item.getItemName() : "Produit inconnu" %></div>
                                             <div class="alert-details">
-                                                <%= adj.getAdjustmentType() %>: <%= adj.getQuantityChange() > 0 ? "+" : "" %><%= adj.getQuantityChange() %> units
+                                                <%= adj.getAdjustmentType() %> : <%= adj.getQuantityChange() > 0 ? "+" : "" %><%= adj.getQuantityChange() %> unités
                                                 <br><small><%= dateFormat.format(adj.getAdjustmentDate()) %></small>
                                             </div>
                                         </div>
-                                        <span class="alert-badge badge-pending">Pending</span>
+                                        <span class="alert-badge badge-pending">En attente</span>
                                     </li>
                                 <% } %>
                             </ul>
                         <% } else { %>
                             <div class="empty-state">
-                                <div class="empty-icon">✅</div>
-                                <div class="empty-message">No pending adjustments</div>
+                                <div class="empty-icon">✓</div>
+                                <div class="empty-message">Aucun ajustement en attente</div>
                             </div>
                         <% } %>
                     </div>
@@ -501,8 +497,8 @@
                     <!-- Expiring Soon -->
                     <div class="dashboard-card">
                         <div class="card-header">
-                            <h2 class="card-title">📅 Expiring Soon (30 days)</h2>
-                            <a href="${pageContext.request.contextPath}/batches" class="card-link">View All →</a>
+                            <h2 class="card-title">Lots expirant bientôt (30 jours)</h2>
+                            <a href="${pageContext.request.contextPath}/batches" class="card-link">Tout voir →</a>
                         </div>
                         
                         <% if (expiringSoon != null && expiringSoon.size() > 0) { %>
@@ -517,21 +513,21 @@
                                 %>
                                     <li class="alert-item <%= isExpired ? "critical" : "" %>">
                                         <div class="alert-info">
-                                            <div class="alert-name"><%= item != null ? item.getItemName() : "Unknown Item" %></div>
+                                            <div class="alert-name"><%= item != null ? item.getItemName() : "Produit inconnu" %></div>
                                             <div class="alert-details">
-                                                Batch: <%= batch.getBatchNumber() %> | Expires: <%= dateFormat.format(batch.getExpirationDate()) %>
+                                                Lot : <%= batch.getBatchNumber() %> | Expire : <%= dateFormat.format(batch.getExpirationDate()) %>
                                             </div>
                                         </div>
                                         <span class="alert-badge <%= isExpired ? "badge-error" : "badge-warning" %>">
-                                            <%= isExpired ? "Expired" : "Expiring" %>
+                                            <%= isExpired ? "Expiré" : "Expire bientôt" %>
                                         </span>
                                     </li>
                                 <% } %>
                             </ul>
                         <% } else { %>
                             <div class="empty-state">
-                                <div class="empty-icon">✅</div>
-                                <div class="empty-message">No batches expiring soon</div>
+                                <div class="empty-icon">✓</div>
+                                <div class="empty-message">Aucun lot n'expire bientôt</div>
                             </div>
                         <% } %>
                     </div>

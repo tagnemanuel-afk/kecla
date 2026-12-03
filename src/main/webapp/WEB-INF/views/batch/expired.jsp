@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>`r`n<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
 <%@ page import="model.*, java.util.*, java.text.*" %>
 <%
     Map<String, Object> expiredData = (Map<String, Object>) request.getAttribute("expiredData");
@@ -14,11 +15,11 @@
     SimpleDateFormat fullDateFormat = new SimpleDateFormat("MMM dd, yyyy HH:mm");
 %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expired Batches - Stock Management System</title>
+    <title>Expired Batches - KeclaSARL</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>

@@ -1,343 +1,170 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Stock Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#245B58">
+    <link rel="manifest" href="${pageContext.request.contextPath}/manifest.json">
+    <title>Connexion — KeclaSARL Yaoundé Jouvence</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --bg: #F8F6F3;
-            --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --error: #DC2626;
-            --success: #059669;
-        }
-
-        body {
-            font-family: 'DM Sans', sans-serif;
-            background: var(--bg);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            overflow: hidden;
-        }
-
-        body::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            right: -20%;
-            width: 800px;
-            height: 800px;
-            background: radial-gradient(circle, rgba(212, 165, 116, 0.08) 0%, transparent 70%);
-            border-radius: 50%;
-            pointer-events: none;
-        }
-
-        body::after {
-            content: '';
-            position: absolute;
-            bottom: -30%;
-            left: -15%;
-            width: 600px;
-            height: 600px;
-            background: radial-gradient(circle, rgba(44, 95, 93, 0.06) 0%, transparent 70%);
-            border-radius: 50%;
-            pointer-events: none;
-        }
-
-        .container {
-            position: relative;
-            z-index: 1;
-            width: 100%;
-            max-width: 480px;
-            padding: 20px;
-        }
-
-        .login-card {
-            background: var(--surface);
-            border-radius: 24px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
-            overflow: hidden;
-            animation: slideUp 0.6s ease-out;
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .card-header {
-            padding: 48px 48px 32px;
-            text-align: center;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .logo {
-            width: 56px;
-            height: 56px;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-            border-radius: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 20px;
-            font-size: 28px;
-            font-weight: 700;
-            color: white;
-            box-shadow: 0 8px 20px rgba(44, 95, 93, 0.2);
-        }
-
-        .card-header h1 {
-            font-family: 'Crimson Pro', serif;
-            font-size: 32px;
-            font-weight: 600;
-            color: var(--text);
-            margin-bottom: 8px;
-            letter-spacing: -0.5px;
-        }
-
-        .card-header p {
-            color: var(--text-muted);
-            font-size: 15px;
-            font-weight: 400;
-        }
-
-        .card-body {
-            padding: 40px 48px 48px;
-        }
-
-        .alert {
-            padding: 14px 18px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            font-size: 14px;
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            animation: slideIn 0.4s ease-out;
-        }
-
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(-20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        .alert-error {
-            background: rgba(220, 38, 38, 0.08);
-            color: var(--error);
-            border: 1px solid rgba(220, 38, 38, 0.2);
-        }
-
-        .form-group {
-            margin-bottom: 24px;
-        }
-
-        .form-label {
-            display: block;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text);
-            margin-bottom: 8px;
-            letter-spacing: 0.2px;
-        }
-
-        .form-input {
-            width: 100%;
-            padding: 14px 16px;
-            font-size: 15px;
-            font-family: 'DM Sans', sans-serif;
-            border: 2px solid var(--border);
-            border-radius: 12px;
-            background: var(--surface);
-            color: var(--text);
-            transition: all 0.3s ease;
-            outline: none;
-        }
-
-        .form-input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 4px rgba(44, 95, 93, 0.08);
-        }
-
-        .form-input::placeholder {
-            color: #9CA3AF;
-        }
-
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 28px;
-        }
-
-        .checkbox {
-            width: 18px;
-            height: 18px;
-            cursor: pointer;
-            accent-color: var(--primary);
-        }
-
-        .checkbox-label {
-            font-size: 14px;
-            color: var(--text-muted);
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .btn {
-            width: 100%;
-            padding: 16px;
-            font-size: 16px;
-            font-weight: 600;
-            font-family: 'DM Sans', sans-serif;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            letter-spacing: 0.3px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-            color: white;
-            box-shadow: 0 4px 12px rgba(44, 95, 93, 0.2);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(44, 95, 93, 0.3);
-        }
-
-        .btn-primary:active {
-            transform: translateY(0);
-        }
-
-        .card-footer {
-            padding: 24px 48px;
-            background: rgba(44, 95, 93, 0.02);
-            text-align: center;
-            font-size: 13px;
-            color: var(--text-muted);
-            border-top: 1px solid var(--border);
-        }
-
-        .card-footer a {
-            color: var(--primary);
-            text-decoration: none;
-            font-weight: 600;
-            transition: color 0.3s ease;
-        }
-
-        .card-footer a:hover {
-            color: var(--primary-light);
-        }
-
-        @media (max-width: 576px) {
-            .card-header,
-            .card-body,
-            .card-footer {
-                padding-left: 28px;
-                padding-right: 28px;
-            }
-
-            .card-header h1 {
-                font-size: 26px;
-            }
-        }
+        <%@ include file="../../common/auth.css" %>
     </style>
 </head>
-<body>
-    <div class="container">
-        <div class="login-card">
-            <div class="card-header">
-                <div class="logo">Rx</div>
-                <h1>Welcome Back</h1>
-                <p>Sign in to access your dashboard</p>
+<body class="auth-page">
+    <div class="auth-shell">
+        <aside class="auth-aside">
+            <a class="auth-brand" href="${pageContext.request.contextPath}/login" aria-label="KeclaSARL">
+                <span class="auth-brand-logo" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                        <path d="M16 2L2 10L16 18L30 10L16 2Z" fill="currentColor"/>
+                        <path d="M2 10V22L16 30L30 22V10L16 18L2 10Z" fill="currentColor" fill-opacity="0.65"/>
+                        <path d="M16 18V30" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                </span>
+                <span class="auth-brand-text">
+                    <span class="auth-brand-name">KeclaSARL</span>
+                    <span class="auth-brand-sub">Dépôt de Boissons · Yaoundé, Jouvence</span>
+                </span>
+            </a>
+
+            <div class="auth-aside-content">
+                <span class="auth-eyebrow">Gestion de stock</span>
+                <h1>Pilotez votre dépôt avec clarté.</h1>
+                <p>
+                    Une plateforme unique pour suivre vos produits, vos lots, vos ventes et vos clients
+                    sans ressaisie ni perte d'information.
+                </p>
+                <ul class="auth-points">
+                    <li>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 10.5L8 14.5L16 5.5"/>
+                        </svg>
+                        Stock, lots et emplacements centralisés
+                    </li>
+                    <li>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 10.5L8 14.5L16 5.5"/>
+                        </svg>
+                        Alertes de stock faible et de péremption
+                    </li>
+                    <li>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 10.5L8 14.5L16 5.5"/>
+                        </svg>
+                        Facturation, créances et suivi clients
+                    </li>
+                </ul>
             </div>
 
-            <div class="card-body">
+            <div class="auth-aside-footer">© 2026 KeclaSARL · Yaoundé, Jouvence</div>
+        </aside>
+
+        <main class="auth-main">
+            <section class="auth-card" aria-labelledby="loginTitle">
+                <div class="auth-card-head">
+                    <span class="auth-logo" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
+                            <path d="M16 2L2 10L16 18L30 10L16 2Z" fill="currentColor"/>
+                            <path d="M2 10V22L16 30L30 22V10L16 18L2 10Z" fill="currentColor" fill-opacity="0.65"/>
+                            <path d="M16 18V30" stroke="currentColor" stroke-width="2"/>
+                        </svg>
+                    </span>
+                    <h2 id="loginTitle">Connexion à votre espace</h2>
+                    <p>Saisissez vos identifiants pour accéder au tableau de bord.</p>
+                </div>
+
                 <% if (request.getAttribute("error") != null) { %>
-                    <div class="alert alert-error">
-                        <span>⚠</span>
-                        <%= request.getAttribute("error") %>
+                    <div class="auth-alert" role="alert">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="10" cy="10" r="8"/>
+                            <path d="M10 6V11M10 14H10.01"/>
+                        </svg>
+                        <span><%= request.getAttribute("error") %></span>
                     </div>
                 <% } %>
 
                 <form method="post" action="${pageContext.request.contextPath}/login">
-                    <div class="form-group">
-                        <label for="userID" class="form-label">User Email</label>
-                        <input 
-                            type="text" 
-                            id="userID" 
-                            name="userID" 
-                            class="form-input" 
-                            placeholder="Enter your user ID"
-                            value="<%= request.getAttribute("userID") != null ? request.getAttribute("userID") : "" %>"
-                            required
-                            autofocus
-                        >
+                    <div class="auth-field">
+                        <label for="userID" class="auth-label">Identifiant</label>
+                        <div class="auth-input-wrap">
+                            <input
+                                type="text"
+                                id="userID"
+                                name="userID"
+                                class="auth-input"
+                                placeholder="Ex. admin1"
+                                value="<%= request.getAttribute("userID") != null ? request.getAttribute("userID") : "" %>"
+                                autocomplete="username"
+                                required
+                                autofocus
+                            >
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="password" class="form-label">Password</label>
-                        <input 
-                            type="password" 
-                            id="password" 
-                            name="password" 
-                            class="form-input" 
-                            placeholder="Enter your password"
-                            required
-                        >
+                    <div class="auth-field">
+                        <label for="password" class="auth-label">Mot de passe</label>
+                        <div class="auth-input-wrap">
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                class="auth-input has-toggle"
+                                placeholder="Entrez votre mot de passe"
+                                autocomplete="current-password"
+                                required
+                            >
+                            <button type="button" class="auth-toggle" data-toggle-password="password" aria-label="Afficher le mot de passe" aria-pressed="false">
+                                <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                    <path d="M3 3l18 18"/>
+                                    <path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-3.2 4.2M6.3 6.3C3.6 8.1 2 12 2 12s3.6 7 10 7a10.8 10.8 0 0 0 4.6-1"/>
+                                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="checkbox-group">
-                        <input type="checkbox" id="remember" name="remember" class="checkbox">
-                        <label for="remember" class="checkbox-label">Remember me for 30 days</label>
+                    <div class="auth-row">
+                        <label class="auth-check" for="remember">
+                            <input type="checkbox" id="remember" name="remember">
+                            Se souvenir de moi
+                        </label>
                     </div>
 
-                    <button type="submit" class="btn btn-primary">Sign In</button>
+                    <button type="submit" class="auth-submit">
+                        Se connecter
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12h14M13 6l6 6-6 6"/>
+                        </svg>
+                    </button>
                 </form>
-            </div>
 
-            <div class="card-footer">
-                Need help? <a href="#">Contact Support</a>
-            </div>
-        </div>
+                <div class="auth-foot">
+                    Pas encore de compte ? <a href="${pageContext.request.contextPath}/register">Créer un compte</a>
+                </div>
+            </section>
+
+            <p class="auth-legal">Accès réservé au personnel autorisé de KeclaSARL.</p>
+        </main>
     </div>
-    <script defer>
-    document.getElementById("password").addEventListener("change",(e)=>{
-    	console.log(e)
-    })
+
+    <script>
+        document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+            var input = document.getElementById(btn.getAttribute('data-toggle-password'));
+            if (!input) return;
+            btn.addEventListener('click', function () {
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                btn.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+                input.focus();
+            });
+        });
     </script>
 </body>
 </html>

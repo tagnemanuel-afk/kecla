@@ -1,12 +1,13 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ page import="model.*, java.util.*, java.text.*" %>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sales Receipt</title>
+    <title>Facture - KeclaSARL Yaoundé Jouvence</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Monaco&family=Courier+New&display=swap');
         
@@ -277,37 +278,36 @@
 <body>
     <div class="no-print print-controls">
         <button class="print-btn" onclick="window.print()">
-            🖨 Print Receipt
+            🖨 Imprimer la Facture
         </button>
         <button class="close-btn" onclick="window.close()">
-            ✕ Close
+            ✕ Fermer
         </button>
     </div>
     
     <div class="receipt-container">
         <!-- Receipt Header -->
         <div class="receipt-header">
-            <div class="company-name">PHARMACY STORE</div>
-            <div class="company-address">123 Medical Street, City</div>
-            <div class="company-address">Phone: (123) 456-7890</div>
-            <div class="company-address">Email: pharmacy@example.com</div>
-            <div class="company-address">VAT No: 123456789</div>
+            <div class="company-name">KECLASARL</div>
+            <div class="company-address">Dépôt de Boissons • Yaoundé, Quartier Jouvence</div>
+            <div class="company-address">Tél : (+237) 690 00 00 01</div>
+            <div class="company-address">Email : contact@keclasarl.cm</div>
         </div>
         
-        <div class="receipt-title">SALES RECEIPT</div>
+        <div class="receipt-title">FACTURE / REÇU DE VENTE</div>
         
         <!-- Receipt Info -->
         <div class="receipt-info">
             <div class="info-row">
-                <span class="info-label">Receipt No:</span>
-                <span>#${orderDetails.order.salesOrderID}</span>
+                <span class="info-label">Facture N° :</span>
+                <span>#FAC-${orderDetails.order.salesOrderID}</span>
             </div>
             <div class="info-row">
-                <span class="info-label">Date:</span>
+                <span class="info-label">Date :</span>
                 <span>${orderDetails.order.orderDate}</span>
             </div>
             <div class="info-row">
-                <span class="info-label">Time:</span>
+                <span class="info-label">Heure :</span>
                 <span>
                     <c:set var="timestamp" value="${orderDetails.order.orderDate}" />
                     <c:if test="${not empty timestamp}">
@@ -316,7 +316,7 @@
                 </span>
             </div>
             <div class="info-row">
-                <span class="info-label">Cashier:</span>
+                <span class="info-label">Caissier :</span>
                 <span>${orderDetails.order.createdBy}</span>
             </div>
         </div>
@@ -324,9 +324,11 @@
         <!-- Customer Info -->
         <c:if test="${not empty orderDetails.customer}">
             <div class="customer-section">
-                <div class="customer-name">${orderDetails.customer.customerName}</div>
+                <div class="customer-name">Client : ${orderDetails.customer.customerName}</div>
                 <div class="customer-detail">${orderDetails.customer.customerType}</div>
-                <div class="customer-detail">Phone: ${orderDetails.customer.phone}</div>
+                <c:if test="${not empty orderDetails.customer.phone}">
+                    <div class="customer-detail">Tél : ${orderDetails.customer.phone}</div>
+                </c:if>
                 <c:if test="${not empty orderDetails.customer.address}">
                     <div class="customer-detail">${orderDetails.customer.address}</div>
                 </c:if>
@@ -337,9 +339,9 @@
         <table class="items-table">
             <thead>
                 <tr>
-                    <th class="item-name">Description</th>
-                    <th class="item-qty">Qty</th>
-                    <th class="item-price">Price</th>
+                    <th class="item-name">Boisson / Produit</th>
+                    <th class="item-qty">Qté</th>
+                    <th class="item-price">P.U.</th>
                     <th class="item-total">Total</th>
                 </tr>
             </thead>
@@ -349,14 +351,14 @@
                         <td class="item-name">
                             <c:set var="itemDetails" value="${stockDAO.getItemDetails(item.itemID)}" />
                             ${itemDetails.itemName}
-                            <div class="batch-info">Batch: ${item.batchID}</div>
+                            <div class="batch-info">Lot : ${item.batchID}</div>
                             <c:if test="${item.discount > 0}">
-                                <div class="stock-warning">Disc: $${item.discount}</div>
+                                <div class="stock-warning">Remise : ${item.discount} FCFA</div>
                             </c:if>
                         </td>
                         <td class="item-qty">${item.quantity}</td>
-                        <td class="item-price">$${item.unitPrice}</td>
-                        <td class="item-total">$${item.totalPrice}</td>
+                        <td class="item-price">${item.unitPrice} F</td>
+                        <td class="item-total">${item.totalPrice} F</td>
                     </tr>
                 </c:forEach>
             </tbody>
@@ -365,63 +367,61 @@
         <!-- Totals -->
         <div class="totals-section">
             <div class="total-row">
-                <span class="total-label">Subtotal:</span>
-                <span>$${orderDetails.order.subtotal}</span>
+                <span class="total-label">Sous-total :</span>
+                <span>${orderDetails.order.subtotal} FCFA</span>
             </div>
             
             <c:if test="${orderDetails.order.tax > 0}">
                 <div class="total-row">
-                    <span class="total-label">Tax:</span>
-                    <span>$${orderDetails.order.tax}</span>
+                    <span class="total-label">TVA / Taxe :</span>
+                    <span>${orderDetails.order.tax} FCFA</span>
                 </div>
             </c:if>
             
             <c:if test="${orderDetails.order.discount > 0}">
                 <div class="total-row">
-                    <span class="total-label">Discount:</span>
-                    <span>-$${orderDetails.order.discount}</span>
+                    <span class="total-label">Remise :</span>
+                    <span>-${orderDetails.order.discount} FCFA</span>
                 </div>
             </c:if>
             
             <div class="total-row grand-total">
-                <span class="total-label">TOTAL:</span>
-                <span class="total-value">$${orderDetails.order.totalAmount}</span>
+                <span class="total-label">TOTAL NET :</span>
+                <span class="total-value">${orderDetails.order.totalAmount} FCFA</span>
             </div>
         </div>
         
         <!-- Payment Info -->
         <div class="payment-info">
             <div class="info-row">
-                <span class="info-label">Payment Method:</span>
-                <span>Cash</span>
+                <span class="info-label">Mode de paiement :</span>
+                <span>Espèces / Mobile Money</span>
             </div>
             <div class="info-row">
-                <span class="info-label">Amount Paid:</span>
-                <span>$${orderDetails.order.totalAmount}</span>
+                <span class="info-label">Montant payé :</span>
+                <span>${orderDetails.order.totalAmount} FCFA</span>
             </div>
             <div class="info-row">
-                <span class="info-label">Change Due:</span>
-                <span>$0.00</span>
+                <span class="info-label">Reste / Monnaie :</span>
+                <span>0 FCFA</span>
             </div>
         </div>
         
         <!-- Barcode -->
         <div class="barcode">
-            * ${orderDetails.order.salesOrderID} *
+            * KECLA-${orderDetails.order.salesOrderID} *
         </div>
         
         <!-- Thank You Message -->
         <div class="thank-you">
-            THANK YOU FOR YOUR BUSINESS!
+            MERCI POUR VOTRE CONFIANCE !
         </div>
         
         <!-- Footer -->
         <div class="footer">
-            <div style="margin-bottom: 5px;">** THIS IS A COMPUTER GENERATED RECEIPT **</div>
-            <div>Goods sold are not returnable unless defective</div>
-            <div>Valid for 7 days from date of purchase</div>
-            <div>Please retain this receipt for warranty claims</div>
-            <div style="margin-top: 10px;">www.pharmacystore.com</div>
+            <div style="margin-bottom: 5px;">** KECLASARL - YAOUNDÉ JOUVENCE **</div>
+            <div>Les marchandises vendues et livrées ne sont ni reprises ni échangées</div>
+            <div>Vérifiez vos casiers et bouteilles avant de quitter le dépôt</div>
         </div>
     </div>
     

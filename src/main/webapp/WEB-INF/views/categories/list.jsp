@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="model.Category, java.util.List, java.text.SimpleDateFormat" %>
+<%@ page import="model.Category, java.util.List, java.util.Locale, java.text.SimpleDateFormat" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Categories - Stock Management System</title>
+    <title>Categories - KeclaSARL</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -424,8 +424,8 @@
             <div class="content-container">
                 <div class="page-header">
                     <div class="page-title">
-                        <h1>Product Categories</h1>
-                        <p>Organize and manage inventory categories</p>
+                        <h1>Catégories de produits</h1>
+                        <p>Organisez et gérez les catégories de votre inventaire.</p>
                     </div>
                     <a href="${pageContext.request.contextPath}/categories/add" class="btn btn-primary">
                         <span class="btn-icon">
@@ -433,7 +433,7 @@
                                 <path d="M12 5v14M5 12h14"/>
                             </svg>
                         </span>
-                        <span>Add Category</span>
+                        <span>Nouvelle catégorie</span>
                     </a>
                 </div>
                 
@@ -441,11 +441,11 @@
                     <div class="alert alert-success">
                         <span>
                             <% if ("created".equals(request.getParameter("success"))) { %>
-                                Category created successfully!
+                                Catégorie créée avec succès.
                             <% } else if ("updated".equals(request.getParameter("success"))) { %>
-                                Category updated successfully!
+                                Catégorie mise à jour avec succès.
                             <% } else if ("deleted".equals(request.getParameter("success"))) { %>
-                                Category deactivated successfully!
+                                Catégorie désactivée avec succès.
                             <% } %>
                         </span>
                     </div>
@@ -459,7 +459,7 @@
                 
                 <%
                     List<Category> categories = (List<Category>) request.getAttribute("categories");
-                    SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, yyyy");
+                    SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.FRENCH);
                     int activeCount = 0;
                     int totalCount = categories != null ? categories.size() : 0;
                     
@@ -468,30 +468,31 @@
                             if (cat.isActive()) activeCount++;
                         }
                     }
+                    int activeRate = totalCount > 0 ? Math.round(activeCount * 100f / totalCount) : 0;
                 %>
                 
                 <div class="dashboard-cards">
                     <div class="stat-card">
                         <div class="stat-value"><%= totalCount %></div>
-                        <div class="stat-label">Total Categories</div>
+                        <div class="stat-label">Catégories au total</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-value" style="color: var(--success);"><%= activeCount %></div>
-                        <div class="stat-label">Active Categories</div>
+                        <div class="stat-label">Catégories actives</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-value" style="color: var(--warning);"><%= totalCount - activeCount %></div>
-                        <div class="stat-label">Inactive Categories</div>
+                        <div class="stat-label">Catégories inactives</div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-value" style="color: var(--primary);">0</div>
-                        <div class="stat-label">Items per Category (Avg)</div>
+                        <div class="stat-value" style="color: var(--primary);"><%= activeRate %>%</div>
+                        <div class="stat-label">Taux d'activité</div>
                     </div>
                 </div>
                 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title">All Categories</h2>
+                        <h2 class="card-title">Toutes les catégories</h2>
                         <div class="search-container">
                             <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="11" cy="11" r="8"/>
@@ -499,8 +500,9 @@
                             </svg>
                             <input type="text" 
                                    class="search-input" 
-                                   placeholder="Search categories..." 
+                                   placeholder="Rechercher une catégorie…" 
                                    id="searchInput"
+                                   aria-label="Rechercher une catégorie"
                                    onkeyup="filterTable()">
                         </div>
                     </div>
@@ -511,10 +513,10 @@
                                 <thead>
                                     <tr>
                                         <th width="80">ID</th>
-                                        <th width="200">Category Name</th>
+                                        <th width="200">Nom de la catégorie</th>
                                         <th>Description</th>
-                                        <th width="100">Status</th>
-                                        <th width="120">Created Date</th>
+                                        <th width="100">Statut</th>
+                                        <th width="120">Date de création</th>
                                         <th width="200">Actions</th>
                                     </tr>
                                 </thead>
@@ -533,7 +535,7 @@
                                                         category.getDescription().length() > 60 ? 
                                                         category.getDescription().substring(0, 60) + "..." : 
                                                         category.getDescription() : 
-                                                        "<span style='color: var(--text-muted); font-style: italic;'>No description</span>" 
+                                                        "<span style='color: var(--text-muted); font-style: italic;'>Aucune description</span>" 
                                                     %>
                                                 </span>
                                             </td>
@@ -559,7 +561,7 @@
                                                                 <circle cx="12" cy="12" r="3"/>
                                                             </svg>
                                                         </span>
-                                                        View
+                                                        Voir
                                                     </a>
                                                     <a href="${pageContext.request.contextPath}/categories/edit?id=<%= category.getCategoryID() %>" 
                                                        class="btn btn-sm btn-edit">
@@ -569,13 +571,13 @@
                                                                 <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
                                                             </svg>
                                                         </span>
-                                                        Edit
+                                                        Modifier
                                                     </a>
                                                     <% if (category.isActive()) { %>
                                                         <form method="post" 
                                                               action="${pageContext.request.contextPath}/categories" 
                                                               style="display: inline;"
-                                                              onsubmit="return confirm('Are you sure you want to deactivate this category?');">
+                                                              onsubmit="return confirm('Voulez-vous vraiment désactiver cette catégorie ?');">
                                                             <input type="hidden" name="action" value="delete">
                                                             <input type="hidden" name="id" value="<%= category.getCategoryID() %>">
                                                             <button type="submit" class="btn btn-sm btn-delete">
@@ -584,14 +586,14 @@
                                                                         <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                                                                     </svg>
                                                                 </span>
-                                                                Deactivate
+                                                                Désactiver
                                                             </button>
                                                         </form>
                                                     <% } else { %>
                                                         <form method="post" 
                                                               action="${pageContext.request.contextPath}/categories" 
                                                               style="display: inline;"
-                                                              onsubmit="return confirm('Are you sure you want to activate this category?');">
+                                                              onsubmit="return confirm('Voulez-vous vraiment réactiver cette catégorie ?');">
                                                             <input type="hidden" name="action" value="activate">
                                                             <input type="hidden" name="id" value="<%= category.getCategoryID() %>">
                                                             <button type="submit" class="btn btn-sm" style="background: rgba(5, 150, 105, 0.08); color: var(--success); border: 1px solid rgba(5, 150, 105, 0.2);">
@@ -600,7 +602,7 @@
                                                                         <path d="M5 13l4 4L19 7"/>
                                                                     </svg>
                                                                 </span>
-                                                                Activate
+                                                                Réactiver
                                                             </button>
                                                         </form>
                                                     <% } %>
@@ -614,15 +616,15 @@
                         
                         <div class="pagination">
                             <div class="pagination-info">
-                                Showing <%= totalCount %> categories
+                                <%= totalCount %> catégorie<%= totalCount > 1 ? "s" : "" %> affichée<%= totalCount > 1 ? "s" : "" %>
                             </div>
                             <div class="pagination-controls">
                                 <button class="pagination-btn" disabled>
-                                    Previous
+                                    Précédent
                                 </button>
                                 <span style="padding: 8px 16px; color: var(--text-muted);">Page 1</span>
                                 <button class="pagination-btn" disabled>
-                                    Next
+                                    Suivant
                                 </button>
                             </div>
                         </div>
@@ -633,15 +635,15 @@
                                     <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
                                 </svg>
                             </div>
-                            <h3>No Categories Found</h3>
-                            <p>Start organizing your inventory by creating product categories.</p>
+                            <h3>Aucune catégorie</h3>
+                            <p>Commencez par créer une catégorie pour organiser votre inventaire.</p>
                             <a href="${pageContext.request.contextPath}/categories/add" class="btn btn-primary">
                                 <span class="btn-icon">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M12 5v14M5 12h14"/>
                                     </svg>
                                 </span>
-                                <span>Create First Category</span>
+                                <span>Créer la première catégorie</span>
                             </a>
                         </div>
                     <% } %>

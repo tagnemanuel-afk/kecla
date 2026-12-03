@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "KeclaSARL Dépôt",
+    "slug": "keclasarl-depot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "cm.keclasarl.depot",
+      "adaptiveIcon": {
+        "backgroundColor": "#2C5F5D"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font"
+    ]
+  }
+}

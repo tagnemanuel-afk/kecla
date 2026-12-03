@@ -184,16 +184,37 @@ public class SalesServlet extends HttpServlet {
         Map<String, Object> result = new HashMap<>();
         
         try {
-            // Parse customer ID
+            // Parse customer ID or resolve/create by customerName
             String customerIdStr = request.getParameter("customerID");
-            if (customerIdStr == null || customerIdStr.isEmpty()) {
+            String customerNameParam = request.getParameter("customerName");
+            int customerId = 0;
+            if (customerIdStr != null && !customerIdStr.trim().isEmpty() && !"0".equals(customerIdStr.trim())) {
+                customerId = Integer.parseInt(customerIdStr.trim());
+            } else if (customerNameParam != null && !customerNameParam.trim().isEmpty()) {
+                String cleanName = customerNameParam.trim();
+                List<Customer> found = customerDAO.searchCustomersByName(cleanName);
+                for (Customer c : found) {
+                    if (c.getCustomerName() != null && c.getCustomerName().equalsIgnoreCase(cleanName)) {
+                        customerId = c.getCustomerID();
+                        break;
+                    }
+                }
+                if (customerId == 0) {
+                    Map<String, Object> created = customerDAO.createCustomer(
+                        cleanName, cleanName, "client@keclasarl.cm", "600000000",
+                        "Yaoundé, Jouvence", "Individual", 0.0, "Comptant"
+                    );
+                    if (Boolean.TRUE.equals(created.get("success")) && created.get("customerID") != null) {
+                        customerId = ((Number) created.get("customerID")).intValue();
+                    }
+                }
+            }
+            if (customerId <= 0) {
                 result.put("success", false);
-                result.put("message", "Customer ID is required");
+                result.put("message", "Veuillez sélectionner ou saisir le nom du client.");
                 sendJsonResponse(response, result);
                 return;
             }
-            
-            int customerId = Integer.parseInt(customerIdStr);
             
             // Parse delivery date
             Date deliveryDate = null;
@@ -216,8 +237,9 @@ public class SalesServlet extends HttpServlet {
             }
             
             String notes = request.getParameter("notes");
-            String createdBy = (String) request.getSession().getAttribute("username");
-            if (createdBy == null) createdBy = "System";
+            String createdBy = (String) request.getSession().getAttribute("name");
+            if (createdBy == null) createdBy = (String) request.getSession().getAttribute("username");
+            if (createdBy == null) createdBy = "KeclaSARL";
             
             // Parse order items from JSON
             String orderItemsJson = request.getParameter("orderItems");
@@ -403,6 +425,7 @@ public class SalesServlet extends HttpServlet {
             
             request.setAttribute("orderDetails", orderDetails);
             request.setAttribute("invoice", invoice);
+            request.setAttribute("stockDAO", stockDAO);
             
             RequestDispatcher dispatcher = request.getRequestDispatcher("/WEB-INF/views/sales/order_details.jsp");
             dispatcher.forward(request, response);
@@ -490,6 +513,15 @@ public class SalesServlet extends HttpServlet {
             } finally {
                 DatabaseConnection.closeConnection(conn);
             }
+            
+            // Map customer IDs to names for the order list
+            Map<Integer, String> customerNames = new HashMap<>();
+            if (customers != null) {
+                for (Customer customer : customers) {
+                    customerNames.put(customer.getCustomerID(), customer.getCustomerName());
+                }
+            }
+            request.setAttribute("customerNames", customerNames);
             
             // Get item counts for each order
             Map<Integer, Integer> itemCounts = new HashMap<>();
@@ -702,7 +734,7 @@ public class SalesServlet extends HttpServlet {
                         "WHERE i.isActive = true ";
             
             if (searchTerm != null && !searchTerm.trim().isEmpty()) {
-                sql += "AND (i.itemName ILIKE ? OR i.barcode ILIKE ?) ";
+                sql += "AND (i.itemName LIKE ? OR i.barcode LIKE ?) ";
             }
             
             sql += "ORDER BY i.itemID, i.itemName " +

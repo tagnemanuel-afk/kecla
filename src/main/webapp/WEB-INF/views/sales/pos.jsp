@@ -2,28 +2,28 @@
 <%@ page import="model.*, java.util.*, java.text.*" %>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Point of Sale - Stock Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Caisse & Facturation - KeclaSARL Yaoundé Jouvence</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         :root {
-            --primary: #2C5F5D;
-            --primary-light: #3A7B78;
-            --primary-dark: #1F4543;
-            --secondary: #D4A574;
-            --accent: #E8956F;
-            --background: #F8F6F3;
+            --primary: #245B58;
+            --primary-light: #2F7370;
+            --primary-dark: #1A4441;
+            --secondary: #C99B64;
+            --accent: #D97757;
+            --background: #F6F5F2;
             --surface: #FFFFFF;
-            --text: #1A1A1A;
-            --text-muted: #6B7280;
-            --border: #E5E7EB;
-            --success: #059669;
-            --warning: #F59E0B;
-            --error: #DC2626;
-            --info: #3B82F6;
+            --text: #1A2725;
+            --text-muted: #667371;
+            --border: #E3E0D8;
+            --success: #1F7A5C;
+            --warning: #B7791F;
+            --error: #B84A3E;
+            --info: #2F6F8F;
         }
         
         * {
@@ -33,7 +33,7 @@
         }
         
         body {
-            font-family: 'Manrope', sans-serif;
+            font-family: 'DM Sans', sans-serif;
             background: var(--background);
             color: var(--text);
             line-height: 1.6;
@@ -72,7 +72,7 @@
         }
         
         .card-title {
-            font-family: 'Literata', serif;
+            font-family: 'Crimson Pro', serif;
             font-size: 24px;
             font-weight: 700;
             color: var(--primary);
@@ -95,7 +95,7 @@
             border: 2px solid var(--border);
             border-radius: 8px;
             font-size: 15px;
-            font-family: 'Manrope', sans-serif;
+            font-family: 'DM Sans', sans-serif;
             transition: all 0.2s;
         }
         
@@ -184,7 +184,7 @@
             border-radius: 8px;
             font-size: 15px;
             font-weight: 600;
-            font-family: 'Manrope', sans-serif;
+            font-family: 'DM Sans', sans-serif;
             cursor: pointer;
             transition: all 0.2s;
             display: inline-flex;
@@ -422,7 +422,7 @@
             border: 2px solid var(--border);
             border-radius: 8px;
             font-size: 14px;
-            font-family: 'Manrope', sans-serif;
+            font-family: 'DM Sans', sans-serif;
             transition: all 0.2s;
         }
         
@@ -592,21 +592,22 @@
             <!-- Customer Selection -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Select Customer</h2>
+                    <h2 class="card-title">Client (Sélectionner ou saisir le nom)</h2>
                 </div>
                 <div class="customer-section">
                     <div class="search-wrapper">
                         <input type="text" 
                                id="customerSearch" 
                                class="search-input" 
-                               placeholder="Search customer by name, phone, or type..." 
-                               autocomplete="off">
+                               placeholder="Nom du client (ex: Snack Jouvence, M. Kamga...)" 
+                               autocomplete="off"
+                               oninput="updateCheckoutButton()">
                         <span class="search-icon">🔍</span>
                         <div id="customerSuggestions" class="suggestions-list"></div>
                     </div>
                     <a href="${pageContext.request.contextPath}/customers/add" 
                        class="btn btn-secondary" target="_blank">
-                        + New
+                        + Nouveau
                     </a>
                 </div>
             </div>
@@ -614,14 +615,14 @@
             <!-- Item Search and Add -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Add Items</h2>
+                    <h2 class="card-title">Ajouter des Boissons</h2>
                 </div>
                 <div class="item-search-section">
                     <div class="search-wrapper item-search-input">
                         <input type="text" 
                                id="itemSearch" 
                                class="search-input" 
-                               placeholder="Search items by name or barcode..." 
+                               placeholder="Rechercher une boisson (Kadji, 33 Export, RT...) ou code-barres..." 
                                autocomplete="off">
                         <span class="search-icon">🔍</span>
                         <div id="itemSuggestions" class="suggestions-list"></div>
@@ -632,14 +633,14 @@
             <!-- Shopping Cart -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Shopping Cart</h2>
-                    <span id="cartCount" style="color: var(--text-muted); font-size: 16px;">0 items</span>
+                    <h2 class="card-title">Panier / Facture</h2>
+                    <span id="cartCount" style="color: var(--text-muted); font-size: 16px;">0 article(s)</span>
                 </div>
                 <div id="cartItems" class="cart-items">
                     <div class="empty-cart">
                         <div class="empty-cart-icon">🛒</div>
-                        <p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Cart is empty</p>
-                        <p style="font-size: 14px;">Search and add items to begin transaction</p>
+                        <p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Le panier est vide</p>
+                        <p style="font-size: 14px;">Recherchez et ajoutez des boissons pour créer une facture</p>
                     </div>
                 </div>
             </div>
@@ -659,8 +660,8 @@
                 
                 <div id="noCustomerWarning">
                     <div class="alert alert-warning">
-                        <span style="font-size: 20px;">⚠</span>
-                        <span>Please select a customer first</span>
+                        <span style="font-size: 20px;">ℹ</span>
+                        <span>Saisissez le nom du client ci-contre pour facturer</span>
                     </div>
                 </div>
             </div>
@@ -668,43 +669,43 @@
             <div class="card">
                 <div class="totals-section">
                     <div class="total-row">
-                        <span class="total-label">Subtotal:</span>
-                        <span class="total-value" id="subtotalDisplay">$0.00</span>
+                        <span class="total-label">Sous-total :</span>
+                        <span class="total-value" id="subtotalDisplay">0 FCFA</span>
                     </div>
                     
                     <div class="input-group">
-                        <label class="input-label" for="taxRate">Tax Rate (%):</label>
+                        <label class="input-label" for="taxRate">TVA / Taxe (%) :</label>
                         <input type="number" id="taxRate" class="input-field" value="0" min="0" max="100" step="0.1" onchange="updateTotals()">
                     </div>
                     
                     <div class="total-row">
-                        <span class="total-label">Tax:</span>
-                        <span class="total-value" id="taxDisplay">$0.00</span>
+                        <span class="total-label">Taxe :</span>
+                        <span class="total-value" id="taxDisplay">0 FCFA</span>
                     </div>
                     
                     <div class="input-group">
-                        <label class="input-label" for="discountAmount">Discount ($):</label>
-                        <input type="number" id="discountAmount" class="input-field" value="0" min="0" step="0.01" onchange="updateTotals()">
+                        <label class="input-label" for="discountAmount">Remise (FCFA) :</label>
+                        <input type="number" id="discountAmount" class="input-field" value="0" min="0" step="50" onchange="updateTotals()">
                     </div>
                     
                     <div class="total-row grand-total">
-                        <span class="total-label">TOTAL:</span>
-                        <span class="total-value" id="grandTotalDisplay">$0.00</span>
+                        <span class="total-label">TOTAL :</span>
+                        <span class="total-value" id="grandTotalDisplay">0 FCFA</span>
                     </div>
                 </div>
                 
                 <div class="input-group">
-                    <label class="input-label" for="deliveryDate">Delivery Date (Optional):</label>
+                    <label class="input-label" for="deliveryDate">Date de livraison (Optionnel) :</label>
                     <input type="date" id="deliveryDate" class="input-field">
                 </div>
                 
                 <div class="input-group">
-                    <label class="input-label" for="notes">Notes (Optional):</label>
-                    <textarea id="notes" class="input-field" rows="3" placeholder="Add any notes about this order..."></textarea>
+                    <label class="input-label" for="notes">Notes (Optionnel) :</label>
+                    <textarea id="notes" class="input-field" rows="3" placeholder="Ex: Casiers consignés, livraison Jouvence..."></textarea>
                 </div>
                 
                 <button type="button" id="checkoutBtn" class="checkout-btn" onclick="processCheckout()" disabled>
-                    Complete Sale
+                    Valider la vente
                 </button>
             </div>
         </div>
@@ -716,14 +717,14 @@
             <button class="modal-close" onclick="closeSuccessModal()">×</button>
             <div style="text-align: center; padding: 40px 20px;">
                 <div style="font-size: 64px; color: var(--success); margin-bottom: 20px;">✓</div>
-                <h2 style="color: var(--primary); margin-bottom: 16px;">Sale Completed Successfully!</h2>
+                <h2 style="color: var(--primary); margin-bottom: 16px;">Vente enregistrée avec succès !</h2>
                 <p style="color: var(--text-muted); margin-bottom: 24px;" id="successMessage"></p>
                 <div style="display: flex; gap: 12px; justify-content: center;">
                     <button class="btn btn-primary" onclick="printReceipt()">
-                        📄 Print Receipt
+                        📄 Imprimer le reçu
                     </button>
                     <button class="btn btn-outline" onclick="newSale()">
-                        🛒 New Sale
+                        🛒 Nouvelle vente
                     </button>
                 </div>
             </div>
@@ -736,7 +737,7 @@
             <button class="modal-close" onclick="closeErrorModal()">×</button>
             <div style="text-align: center; padding: 40px 20px;">
                 <div style="font-size: 64px; color: var(--error); margin-bottom: 20px;">✕</div>
-                <h2 style="color: var(--error); margin-bottom: 16px;">Error Processing Order</h2>
+                <h2 style="color: var(--error); margin-bottom: 16px;">Erreur lors du traitement</h2>
                 <p style="color: var(--text-muted); margin-bottom: 24px;" id="errorMessage"></p>
                 <button class="btn btn-primary" onclick="closeErrorModal()">
                     OK
@@ -798,7 +799,7 @@
                 .catch(function(err) {
                     console.error('Error searching customers:', err);
                     const container = document.getElementById('customerSuggestions');
-                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading customers</div>';
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Impossible de charger les clients</div>';
                     container.classList.add('active');
                 });
         }
@@ -808,16 +809,16 @@
             const container = document.getElementById('customerSuggestions');
             
             if (!customers || customers.length === 0) {
-                container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">No customers found</div>';
+                container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">Aucun client trouvé</div>';
                 container.classList.add('active');
                 return;
             }
             
             let html = '';
             for (let customer of customers) {
-                const name = escapeHtml(customer.customerName || 'Unknown');
-                const type = escapeHtml(customer.customerType || 'N/A');
-                const phone = escapeHtml(customer.phone || 'N/A');
+                const name = escapeHtml(customer.customerName || 'Inconnu');
+                const type = escapeHtml(customer.customerType || '—');
+                const phone = escapeHtml(customer.phone || '—');
                 const credit = customer.creditLimit != null ? customer.creditLimit.toFixed(2) : '0.00';
                 const active = customer.active != null ? customer.active : true;
                 const availableCredit = customer.availableCredit != null ? customer.availableCredit.toFixed(2) : credit;
@@ -827,11 +828,11 @@
                         '<div class="suggestion-name">' + name;
                 
                 if (active) {
-                    html += '<span class="badge badge-success">Active</span>';
+                    html += '<span class="badge badge-success">Actif</span>';
                 }
                 
                 html += '</div>' +
-                        '<div class="suggestion-meta">' + type + ' • ' + phone + ' • Available Credit: $' + availableCredit + '</div>' +
+                        '<div class="suggestion-meta">' + type + ' • ' + phone + ' • Crédit disponible : ' + availableCredit + '</div>' +
                         '</div>';
             }
             
@@ -842,19 +843,19 @@
         // Select customer
         function selectCustomer(customer) {
             selectedCustomer = customer;
-            document.getElementById('customerSearch').value = customer.customerName || 'Unknown';
+            document.getElementById('customerSearch').value = customer.customerName || 'Inconnu';
             document.getElementById('customerSuggestions').classList.remove('active');
             
             // Update display
             document.getElementById('customerInfoDisplay').style.display = 'block';
             document.getElementById('noCustomerWarning').style.display = 'none';
-            document.getElementById('selectedCustomerName').textContent = customer.customerName || 'Unknown';
-            document.getElementById('selectedCustomerType').textContent = customer.customerType || 'N/A';
-            document.getElementById('selectedCustomerPhone').textContent = '📞 ' + (customer.phone || 'N/A');
+            document.getElementById('selectedCustomerName').textContent = customer.customerName || 'Inconnu';
+            document.getElementById('selectedCustomerType').textContent = customer.customerType || '—';
+            document.getElementById('selectedCustomerPhone').textContent = '📞 ' + (customer.phone || '—');
             
             const credit = customer.creditLimit != null ? customer.creditLimit.toFixed(2) : '0.00';
             const availableCredit = customer.availableCredit != null ? customer.availableCredit.toFixed(2) : credit;
-            document.getElementById('selectedCustomerCredit').textContent = '💳 Available Credit: $' + availableCredit;
+            document.getElementById('selectedCustomerCredit').textContent = '💳 Crédit disponible : ' + availableCredit;
             
             updateCheckoutButton();
         }
@@ -874,7 +875,7 @@
                 .catch(function(err) {
                     console.error('Error searching items:', err);
                     const container = document.getElementById('itemSuggestions');
-                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading items</div>';
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Impossible de charger les produits</div>';
                     container.classList.add('active');
                 });
         }
@@ -884,25 +885,25 @@
             const container = document.getElementById('itemSuggestions');
             
             if (!items || items.length === 0) {
-                container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">No items found</div>';
+                container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--text-muted);">Aucun produit trouvé</div>';
                 container.classList.add('active');
                 return;
             }
             
             let html = '';
             for (let item of items) {
-                const name = escapeHtml(item.itemName || 'Unknown Item');
+                const name = escapeHtml(item.itemName || 'Produit inconnu');
                 const price = item.unitPrice != null ? item.unitPrice.toFixed(2) : '0.00';
-                const unit = escapeHtml(item.unit || 'unit');
+                const unit = escapeHtml(item.unit || 'unité');
                 const barcode = escapeHtml(item.barcode || 'N/A');
                 const stock = item.totalStock || 0;
                 
                 html += '<div class="suggestion-item" onclick="loadItemBatches(' + 
                         JSON.stringify(item).replace(/"/g, '&quot;') + ')">' +
                         '<div class="suggestion-name">' + name + '</div>' +
-                        '<div class="suggestion-meta">$' + price + ' per ' + unit + 
-                        ' • Barcode: ' + barcode + 
-                        ' • Stock: ' + stock + '</div>' +
+                        '<div class="suggestion-meta">' + price + ' FCFA / ' + unit + 
+                        ' • Code-barres : ' + barcode + 
+                        ' • Stock : ' + stock + '</div>' +
                         '</div>';
             }
             
@@ -913,7 +914,7 @@
         // Load batches for selected item
         function loadItemBatches(item) {
             const container = document.getElementById('itemSuggestions');
-            container.innerHTML = '<div class="loading">Loading batches...</div>';
+            container.innerHTML = '<div class="loading">Chargement des lots…</div>';
             container.classList.add('active');
             
             const url = '${pageContext.request.contextPath}/sales/api/batches?itemID=' + item.itemID;
@@ -925,7 +926,7 @@
                 })
                 .then(function(batches) {
                     if (!batches || batches.length === 0) {
-                        container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">No batches available</div>';
+                        container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Aucun lot disponible</div>';
                         container.classList.add('active');
                         return;
                     }
@@ -934,8 +935,8 @@
                     showBatchSelection(item, batches);
                 })
                 .catch(function(err) {
-                    console.error('Error loading batches:', err);
-                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Error loading batches</div>';
+                    console.error('Impossible de charger les lots:', err);
+                    container.innerHTML = '<div class="suggestion-item" style="text-align:center; color: var(--error);">Impossible de charger les lots</div>';
                     container.classList.add('active');
                 });
         }
@@ -944,20 +945,20 @@
         function showBatchSelection(item, batches) {
             const container = document.getElementById('itemSuggestions');
             
-            let html = '<div style="padding: 12px 16px; background: var(--primary); color: white; font-weight: 600;">Select Batch for ' + escapeHtml(item.itemName) + '</div>';
+            let html = '<div style="padding: 12px 16px; background: var(--primary); color: white; font-weight: 600;">Choisir un lot pour ' + escapeHtml(item.itemName) + '</div>';
             
             for (let batch of batches) {
-                const batchNum = escapeHtml(batch.batchNumber || 'Batch ' + batch.batchID);
-                const expiry = batch.expirationDate || 'N/A';
+                const batchNum = escapeHtml(batch.batchNumber || 'Lot ' + batch.batchID);
+                const expiry = batch.expirationDate || '—';
                 const qty = batch.quantity || 0;
                 
                 html += '<div class="suggestion-item" onclick="addItemToCart(' + 
                         JSON.stringify(item).replace(/"/g, '&quot;') + ', ' + 
                         JSON.stringify(batch).replace(/"/g, '&quot;') + ')">' +
                         '<div class="suggestion-name">' + batchNum +
-                        '<span style="color: var(--success); font-weight: 600; margin-left: 8px;">Qty: ' + qty + '</span>' +
+                        '<span style="color: var(--success); font-weight: 600; margin-left: 8px;">Qté : ' + qty + '</span>' +
                         '</div>' +
-                        '<div class="suggestion-meta">Expires: ' + expiry + '</div>' +
+                        '<div class="suggestion-meta">Expire le : ' + expiry + '</div>' +
                         '</div>';
             }
             
@@ -970,7 +971,7 @@
             const maxQty = batch.quantity || 0;
             
             if (maxQty <= 0) {
-                alert('This batch is out of stock!');
+                alert('Ce lot est en rupture de stock.');
                 return;
             }
             
@@ -988,7 +989,7 @@
                 if (cart[existingIndex].quantity < maxQty) {
                     cart[existingIndex].quantity++;
                 } else {
-                    alert('Cannot add more - maximum stock reached!');
+                    alert('Stock maximum atteint pour ce lot.');
                     return;
                 }
             } else {
@@ -996,8 +997,8 @@
                 cart.push({
                     itemID: item.itemID,
                     batchID: batch.batchID,
-                    itemName: item.itemName || 'Unknown Item',
-                    batchNumber: batch.batchNumber || 'Batch-' + batch.batchID,
+                    itemName: item.itemName || 'Produit inconnu',
+                    batchNumber: batch.batchNumber || 'Lot-' + batch.batchID,
                     unitPrice: item.unitPrice || 0,
                     quantity: 1,
                     maxStock: maxQty
@@ -1019,10 +1020,10 @@
             if (cart.length === 0) {
                 container.innerHTML = '<div class="empty-cart">' +
                     '<div class="empty-cart-icon">🛒</div>' +
-                    '<p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Cart is empty</p>' +
-                    '<p style="font-size: 14px;">Search and add items to begin transaction</p>' +
+                    '<p style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Le panier est vide</p>' +
+                    '<p style="font-size: 14px;">Recherchez et ajoutez des articles pour commencer.</p>' +
                     '</div>';
-                countEl.textContent = '0 items';
+                countEl.textContent = '0 article';
                 return;
             }
             
@@ -1036,18 +1037,18 @@
                 html += '<div class="cart-item">' +
                     '<div class="cart-item-info">' +
                     '<div class="cart-item-name">' + escapeHtml(item.itemName) + '</div>' +
-                    '<div class="cart-item-batch">Batch: ' + escapeHtml(item.batchNumber) + '</div>' +
-                    '<div class="cart-item-stock">Available: ' + item.maxStock + ' units</div>' +
+                    '<div class="cart-item-batch">Lot : ' + escapeHtml(item.batchNumber) + '</div>' +
+                    '<div class="cart-item-stock">Disponible : ' + item.maxStock + ' unités</div>' +
                     '</div>' +
                     '<input type="number" class="qty-input" value="' + item.quantity + '" min="1" max="' + item.maxStock + '" onchange="updateQuantity(' + i + ', this.value)">' +
-                    '<div class="price-display">$' + item.unitPrice.toFixed(2) + '</div>' +
-                    '<div class="price-display">$' + (item.quantity * item.unitPrice).toFixed(2) + '</div>' +
+                    '<div class="price-display">' + item.unitPrice.toLocaleString('fr-FR') + ' FCFA</div>' +
+                    '<div class="price-display">' + (item.quantity * item.unitPrice).toLocaleString('fr-FR') + ' FCFA</div>' +
                     '<button class="remove-btn" onclick="removeFromCart(' + i + ')">×</button>' +
                     '</div>';
             }
             
             container.innerHTML = html;
-            countEl.textContent = totalItems + ' item' + (totalItems !== 1 ? 's' : '');
+            countEl.textContent = totalItems + ' article' + (totalItems !== 1 ? 's' : '');
             
             updateCheckoutButton();
         }
@@ -1058,7 +1059,7 @@
             if (isNaN(qty) || qty < 1) {
                 cart[index].quantity = 1;
             } else if (qty > cart[index].maxStock) {
-                alert('Quantity exceeds available stock!');
+                alert('La quantité dépasse le stock disponible.');
                 cart[index].quantity = cart[index].maxStock;
             } else {
                 cart[index].quantity = qty;
@@ -1069,7 +1070,7 @@
         
         // Remove from cart
         function removeFromCart(index) {
-            if (confirm('Remove this item from cart?')) {
+            if (confirm('Retirer cet article du panier ?')) {
                 cart.splice(index, 1);
                 renderCart();
                 updateTotals();
@@ -1088,26 +1089,28 @@
             const discount = parseFloat(document.getElementById('discountAmount').value) || 0;
             const grandTotal = subtotal + tax - discount;
             
-            document.getElementById('subtotalDisplay').textContent = '$' + subtotal.toFixed(2);
-            document.getElementById('taxDisplay').textContent = '$' + tax.toFixed(2);
-            document.getElementById('grandTotalDisplay').textContent = '$' + Math.max(0, grandTotal).toFixed(2);
+            document.getElementById('subtotalDisplay').textContent = Math.round(subtotal).toLocaleString('fr-FR') + ' FCFA';
+            document.getElementById('taxDisplay').textContent = Math.round(tax).toLocaleString('fr-FR') + ' FCFA';
+            document.getElementById('grandTotalDisplay').textContent = Math.round(Math.max(0, grandTotal)).toLocaleString('fr-FR') + ' FCFA';
         }
         
         // Update checkout button state
         function updateCheckoutButton() {
             const btn = document.getElementById('checkoutBtn');
-            btn.disabled = !selectedCustomer || cart.length === 0;
+            const typedName = (document.getElementById('customerSearch').value || '').trim();
+            btn.disabled = (!selectedCustomer && !typedName) || cart.length === 0;
         }
         
         // Process checkout
         function processCheckout() {
-            if (!selectedCustomer) {
-                alert('Please select a customer!');
+            const typedName = (document.getElementById('customerSearch').value || '').trim();
+            if (!selectedCustomer && !typedName) {
+                alert('Veuillez sélectionner ou saisir le nom du client !');
                 return;
             }
             
             if (cart.length === 0) {
-                alert('Cart is empty!');
+                alert('Le panier est vide !');
                 return;
             }
             
@@ -1122,7 +1125,8 @@
             
             // Prepare order data
             const orderData = {
-                customerID: selectedCustomer.customerID,
+                customerID: selectedCustomer ? selectedCustomer.customerID : '',
+                customerName: selectedCustomer ? selectedCustomer.customerName : typedName,
                 deliveryDate: document.getElementById('deliveryDate').value,
                 taxRate: parseFloat(document.getElementById('taxRate').value),
                 discountAmount: parseFloat(document.getElementById('discountAmount').value) || 0,
@@ -1132,8 +1136,8 @@
             };
             
             // Validate data
-            if (!orderData.customerID) {
-                alert('Invalid customer selected!');
+            if (!orderData.customerID && !orderData.customerName) {
+                alert('Nom du client requis !');
                 return;
             }
             
@@ -1141,7 +1145,7 @@
             const checkoutBtn = document.getElementById('checkoutBtn');
             checkoutBtn.disabled = true;
             const originalText = checkoutBtn.textContent;
-            checkoutBtn.textContent = 'Processing...';
+            checkoutBtn.textContent = 'Traitement...';
             
             // Send order to server
             const formData = new FormData();
@@ -1166,7 +1170,7 @@
                     currentOrderId = result.orderID;
                     const totalAmount = result.totalAmount || 0;
                     document.getElementById('successMessage').textContent = 
-                        'Order #' + result.orderID + ' created successfully! Total: $' + totalAmount.toFixed(2);
+                        'Commande n° ' + result.orderID + ' enregistrée. Total : ' + totalAmount.toLocaleString('fr-FR') + ' FCFA';
                     document.getElementById('successModal').style.display = 'flex';
                     
                     // Clear cart
@@ -1185,13 +1189,13 @@
                     document.getElementById('notes').value = '';
                     
                 } else {
-                    document.getElementById('errorMessage').textContent = result.message || 'Unknown error occurred';
+                    document.getElementById('errorMessage').textContent = result.message || 'Une erreur est survenue.';
                     document.getElementById('errorModal').style.display = 'flex';
                 }
             })
             .catch(error => {
                 console.error('Error:', error);
-                document.getElementById('errorMessage').textContent = 'Error processing order. Please try again.';
+                document.getElementById('errorMessage').textContent = 'Erreur lors du traitement de la vente. Veuillez réessayer.';
                 document.getElementById('errorModal').style.display = 'flex';
             })
             .finally(() => {
@@ -1248,10 +1252,10 @@
             // Check for success/error messages in URL
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.has('success')) {
-                alert('Success: ' + urlParams.get('success'));
+                alert('Succès : ' + urlParams.get('success'));
             }
             if (urlParams.has('error')) {
-                alert('Error: ' + urlParams.get('error'));
+                alert('Erreur : ' + urlParams.get('error'));
             }
         });
         

@@ -1,11 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="model.Item, model.Category, java.util.List, java.util.Map" %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Item - Stock Management System</title>
+    <title>Modifier Produit - KeclaSARL Yaoundé Jouvence</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -374,7 +374,7 @@
             <div class="content-container">
                 <div class="page-header">
                     <div class="page-title">
-                        <h1>Edit Item</h1>
+                        <h1>Modifier la Boisson / Produit</h1>
                         <p>Update item information and settings</p>
                     </div>
                     <a href="${pageContext.request.contextPath}/items" class="back-link">
@@ -505,21 +505,21 @@
                                     <span class="required">*</span>
                                 </label>
                                 <div style="position: relative;">
-                                    <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted);">$</span>
+                                    <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; font-weight: 600;">FCFA</span>
                                     <input 
                                         type="number" 
                                         id="unitPrice" 
                                         name="unitPrice" 
                                         class="form-input" 
-                                        style="padding-left: 30px;"
+                                        style="padding-right: 54px;"
                                         value="<%= item.getUnitPrice() %>"
-                                        step="0.01"
-                                        min="0.01"
+                                        step="50"
+                                        min="1"
                                         required
-                                        placeholder="0.00"
+                                        placeholder="7500"
                                     >
                                 </div>
-                                <div class="form-help">Price per unit in USD</div>
+                                <div class="form-help">Prix unitaire en FCFA</div>
                             </div>
                         </div>
                         

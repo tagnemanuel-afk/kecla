@@ -1,0 +1,10 @@
+/**
+ * Border radius scale for buttons, inputs, cards, and pills.
+ */
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  full: 9999,
+};

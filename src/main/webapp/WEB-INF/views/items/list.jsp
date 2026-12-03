@@ -6,11 +6,11 @@
     DecimalFormat df = new DecimalFormat("#,##0.00");
 %>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Items - Stock Management System</title>
+    <title>Boissons & Produits - KeclaSARL Yaoundé Jouvence</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Crimson+Pro:wght@600&display=swap" rel="stylesheet">
     <style>
         <%@ include file="../../common/styles.css" %>
@@ -408,14 +408,14 @@
             <div class="content-container">
                 <div class="page-header">
                     <div class="page-title">
-                        <h1>Inventory Items</h1>
-                        <p>Manage your product catalog with stock tracking</p>
+                        <h1>Produits &amp; Boissons du Dépôt</h1>
+                        <p>Gérez votre catalogue et suivez les niveaux de stock en temps réel.</p>
                     </div>
                     <a href="${pageContext.request.contextPath}/items/add" class="btn btn-primary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M12 5v14m-7-7h14"/>
                         </svg>
-                        <span>Add New Item</span>
+                        <span>Nouveau produit</span>
                     </a>
                 </div>
                 
@@ -423,13 +423,13 @@
                     <div class="alert alert-success">
                         <% String success = request.getParameter("success");
                            if ("created".equals(success)) { %>
-                            Item created successfully!
+                            Produit créé avec succès.
                         <% } else if ("updated".equals(success)) { %>
-                            Item updated successfully!
+                            Produit mis à jour avec succès.
                         <% } else if ("deleted".equals(success)) { %>
-                            Item deactivated successfully!
+                            Produit désactivé avec succès.
                         <% } else if ("pricesUpdated".equals(success)) { %>
-                            Prices updated for <%= request.getParameter("count") %> items!
+                            Prix mis à jour pour <%= request.getParameter("count") %> produit(s).
                         <% } %>
                     </div>
                 <% } %>
@@ -445,8 +445,8 @@
                         <div class="stat-value">
                             <%= items != null ? items.size() : 0 %>
                         </div>
-                        <div class="stat-label">Total Items</div>
-                        <div class="stat-trend trend-up">+5% from last month</div>
+                        <div class="stat-label">Références au catalogue</div>
+                        <div class="stat-trend">Produits actifs dans le dépôt</div>
                     </div>
                     
                     <div class="stat-card">
@@ -462,17 +462,17 @@
                             }
                         %>
                         <div class="stat-value" style="color: var(--warning);"><%= lowStockCount %></div>
-                        <div class="stat-label">Low Stock Items</div>
-                        <div class="stat-trend <%= lowStockCount > 0 ? "trend-up" : "trend-down" %>">
-                            <%= lowStockCount > 0 ? "Requires attention" : "All good" %>
+                        <div class="stat-label">Produits en stock faible</div>
+                        <div class="stat-trend <%= lowStockCount > 0 ? "trend-up" : "" %>">
+                            <%= lowStockCount > 0 ? "À réapprovisionner" : "Niveaux corrects" %>
                         </div>
                     </div>
                     
                     <div class="stat-card">
                         <div class="stat-value" style="color: var(--error);"><%= outOfStockCount %></div>
-                        <div class="stat-label">Out of Stock</div>
-                        <div class="stat-trend <%= outOfStockCount > 0 ? "trend-up" : "trend-down" %>">
-                            <%= outOfStockCount > 0 ? "Immediate action needed" : "All in stock" %>
+                        <div class="stat-label">Produits en rupture</div>
+                        <div class="stat-trend <%= outOfStockCount > 0 ? "trend-up" : "" %>">
+                            <%= outOfStockCount > 0 ? "Action requise" : "Aucune rupture" %>
                         </div>
                     </div>
                     
@@ -487,31 +487,31 @@
                                 }
                             }
                         %>
-                        <div class="stat-value">$<%= df.format(totalValue) %></div>
-                        <div class="stat-label">Total Inventory Value</div>
-                        <div class="stat-trend trend-up">+12% from last month</div>
+                        <div class="stat-value"><%= df.format(totalValue) %> FCFA</div>
+                        <div class="stat-label">Valeur du stock</div>
+                        <div class="stat-trend">Estimation au prix unitaire</div>
                     </div>
                 </div>
                 
                 <div class="data-table-container">
                     <div class="table-header">
-                        <h2 class="table-title">All Items</h2>
+                        <h2 class="table-title">Catalogue des produits</h2>
                         <div class="table-filters">
-                            <input type="text" class="search-box" placeholder="Search items..." id="searchInput">
-                            <select class="filter-select" id="categoryFilter">
-                                <option value="">All Categories</option>
+                            <input type="text" class="search-box" placeholder="Rechercher un produit..." id="searchInput" aria-label="Rechercher un produit">
+                            <select class="filter-select" id="categoryFilter" aria-label="Filtrer par catégorie">
+                                <option value="">Toutes les catégories</option>
                                 <% if (categories != null) {
                                     for (Category cat : categories) { %>
                                     <option value="<%= cat.getCategoryID() %>"><%= cat.getCategoryName() %></option>
                                 <% }
                                 } %>
                             </select>
-                            <select class="filter-select" id="stockFilter">
-                                <option value="">All Stock Levels</option>
-                                <option value="OUT_OF_STOCK">Out of Stock</option>
-                                <option value="LOW_STOCK">Low Stock</option>
-                                <option value="ADEQUATE">Adequate</option>
-                                <option value="SUFFICIENT">Sufficient</option>
+                            <select class="filter-select" id="stockFilter" aria-label="Filtrer par niveau de stock">
+                                <option value="">Tous les niveaux</option>
+                                <option value="OUT_OF_STOCK">Rupture</option>
+                                <option value="LOW_STOCK">Stock faible</option>
+                                <option value="ADEQUATE">Adéquat</option>
+                                <option value="SUFFICIENT">Suffisant</option>
                             </select>
                         </div>
                     </div>
@@ -521,13 +521,13 @@
                             <table class="data-table" id="itemsTable">
                                 <thead>
                                     <tr>
-                                        <th>ID</th>
-                                        <th>Item Name</th>
-                                        <th>Category</th>
-                                        <th>Barcode</th>
-                                        <th>Price</th>
-                                        <th>Current Stock</th>
-                                        <th>Status</th>
+                                        <th>Réf.</th>
+                                        <th>Produit</th>
+                                        <th>Catégorie</th>
+                                        <th>Code-barres</th>
+                                        <th>Prix</th>
+                                        <th>Stock actuel</th>
+                                        <th>Statut</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -538,15 +538,16 @@
                                         String stockStatus = (String) itemData.get("stockStatus");
                                         
                                         String statusClass = "";
+                                        String statusLabel = stockStatus;
                                         switch(stockStatus) {
-                                            case "OUT_OF_STOCK": statusClass = "stock-out"; break;
-                                            case "LOW_STOCK": statusClass = "stock-low"; break;
-                                            case "ADEQUATE": statusClass = "stock-adequate"; break;
-                                            case "SUFFICIENT": statusClass = "stock-sufficient"; break;
+                                            case "OUT_OF_STOCK": statusClass = "stock-out"; statusLabel = "Rupture"; break;
+                                            case "LOW_STOCK": statusClass = "stock-low"; statusLabel = "Stock faible"; break;
+                                            case "ADEQUATE": statusClass = "stock-adequate"; statusLabel = "Adéquat"; break;
+                                            case "SUFFICIENT": statusClass = "stock-sufficient"; statusLabel = "Suffisant"; break;
                                         }
                                         
                                         // Get category name
-                                        String categoryName = "Category #" + item.getCategoryID();
+                                        String categoryName = "Catégorie #" + item.getCategoryID();
                                         if (categories != null) {
                                             for (Category cat : categories) {
                                                 if (cat.getCategoryID() == item.getCategoryID()) {
@@ -571,14 +572,14 @@
                                             <td><%= categoryName %></td>
                                             <td><code><%= item.getBarcode() != null && !item.getBarcode().isEmpty() ? item.getBarcode() : "—" %></code></td>
                                             <td>
-                                                <strong>$<%= df.format(item.getUnitPrice()) %></strong>
-                                                <div style="font-size: 12px; color: var(--text-muted);">per <%= item.getUnit() %></div>
+                                                <strong><%= df.format(item.getUnitPrice()) %> FCFA</strong>
+                                                <div style="font-size: 12px; color: var(--text-muted);">par <%= item.getUnit() %></div>
                                             </td>
                                             <td>
                                                 <div><strong><%= currentStock %> <%= item.getUnit() %></strong></div>
                                                 <% if (item.getReorderLevel() > 0) { %>
                                                     <div style="font-size: 12px; color: var(--text-muted);">
-                                                        Reorder at: <%= item.getReorderLevel() %>
+                                                        Seuil : <%= item.getReorderLevel() %>
                                                     </div>
                                                 <% } %>
                                                 <% if (currentStock <= item.getReorderLevel() && currentStock > 0) { %>
@@ -586,42 +587,42 @@
                                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;">
                                                             <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.346 16.5c-.77.833.192 2.5 1.732 2.5z"/>
                                                         </svg>
-                                                        Below reorder level
+                                                        Sous le seuil de réapprovisionnement
                                                     </div>
                                                 <% } %>
                                             </td>
                                             <td>
                                                 <span class="stock-badge <%= statusClass %>">
-                                                    <%= stockStatus.replace("_", " ") %>
+                                                    <%= statusLabel %>
                                                 </span>
                                             </td>
                                             <td>
                                                 <div class="action-buttons">
-                                                    <a href="${pageContext.request.contextPath}/items/view?id=<%= item.getItemID() %>" class="btn btn-sm btn-view" title="View Details">
+                                                    <a href="${pageContext.request.contextPath}/items/view?id=<%= item.getItemID() %>" class="btn btn-sm btn-view" title="Voir le détail">
                                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                                             <circle cx="12" cy="12" r="3"/>
                                                         </svg>
-                                                        View
+                                                        Voir
                                                     </a>
-                                                    <a href="${pageContext.request.contextPath}/items/edit?id=<%= item.getItemID() %>" class="btn btn-sm btn-edit" title="Edit Item">
+                                                    <a href="${pageContext.request.contextPath}/items/edit?id=<%= item.getItemID() %>" class="btn btn-sm btn-edit" title="Modifier le produit">
                                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                             <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
                                                             <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
                                                         </svg>
-                                                        Edit
+                                                        Modifier
                                                     </a>
                                                     <% if (item.isActive()) { %>
                                                         <form method="post" action="${pageContext.request.contextPath}/items" style="display: inline;">
                                                             <input type="hidden" name="action" value="delete">
                                                             <input type="hidden" name="id" value="<%= item.getItemID() %>">
                                                             <button type="submit" class="btn btn-sm btn-delete" 
-                                                                    onclick="return confirm('Are you sure you want to deactivate this item? This will prevent new batches from being added.')"
-                                                                    title="Deactivate Item">
+                                                                    onclick="return confirm('Voulez-vous vraiment désactiver ce produit ? Les nouveaux lots ne pourront plus être ajoutés.')"
+                                                                    title="Désactiver le produit">
                                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                                     <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                                                                 </svg>
-                                                                Deactivate
+                                                                Désactiver
                                                             </button>
                                                         </form>
                                                     <% } %>
@@ -639,13 +640,13 @@
                                     <path d="M20.5 7.5l-.586-.585A2 2 0 0018.172 6.5H5.828a2 2 0 00-1.414.586L3.5 7.5m17 0H3.5m17 0v10a2 2 0 01-2 2h-12a2 2 0 01-2-2v-10m4 4h.01M12 11.5h.01M16 15.5h.01M12 15.5h.01M8 15.5h.01"/>
                                 </svg>
                             </div>
-                            <h3>No Items Found</h3>
-                            <p>Start building your inventory by adding your first product item.</p>
+                            <h3>Aucun produit trouvé</h3>
+                            <p>Commencez par ajouter votre premier produit au catalogue du dépôt.</p>
                             <a href="${pageContext.request.contextPath}/items/add" class="btn btn-primary">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M12 5v14m-7-7h14"/>
                                 </svg>
-                                Add First Item
+                                Ajouter un produit
                             </a>
                         </div>
                     <% } %>
