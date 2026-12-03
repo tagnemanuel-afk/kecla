@@ -12,6 +12,7 @@ async function init() {
     port: cfg.port,
     user: cfg.user,
     password: cfg.password,
+    allowPublicKeyRetrieval: cfg.allowPublicKeyRetrieval,
     multipleStatements: true
   });
   await conn.query(sql);
