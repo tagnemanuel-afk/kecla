@@ -1,9 +1,4 @@
-import { Platform } from 'react-native';
-
-// Sur Web: http://localhost:3001
-// Sur Emulateur Android: http://10.0.2.2:3001
-// Sur Téléphone Android physique (même Wi-Fi): remplacez par l'IP de votre PC, ex: http://192.168.1.25:3001
-let baseUrl = Platform.OS === 'android' ? 'http://10.0.2.2:3001' : 'http://localhost:3001';
+let baseUrl = 'https://kecla-production.up.railway.app';
 
 export function getApiUrl() {
   return baseUrl;
