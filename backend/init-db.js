@@ -4,7 +4,7 @@ const mysql = require('mysql2/promise');
 const pool = require('./db');
 
 async function init() {
-  const schemaPath = path.join(__dirname, '..', 'src', 'main', 'java', 'Utils', 'database_schema.sql');
+  const schemaPath = path.join(__dirname, 'database_schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf8');
   const cfg = pool.pool.config.connectionConfig;
   const conn = await mysql.createConnection({
