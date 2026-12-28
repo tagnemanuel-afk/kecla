@@ -87,6 +87,7 @@ export function CategoryScreen({
             {activeCatStats.desc}
           </Text>
         </View>
+        {onAddInCategory ? (
         <Pressable
           onPress={() => onAddInCategory(activeCatStats)}
           accessibilityRole="button"
@@ -100,6 +101,7 @@ export function CategoryScreen({
             Ajouter
           </Text>
         </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.kpiGrid}>
@@ -144,8 +146,8 @@ export function CategoryScreen({
           icon="wine-outline"
           title={`Aucun produit dans « ${activeCatStats.label} »`}
           description={`Conditionnement par défaut : ${activeCatStats.defaultUnit}`}
-          actionLabel={`+ Ajouter dans ${activeCatStats.label}`}
-          onAction={() => onAddInCategory(activeCatStats)}
+          actionLabel={onAddInCategory ? `Ajouter dans ${activeCatStats.label}` : undefined}
+          onAction={onAddInCategory ? () => onAddInCategory(activeCatStats) : undefined}
         />
       }
       refreshControl={

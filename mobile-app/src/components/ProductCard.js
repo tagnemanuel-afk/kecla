@@ -20,8 +20,9 @@ export function ProductCard({ item, onEdit, onDelete }) {
 
   return (
     <Pressable
-      onPress={() => onEdit(item)}
-      android_ripple={{ color: colors.ripple }}
+      onPress={onEdit ? () => onEdit(item) : undefined}
+      disabled={!onEdit}
+      android_ripple={onEdit ? { color: colors.ripple } : undefined}
       accessibilityRole="button"
       accessibilityLabel={`Modifier ${item.itemName}`}
       style={({ pressed }) => [
@@ -49,6 +50,7 @@ export function ProductCard({ item, onEdit, onDelete }) {
           <Text style={[styles.stockNum, { color: stockColor }]}>{stock}</Text>
           <Text style={[styles.stockLabel, { color: stockColor }]}>{stockLabel}</Text>
         </View>
+        {onDelete ? (
         <Pressable
           onPress={() => onDelete(item.itemID)}
           hitSlop={8}
@@ -58,6 +60,7 @@ export function ProductCard({ item, onEdit, onDelete }) {
         >
           <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
         </Pressable>
+        ) : null}
       </View>
     </Pressable>
   );

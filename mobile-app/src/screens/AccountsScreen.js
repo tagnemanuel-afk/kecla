@@ -2,12 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiRequest } from '../api';
-import { Badge, Button, Card, EmptyState, Input } from '../components';
+import { Badge, Button, Card, ChoiceChips, EmptyState, Input } from '../components';
 import { spacing, typography, useTheme } from '../theme';
 import { confirmAction, showNotice } from '../utils/confirm';
 import { triggerNotification } from '../utils/feedback';
 
-const EMPTY_FORM = { name: '', email: '', userID: '', password: '' };
+const EMPTY_FORM = { name: '', email: '', userID: '', password: '', role: 'CAISSIER', locationID: null };
+const ROLE_OPTIONS = [
+  { key: 'CAISSIER', label: 'Caissier' },
+  { key: 'ADMIN', label: 'Gérant' },
+];
+const roleLabel = (role) => (role === 'ADMIN' ? 'Gérant' : 'Caissier');
 
 function formatDate(value) {
   if (!value) return 'jamais';
@@ -19,7 +24,10 @@ function formatDate(value) {
  * Gestion des comptes (administrateurs) : liste, création, activation / désactivation,
  * réinitialisation du mot de passe.
  */
-export function AccountsScreen({ token, currentUser }) {
+export function AccountsScreen({ token, currentUser, locations = [] }) {
+  const openLocations = locations.filter((l) => l.isActive);
+  const locationOptions = openLocations.map((l) => ({ key: l.locationID, label: l.locationName }));
+  const defaultLocation = openLocations[0]?.locationID ?? null;
   const { colors } = useTheme();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -34,6 +42,8 @@ export function AccountsScreen({ token, currentUser }) {
   const [busyId, setBusyId] = useState(null);
   const [resetId, setResetId] = useState(null);
   const [resetPassword, setResetPassword] = useState('');
+  const [roleEditId, setRoleEditId] = useState(null);
+  const [roleDraft, setRoleDraft] = useState({ role: 'CAISSIER', locationID: null });
 
   const load = useCallback(async () => {
     setError('');
@@ -63,6 +73,8 @@ export function AccountsScreen({ token, currentUser }) {
       email: form.email.trim(),
       userID: form.userID.trim(),
       password: form.password,
+      role: form.role,
+      locationID: form.role === 'ADMIN' ? undefined : form.locationID ?? defaultLocation,
     };
     if (!payload.name || !payload.email || !payload.userID) {
       setFormError('Nom, email et identifiant sont requis.');
@@ -70,6 +82,10 @@ export function AccountsScreen({ token, currentUser }) {
     }
     if (payload.password.length < 8) {
       setFormError('Le mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+    if (payload.role !== 'ADMIN' && !payload.locationID) {
+      setFormError('Choisissez le dépôt du caissier.');
       return;
     }
     setCreating(true);
@@ -103,6 +119,23 @@ export function AccountsScreen({ token, currentUser }) {
       const data = await apiRequest(`/api/users/${u.adminID}`, { method: 'PATCH', token, body: { isActive: next } });
       setUsers((list) => list.map((x) => (x.adminID === u.adminID ? data.user : x)));
       triggerNotification('success');
+    } catch (err) {
+      triggerNotification('error');
+      showNotice('Erreur', err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveRole(u) {
+    const body = { role: roleDraft.role };
+    if (roleDraft.role !== 'ADMIN') body.locationID = roleDraft.locationID ?? defaultLocation;
+    setBusyId(u.adminID);
+    try {
+      const data = await apiRequest(`/api/users/${u.adminID}`, { method: 'PATCH', token, body });
+      setUsers((list) => list.map((x) => (x.adminID === u.adminID ? data.user : x)));
+      triggerNotification('success');
+      setRoleEditId(null);
     } catch (err) {
       triggerNotification('error');
       showNotice('Erreur', err.message);
@@ -157,7 +190,7 @@ export function AccountsScreen({ token, currentUser }) {
     >
       <View style={styles.topRow}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Les comptes donnent accès au stock, à la caisse et aux factures.
+          Créez un compte pour chaque personne. Un caissier ne voit que son dépôt.
         </Text>
         {!showForm && (
           <Button
@@ -196,6 +229,20 @@ export function AccountsScreen({ token, currentUser }) {
             secureTextEntry
             autoCapitalize="none"
           />
+          <ChoiceChips label="Rôle" options={ROLE_OPTIONS} value={form.role} onChange={(v) => updateForm('role', v)} />
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
+            {form.role === 'ADMIN'
+              ? 'Le gérant a accès à tout : prix, stock, comptes, dépôts et export.'
+              : 'Le caissier vend et consulte le stock de son dépôt. Il ne peut pas modifier les prix ni le stock.'}
+          </Text>
+          {form.role !== 'ADMIN' && locationOptions.length > 0 ? (
+            <ChoiceChips
+              label="Dépôt"
+              options={locationOptions}
+              value={form.locationID ?? defaultLocation}
+              onChange={(v) => updateForm('locationID', v)}
+            />
+          ) : null}
           {formError ? <Text style={[styles.error, { color: colors.danger }]}>{formError}</Text> : null}
           <View style={styles.formActions}>
             <Button
@@ -236,10 +283,40 @@ export function AccountsScreen({ token, currentUser }) {
                 </Text>
                 <Text style={[styles.meta, { color: colors.textMuted }]}>Dernière connexion : {formatDate(u.lastLogin)}</Text>
               </View>
-              <Badge label={u.isActive ? 'Actif' : 'Désactivé'} variant={u.isActive ? 'success' : 'neutral'} />
+              <View style={styles.badges}>
+                <Badge label={roleLabel(u.role)} variant={u.role === 'ADMIN' ? 'primary' : 'neutral'} />
+                {!u.isActive ? <Badge label="Désactivé" variant="danger" /> : null}
+              </View>
             </View>
+            {u.role !== 'ADMIN' && u.locationName ? (
+              <View style={styles.locRow}>
+                <Ionicons name="business-outline" size={14} color={colors.textMuted} />
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>{u.locationName}</Text>
+              </View>
+            ) : null}
 
-            {resetting ? (
+            {roleEditId === u.adminID ? (
+              <View>
+                <ChoiceChips
+                  label="Rôle"
+                  options={ROLE_OPTIONS}
+                  value={roleDraft.role}
+                  onChange={(v) => setRoleDraft((d) => ({ ...d, role: v }))}
+                />
+                {roleDraft.role !== 'ADMIN' && locationOptions.length > 0 ? (
+                  <ChoiceChips
+                    label="Dépôt"
+                    options={locationOptions}
+                    value={roleDraft.locationID ?? defaultLocation}
+                    onChange={(v) => setRoleDraft((d) => ({ ...d, locationID: v }))}
+                  />
+                ) : null}
+                <View style={styles.formActions}>
+                  <Button title="Annuler" variant="ghost" onPress={() => setRoleEditId(null)} style={styles.flex} />
+                  <Button title="Enregistrer" onPress={() => saveRole(u)} loading={busyId === u.adminID} style={styles.flex} />
+                </View>
+              </View>
+            ) : resetting ? (
               <View>
                 <Input
                   label="Nouveau mot de passe"
@@ -270,6 +347,18 @@ export function AccountsScreen({ token, currentUser }) {
               </View>
             ) : (
               <View style={styles.userActions}>
+                {!isMe && (
+                  <Button
+                    title="Rôle"
+                    variant="secondary"
+                    onPress={() => {
+                      setRoleEditId(u.adminID);
+                      setRoleDraft({ role: u.role, locationID: u.locationID ?? defaultLocation });
+                    }}
+                    leftIcon={<Ionicons name="shield-outline" size={15} color={colors.primary} />}
+                    style={styles.flex}
+                  />
+                )}
                 <Button
                   title="Mot de passe"
                   variant="secondary"
@@ -361,6 +450,21 @@ const styles = StyleSheet.create({
   },
   userActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  badges: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
+  locRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  hint: {
+    ...typography.caption,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.md,
   },
 });

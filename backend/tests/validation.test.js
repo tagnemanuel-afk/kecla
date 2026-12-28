@@ -98,3 +98,7 @@ test('isValidDate : refuse les dates impossibles', () => {
   assert.ok(!isValidDate('2026-02-30'));
   assert.ok(!isValidDate('28/02/2026'));
 });
+
+test('classifyMovement : reconnaît les transferts entre dépôts', () => {
+  assert.equal(classifyMovement('Transfert', 'Transfert A → B'), 'Transfert');
+});

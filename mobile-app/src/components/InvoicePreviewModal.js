@@ -140,11 +140,14 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                     KECLA SARL
                   </Text>
                   <Text style={[styles.companySub, { color: colors.textSecondary }]}>
-                    Dépôt de boissons
+                    {invoice.locationName || 'Dépôt de boissons'}
                   </Text>
                   <Text style={[styles.companySub, { color: colors.textSecondary }]}>
-                    Jouvence, Yaoundé, Cameroun
+                    {invoice.locationAddress || 'Jouvence, Yaoundé, Cameroun'}
                   </Text>
+                  {invoice.locationPhone ? (
+                    <Text style={[styles.companySub, { color: colors.textSecondary }]}>Tél. {invoice.locationPhone}</Text>
+                  ) : null}
                 </View>
               </View>
               <View style={styles.metaRight}>

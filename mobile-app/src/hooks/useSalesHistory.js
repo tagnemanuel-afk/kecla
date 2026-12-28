@@ -6,7 +6,7 @@ const PAGE_SIZE = 30;
 /**
  * Historique des factures : recherche (client, téléphone, numéro), pagination, actualisation.
  */
-export function useSalesHistory(token, onError) {
+export function useSalesHistory(token, onError, locationID = null) {
   const [orders, setOrders] = useState([]);
   const [query, setQuery] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -16,10 +16,13 @@ export function useSalesHistory(token, onError) {
 
   const fetchPage = useCallback(
     async (q, offset) => {
-      const params = `limit=${PAGE_SIZE}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+      const params =
+        `limit=${PAGE_SIZE}&offset=${offset}` +
+        (q ? `&q=${encodeURIComponent(q)}` : '') +
+        (locationID ? `&locationID=${locationID}` : '');
       return apiRequest(`/api/sales?${params}`, { token });
     },
-    [token]
+    [token, locationID]
   );
 
   const reload = useCallback(
@@ -63,7 +66,7 @@ export function useSalesHistory(token, onError) {
     const t = setTimeout(() => reload(query), query ? 350 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, token]);
+  }, [query, token, locationID]);
 
   const reset = useCallback(() => {
     requestId.current += 1;

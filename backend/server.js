@@ -72,29 +72,56 @@ async function findOrCreateCategory(conn, name) {
   return res.insertId;
 }
 
-async function ensureDefaultLocationAndBatch(conn, itemID, initialQty, unitPrice) {
-  const [locs] = await conn.query('SELECT locationID FROM Location WHERE isActive = TRUE LIMIT 1');
-  let locationID;
-  if (locs.length === 0) {
-    const [locRes] = await conn.query(
-      'INSERT INTO Location (locationName, locationType, address) VALUES (?, ?, ?)',
-      ['Dépôt Principal Jouvence', 'Entrepôt Principal', 'Yaoundé, Quartier Jouvence']
-    );
-    locationID = locRes.insertId;
-  } else {
-    locationID = locs[0].locationID;
-  }
-
-  const batchNumber = `LOT-${itemID}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+/** Crée un lot et une ligne de stock pour un produit dans un dépôt. */
+async function createBatchAndStock(conn, itemID, locationID, qty, unitPrice) {
+  const batchNumber = `LOT-${itemID}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const [batchRes] = await conn.query(
     'INSERT INTO Batch (itemID, batchNumber, manufacturingDate, expirationDate, quantity, purchasePrice, storageConditions) VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 180 DAY), ?, ?, ?)',
-    [itemID, batchNumber, initialQty, unitPrice, 'Dépôt Boissons']
+    [itemID, batchNumber, qty, unitPrice, 'Dépôt Boissons']
   );
   const [stockRes] = await conn.query(
     'INSERT INTO Stock (itemID, batchID, locationID, quantity, status) VALUES (?, ?, ?, ?, ?)',
-    [itemID, batchRes.insertId, locationID, initialQty, 'Available']
+    [itemID, batchRes.insertId, locationID, qty, 'Available']
   );
   return { locationID, batchID: batchRes.insertId, stockID: stockRes.insertId };
+}
+
+// ==================== DÉPÔTS & DROITS ====================
+const ROLES = ['ADMIN', 'CAISSIER'];
+const isManager = (user) => user?.role === 'ADMIN';
+
+/**
+ * Dépôt « vu » par la requête :
+ *  - caissier : toujours son dépôt ;
+ *  - gérant : le dépôt demandé (?locationID=) ou null = tous les dépôts.
+ */
+function scopeLocation(req) {
+  if (!isManager(req.user)) {
+    if (!req.user.locationID) throw new HttpError(403, 'Aucun dépôt n’est attribué à votre compte.');
+    return Number(req.user.locationID);
+  }
+  return parseId(req.query.locationID) || null;
+}
+
+/**
+ * Dépôt où s'applique une opération (vente, ajout, ajustement).
+ * Caissier : son dépôt. Gérant : celui demandé, ou le seul dépôt actif s'il n'y en a qu'un.
+ */
+async function operationLocation(req, conn, requested) {
+  if (!isManager(req.user)) {
+    if (!req.user.locationID) throw new HttpError(403, 'Aucun dépôt n’est attribué à votre compte.');
+    return Number(req.user.locationID);
+  }
+  const id = parseId(requested);
+  if (id) {
+    const [rows] = await conn.query('SELECT locationID FROM Location WHERE locationID = ? AND isActive = TRUE', [id]);
+    if (rows.length === 0) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
+    return id;
+  }
+  const [active] = await conn.query('SELECT locationID FROM Location WHERE isActive = TRUE ORDER BY locationID');
+  if (active.length === 1) return Number(active[0].locationID);
+  if (active.length === 0) throw new HttpError(400, 'Aucun dépôt ouvert.');
+  throw new HttpError(400, 'Choisissez le dépôt concerné.');
 }
 
 async function insertMovement(conn, { itemID, batchID, locationID, quantity, movementType, movedBy, reason }) {
@@ -127,7 +154,9 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
   }
   // Un compte désactivé perd l'accès immédiatement.
   const [rows] = await pool.query(
-    'SELECT adminID, userID, name, email, role FROM Admin WHERE adminID = ? AND isActive = TRUE',
+    `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.locationID, l.locationName
+     FROM Admin a LEFT JOIN Location l ON l.locationID = a.locationID
+     WHERE a.adminID = ? AND a.isActive = TRUE`,
     [payload.adminID]
   );
   if (rows.length === 0) throw new HttpError(401, 'Compte désactivé ou introuvable.');
@@ -186,15 +215,25 @@ app.post(
     const user = await withTransaction(async (conn) => {
       const [[{ n }]] = await conn.query('SELECT COUNT(*) AS n FROM Admin FOR UPDATE');
       if (n > 0 && !creator) {
-        throw new HttpError(403, 'Inscription fermée. Demandez à un administrateur de créer votre compte.');
+        throw new HttpError(403, 'Inscription fermée. Demandez au gérant de créer votre compte.');
+      }
+      // Le tout premier compte est forcément gérant. Ensuite le gérant choisit le rôle.
+      const role = n === 0 ? 'ADMIN' : req.body.role || 'CAISSIER';
+      if (!ROLES.includes(role)) throw new HttpError(400, 'Rôle invalide.');
+      let locationID = null;
+      if (role !== 'ADMIN') {
+        locationID = parseId(req.body.locationID);
+        if (!locationID) throw new HttpError(400, 'Choisissez le dépôt du caissier.');
+        const [loc] = await conn.query('SELECT locationID FROM Location WHERE locationID = ? AND isActive = TRUE', [locationID]);
+        if (loc.length === 0) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
       }
       const [existing] = await conn.query('SELECT adminID FROM Admin WHERE userID = ? OR email = ?', [userID, email]);
       if (existing.length > 0) throw new HttpError(409, 'Identifiant ou email déjà utilisé.');
       const [result] = await conn.query(
-        'INSERT INTO Admin (userID, password, name, email, role, isActive) VALUES (?, ?, ?, ?, ?, TRUE)',
-        [userID, hash, name, email, 'ADMIN']
+        'INSERT INTO Admin (userID, password, name, email, role, isActive, locationID) VALUES (?, ?, ?, ?, ?, TRUE, ?)',
+        [userID, hash, name, email, role, locationID]
       );
-      return { adminID: result.insertId, userID, name, email, role: 'ADMIN' };
+      return { adminID: result.insertId, userID, name, email, role, locationID };
     });
 
     // Un admin qui crée un compte reste connecté sous son propre compte.
@@ -218,7 +257,12 @@ app.post(
 
     await pool.query('UPDATE Admin SET lastLogin = CURRENT_TIMESTAMP WHERE adminID = ?', [admin.adminID]);
     const user = { adminID: admin.adminID, userID: admin.userID, name: admin.name, email: admin.email, role: admin.role };
-    res.json({ success: true, token: signToken(user), user });
+    const [[loc]] = await pool.query('SELECT locationName FROM Location WHERE locationID = ?', [admin.locationID || 0]);
+    res.json({
+      success: true,
+      token: signToken(user),
+      user: { ...user, locationID: admin.locationID || null, locationName: loc ? loc.locationName : null },
+    });
   })
 );
 
@@ -232,7 +276,7 @@ app.get(
 
 // ==================== COMPTES UTILISATEURS ====================
 function requireAdmin(req, res, next) {
-  if (req.user?.role !== 'ADMIN') return next(new HttpError(403, 'Réservé aux administrateurs.'));
+  if (req.user?.role !== 'ADMIN') return next(new HttpError(403, 'Réservé au gérant.'));
   next();
 }
 
@@ -242,7 +286,10 @@ app.get(
   requireAdmin,
   asyncHandler(async (req, res) => {
     const [users] = await pool.query(
-      'SELECT adminID, userID, name, email, role, isActive, createdDate, lastLogin FROM Admin ORDER BY isActive DESC, name'
+      `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.isActive, a.createdDate, a.lastLogin,
+              a.locationID, l.locationName
+       FROM Admin a LEFT JOIN Location l ON l.locationID = a.locationID
+       ORDER BY a.isActive DESC, a.name`
     );
     res.json({
       success: true,
@@ -264,7 +311,9 @@ app.patch(
     if (!id) throw new HttpError(400, 'Compte invalide.');
     const hasActive = typeof req.body.isActive === 'boolean';
     const hasPassword = req.body.password !== undefined;
-    if (!hasActive && !hasPassword) throw new HttpError(400, 'Rien à modifier.');
+    const hasRole = req.body.role !== undefined;
+    if (!hasActive && !hasPassword && !hasRole) throw new HttpError(400, 'Rien à modifier.');
+    if (hasRole && !ROLES.includes(req.body.role)) throw new HttpError(400, 'Rôle invalide.');
     if (hasPassword && (typeof req.body.password !== 'string' || req.body.password.length < 8)) {
       throw new HttpError(400, 'Le mot de passe doit contenir au moins 8 caractères.');
     }
@@ -275,21 +324,36 @@ app.patch(
       if (rows.length === 0) throw new HttpError(404, 'Compte introuvable.');
       const target = rows[0];
 
-      if (hasActive && req.body.isActive === false && target.isActive) {
-        if (id === Number(req.user.adminID)) throw new HttpError(400, 'Vous ne pouvez pas désactiver votre propre compte.');
-        if (target.role === 'ADMIN') {
-          const [[{ n }]] = await conn.query(
-            "SELECT COUNT(*) AS n FROM Admin WHERE role = 'ADMIN' AND isActive = TRUE FOR UPDATE"
-          );
-          if (n <= 1) throw new HttpError(400, 'Impossible de désactiver le dernier administrateur actif.');
-        }
+      const isSelf = id === Number(req.user.adminID);
+      const deactivating = hasActive && req.body.isActive === false && target.isActive;
+      const demoting = hasRole && req.body.role !== 'ADMIN' && target.role === 'ADMIN';
+      if (deactivating && isSelf) throw new HttpError(400, 'Vous ne pouvez pas désactiver votre propre compte.');
+      if (demoting && isSelf) throw new HttpError(400, 'Vous ne pouvez pas retirer votre propre rôle de gérant.');
+      if ((deactivating || demoting) && target.role === 'ADMIN' && target.isActive) {
+        const [[{ n }]] = await conn.query(
+          "SELECT COUNT(*) AS n FROM Admin WHERE role = 'ADMIN' AND isActive = TRUE FOR UPDATE"
+        );
+        if (n <= 1) throw new HttpError(400, 'Il doit rester au moins un gérant actif.');
       }
 
+      if (hasRole) {
+        let locationID = null;
+        if (req.body.role !== 'ADMIN') {
+          locationID = parseId(req.body.locationID);
+          if (!locationID) throw new HttpError(400, 'Choisissez le dépôt du caissier.');
+          const [loc] = await conn.query('SELECT locationID FROM Location WHERE locationID = ? AND isActive = TRUE', [locationID]);
+          if (loc.length === 0) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
+        }
+        await conn.query('UPDATE Admin SET role = ?, locationID = ? WHERE adminID = ?', [req.body.role, locationID, id]);
+      }
       if (hasActive) await conn.query('UPDATE Admin SET isActive = ? WHERE adminID = ?', [req.body.isActive, id]);
       if (hash) await conn.query('UPDATE Admin SET password = ? WHERE adminID = ?', [hash, id]);
 
       const [[updated]] = await conn.query(
-        'SELECT adminID, userID, name, email, role, isActive, createdDate, lastLogin FROM Admin WHERE adminID = ?',
+        `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.isActive, a.createdDate, a.lastLogin,
+                a.locationID, l.locationName
+         FROM Admin a LEFT JOIN Location l ON l.locationID = a.locationID
+         WHERE a.adminID = ?`,
         [id]
       );
       return { ...updated, isActive: Boolean(updated.isActive) };
@@ -298,21 +362,146 @@ app.patch(
   })
 );
 
+// ==================== DÉPÔTS ====================
+app.get(
+  '/api/locations',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const where = isManager(req.user) ? '' : 'WHERE l.locationID = ?';
+    const [rows] = await pool.query(
+      `SELECT l.locationID, l.locationName, l.address, l.phone, l.isActive,
+              (SELECT COALESCE(SUM(s.quantity), 0) FROM Stock s WHERE s.locationID = l.locationID) AS totalUnits,
+              (SELECT COUNT(*) FROM Admin a WHERE a.locationID = l.locationID AND a.isActive = TRUE) AS staffCount
+       FROM Location l ${where}
+       ORDER BY l.isActive DESC, l.locationName`,
+      isManager(req.user) ? [] : [req.user.locationID || 0]
+    );
+    res.json({
+      success: true,
+      locations: rows.map((r) => ({
+        ...r,
+        isActive: Boolean(r.isActive),
+        totalUnits: Number(r.totalUnits || 0),
+        staffCount: Number(r.staffCount || 0),
+      })),
+    });
+  })
+);
+
+function parseLocationBody(body = {}, partial = false) {
+  const out = {};
+  if (!partial || body.locationName !== undefined) {
+    const name = typeof body.locationName === 'string' ? body.locationName.trim().slice(0, 100) : '';
+    if (!name) throw new HttpError(400, 'Le nom du dépôt est obligatoire.');
+    out.locationName = name;
+  }
+  if (body.address !== undefined) out.address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : null;
+  if (body.phone !== undefined) out.phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 20) : null;
+  return out;
+}
+
+app.post(
+  '/api/locations',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const data = parseLocationBody(req.body);
+    const [dupes] = await pool.query('SELECT locationID FROM Location WHERE LOWER(locationName) = LOWER(?)', [data.locationName]);
+    if (dupes.length > 0) throw new HttpError(409, 'Un dépôt porte déjà ce nom.');
+    const [result] = await pool.query(
+      'INSERT INTO Location (locationName, locationType, address, phone) VALUES (?, ?, ?, ?)',
+      [data.locationName, 'Dépôt', data.address || null, data.phone || null]
+    );
+    res.json({ success: true, locationID: result.insertId });
+  })
+);
+
+/** Renommer, changer l'adresse / le téléphone, fermer ou rouvrir un dépôt. */
+app.patch(
+  '/api/locations/:id',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(400, 'Dépôt invalide.');
+    const data = parseLocationBody(req.body, true);
+    const hasActive = typeof req.body.isActive === 'boolean';
+    if (Object.keys(data).length === 0 && !hasActive) throw new HttpError(400, 'Rien à modifier.');
+
+    await withTransaction(async (conn) => {
+      const [rows] = await conn.query('SELECT locationID, isActive FROM Location WHERE locationID = ? FOR UPDATE', [id]);
+      if (rows.length === 0) throw new HttpError(404, 'Dépôt introuvable.');
+
+      if (data.locationName) {
+        const [dupes] = await conn.query(
+          'SELECT locationID FROM Location WHERE LOWER(locationName) = LOWER(?) AND locationID <> ?',
+          [data.locationName, id]
+        );
+        if (dupes.length > 0) throw new HttpError(409, 'Un dépôt porte déjà ce nom.');
+      }
+
+      if (hasActive && req.body.isActive === false && rows[0].isActive) {
+        const [[{ open }]] = await conn.query('SELECT COUNT(*) AS open FROM Location WHERE isActive = TRUE');
+        if (open <= 1) throw new HttpError(400, 'Impossible de fermer le dernier dépôt ouvert.');
+        const [[{ units }]] = await conn.query('SELECT COALESCE(SUM(quantity), 0) AS units FROM Stock WHERE locationID = ?', [id]);
+        if (Number(units) > 0) throw new HttpError(400, `Ce dépôt contient encore ${units} unité(s). Transférez ou sortez le stock d’abord.`);
+        const [[{ staff }]] = await conn.query('SELECT COUNT(*) AS staff FROM Admin WHERE locationID = ? AND isActive = TRUE', [id]);
+        if (Number(staff) > 0) throw new HttpError(400, 'Des caissiers sont encore rattachés à ce dépôt. Changez leur dépôt d’abord.');
+      }
+
+      const fields = [];
+      const params = [];
+      for (const [k, v] of Object.entries(data)) {
+        fields.push(`${k} = ?`);
+        params.push(v);
+      }
+      if (hasActive) {
+        fields.push('isActive = ?');
+        params.push(req.body.isActive);
+      }
+      await conn.query(`UPDATE Location SET ${fields.join(', ')} WHERE locationID = ?`, [...params, id]);
+    });
+    res.json({ success: true });
+  })
+);
+
 // ==================== DASHBOARD & ITEMS ====================
 app.get(
   '/api/dashboard',
   authMiddleware,
   asyncHandler(async (req, res) => {
-    const [items] = await pool.query(`
+    const locationID = scopeLocation(req);
+    const [items] = await pool.query(
+      `
       SELECT i.itemID, i.categoryID, c.categoryName, i.itemName, i.description, i.barcode,
              i.unitPrice, i.unit, i.reorderLevel, COALESCE(SUM(s.quantity), 0) AS currentStock
       FROM Item i
       LEFT JOIN Category c ON i.categoryID = c.categoryID
-      LEFT JOIN Stock s ON i.itemID = s.itemID
+      LEFT JOIN Stock s ON i.itemID = s.itemID ${locationID ? 'AND s.locationID = ?' : ''}
       WHERE i.isActive = TRUE
       GROUP BY i.itemID
       ORDER BY i.itemName ASC
-    `);
+    `,
+      locationID ? [locationID] : []
+    );
+
+    // Stock de chaque produit dans chaque dépôt visible : { itemID: { locationID: quantité } }.
+    const [perLoc] = await pool.query(
+      `SELECT itemID, locationID, COALESCE(SUM(quantity), 0) AS qty FROM Stock
+       ${isManager(req.user) ? '' : 'WHERE locationID = ?'}
+       GROUP BY itemID, locationID`,
+      isManager(req.user) ? [] : [req.user.locationID]
+    );
+    const byItem = new Map();
+    for (const r of perLoc) {
+      const key = Number(r.itemID);
+      if (!byItem.has(key)) byItem.set(key, {});
+      byItem.get(key)[r.locationID] = Number(r.qty || 0);
+    }
+    for (const it of items) {
+      it.currentStock = Number(it.currentStock || 0);
+      it.stockByLocation = byItem.get(Number(it.itemID)) || {};
+    }
     const totalItems = items.length;
     const totalUnits = items.reduce((sum, it) => sum + Number(it.currentStock || 0), 0);
     const totalValue = items.reduce((sum, it) => sum + Number(it.currentStock || 0) * Number(it.unitPrice || 0), 0);
@@ -334,6 +523,7 @@ app.get(
 app.post(
   '/api/categories',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const categoryName = typeof req.body.categoryName === 'string' ? req.body.categoryName.trim() : '';
     if (!categoryName) throw new HttpError(400, 'Nom de catégorie requis.');
@@ -350,9 +540,11 @@ app.post(
 app.post(
   '/api/items',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const data = parseItemRequest(req.body);
     const itemID = await withTransaction(async (conn) => {
+      const locationID = await operationLocation(req, conn, req.body.locationID);
       const [dupes] = await conn.query(
         'SELECT itemID FROM Item WHERE isActive = TRUE AND LOWER(itemName) = LOWER(?) AND LOWER(unit) = LOWER(?)',
         [data.itemName, data.unit]
@@ -364,7 +556,7 @@ app.post(
         'INSERT INTO Item (categoryID, itemName, description, unitPrice, unit, reorderLevel, isActive) VALUES (?, ?, ?, ?, ?, ?, TRUE)',
         [categoryID, data.itemName, data.description, data.unitPrice, data.unit, data.reorderLevel]
       );
-      const created = await ensureDefaultLocationAndBatch(conn, itemRes.insertId, data.initialStock, data.unitPrice);
+      const created = await createBatchAndStock(conn, itemRes.insertId, locationID, data.initialStock, data.unitPrice);
       if (data.initialStock > 0) {
         await insertMovement(conn, {
           itemID: itemRes.insertId,
@@ -385,6 +577,7 @@ app.post(
 app.put(
   '/api/items/:id',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
@@ -415,6 +608,7 @@ app.put(
 app.delete(
   '/api/items/:id',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
@@ -427,11 +621,13 @@ app.delete(
 app.post(
   '/api/stock/adjust',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const { itemID, change, movementType, reason } = parseAdjustRequest(req.body);
     const actor = actorName(req);
 
     const result = await withTransaction(async (conn) => {
+      const locationID = await operationLocation(req, conn, req.body.locationID);
       // Ordre des verrous : Item puis Stock (identique aux ventes, évite les interblocages).
       const [itemRows] = await conn.query(
         'SELECT itemID, unitPrice FROM Item WHERE itemID = ? AND isActive = TRUE FOR UPDATE',
@@ -440,8 +636,8 @@ app.post(
       if (itemRows.length === 0) throw new HttpError(404, 'Produit introuvable.');
 
       const [stocks] = await conn.query(
-        'SELECT stockID, batchID, locationID, quantity FROM Stock WHERE itemID = ? ORDER BY stockID ASC FOR UPDATE',
-        [itemID]
+        'SELECT stockID, batchID, locationID, quantity FROM Stock WHERE itemID = ? AND locationID = ? ORDER BY stockID ASC FOR UPDATE',
+        [itemID, locationID]
       );
       const previousStock = stocks.reduce((s, r) => s + Number(r.quantity || 0), 0);
 
@@ -449,7 +645,7 @@ app.post(
       const touched = [];
       if (change > 0) {
         if (stocks.length === 0) {
-          const created = await ensureDefaultLocationAndBatch(conn, itemID, change, itemRows[0].unitPrice);
+          const created = await createBatchAndStock(conn, itemID, locationID, change, itemRows[0].unitPrice);
           touched.push({ batchID: created.batchID, locationID: created.locationID, quantity: change });
         } else {
           const row = stocks[0];
@@ -486,9 +682,60 @@ app.post(
         });
       }
 
-      return { previousStock, newStock: previousStock + change };
+      return { previousStock, newStock: previousStock + change, locationID };
     });
 
+    res.json({ success: true, ...result });
+  })
+);
+
+/** Transfert de stock d'un dépôt à un autre (FIFO sur les lots du dépôt de départ). */
+app.post(
+  '/api/stock/transfer',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const itemID = parseId(req.body.itemID);
+    const fromID = parseId(req.body.fromLocationID);
+    const toID = parseId(req.body.toLocationID);
+    const quantity = Number(req.body.quantity);
+    const note = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    if (!itemID) throw new HttpError(400, 'Produit requis.');
+    if (!fromID || !toID) throw new HttpError(400, 'Choisissez le dépôt de départ et le dépôt d’arrivée.');
+    if (fromID === toID) throw new HttpError(400, 'Les deux dépôts doivent être différents.');
+    if (!Number.isInteger(quantity) || quantity <= 0) throw new HttpError(400, 'La quantité doit être un entier positif.');
+    const actor = actorName(req);
+
+    const result = await withTransaction(async (conn) => {
+      const [itemRows] = await conn.query('SELECT itemID FROM Item WHERE itemID = ? AND isActive = TRUE FOR UPDATE', [itemID]);
+      if (itemRows.length === 0) throw new HttpError(404, 'Produit introuvable.');
+      const [locs] = await conn.query(
+        'SELECT locationID, locationName FROM Location WHERE locationID IN (?, ?) AND isActive = TRUE',
+        [fromID, toID]
+      );
+      if (locs.length !== 2) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
+      const names = new Map(locs.map((l) => [Number(l.locationID), l.locationName]));
+
+      const [stocks] = await conn.query(
+        'SELECT stockID, batchID, locationID, quantity FROM Stock WHERE itemID = ? AND locationID = ? ORDER BY stockID ASC FOR UPDATE',
+        [itemID, fromID]
+      );
+      const plan = allocateExit(stocks, quantity);
+      const reason = `Transfert ${names.get(fromID)} → ${names.get(toID)}${note ? ` : ${note}` : ''}`;
+      for (const p of plan) {
+        await conn.query('UPDATE Stock SET quantity = ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?', [p.newQuantity, p.stockID]);
+        await conn.query(
+          `INSERT INTO Stock (itemID, batchID, locationID, quantity, status) VALUES (?, ?, ?, ?, 'Available')
+           ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity), lastUpdated = CURRENT_TIMESTAMP`,
+          [itemID, p.batchID, toID, p.take]
+        );
+        await conn.query(
+          'INSERT INTO StockMovement (itemID, batchID, fromLocationID, toLocationID, quantity, movementType, movedBy, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [itemID, p.batchID, fromID, toID, p.take, 'Transfert', actor, reason, 'Completed']
+        );
+      }
+      return { quantity };
+    });
     res.json({ success: true, ...result });
   })
 );
@@ -505,6 +752,11 @@ app.get(
 
     const where = [];
     const params = [];
+    const locationID = scopeLocation(req);
+    if (locationID) {
+      where.push('so.locationID = ?');
+      params.push(locationID);
+    }
     if (q) {
       const num = q.replace(/^fac-?/i, '');
       if (/^\d+$/.test(num)) {
@@ -520,9 +772,11 @@ app.get(
       `
       SELECT so.salesOrderID, so.orderDate, so.subtotal, so.discount, so.totalAmount,
              so.status, so.createdBy, so.notes, c.customerName, c.phone,
+             so.locationID, l.locationName,
              inv.invoiceID, COALESCE(inv.status, so.status) AS paymentStatus
       FROM SalesOrder so
       JOIN Customer c ON so.customerID = c.customerID
+      LEFT JOIN Location l ON so.locationID = l.locationID
       LEFT JOIN Invoice inv ON so.salesOrderID = inv.salesOrderID
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY so.orderDate DESC, so.salesOrderID DESC
@@ -544,16 +798,22 @@ app.get(
     const [orders] = await pool.query(
       `
       SELECT so.*, c.customerName, c.phone, c.address,
+             l.locationName, l.address AS locationAddress, l.phone AS locationPhone,
              inv.invoiceID, COALESCE(inv.status, so.status) AS paymentStatus,
              inv.amountPaid, inv.balance
       FROM SalesOrder so
       JOIN Customer c ON so.customerID = c.customerID
+      LEFT JOIN Location l ON so.locationID = l.locationID
       LEFT JOIN Invoice inv ON so.salesOrderID = inv.salesOrderID
       WHERE so.salesOrderID = ?
     `,
       [id]
     );
     if (orders.length === 0) throw new HttpError(404, 'Facture introuvable.');
+    // Un caissier ne voit que les factures de son dépôt.
+    if (!isManager(req.user) && Number(orders[0].locationID) !== Number(req.user.locationID)) {
+      throw new HttpError(404, 'Facture introuvable.');
+    }
 
     const [items] = await pool.query(
       `
@@ -576,6 +836,7 @@ app.post(
     const actor = actorName(req);
 
     const result = await withTransaction(async (conn) => {
+      const locationID = await operationLocation(req, conn, req.body.locationID);
       const ids = sale.lines.map((l) => l.itemID);
 
       // 1. Verrouiller les produits et relire les prix en base (jamais ceux du client).
@@ -589,8 +850,8 @@ app.post(
 
       // 2. Verrouiller le stock et vérifier qu'il suffit pour chaque ligne.
       const [stockRows] = await conn.query(
-        'SELECT stockID, itemID, batchID, locationID, quantity FROM Stock WHERE itemID IN (?) ORDER BY itemID, stockID FOR UPDATE',
-        [ids]
+        'SELECT stockID, itemID, batchID, locationID, quantity FROM Stock WHERE itemID IN (?) AND locationID = ? ORDER BY itemID, stockID FOR UPDATE',
+        [ids, locationID]
       );
       const plans = new Map();
       for (const line of sale.lines) {
@@ -632,8 +893,8 @@ app.post(
       }
 
       const [soRes] = await conn.query(
-        'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes) VALUES (?, ?, 0, ?, ?, ?, ?, ?)',
-        [customerID, subtotal, sale.discount, totalAmount, 'Completed', actor, sale.notes]
+        'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes, locationID) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)',
+        [customerID, subtotal, sale.discount, totalAmount, 'Completed', actor, sale.notes, locationID]
       );
       const salesOrderID = soRes.insertId;
 
@@ -668,7 +929,7 @@ app.post(
         [salesOrderID, customerID, subtotal, totalAmount, totalAmount, 'Paid']
       );
 
-      return { salesOrderID, totalAmount };
+      return { salesOrderID, totalAmount, locationID };
     });
 
     res.json({ success: true, ...result, customerName: sale.customerName });
@@ -679,7 +940,9 @@ app.post(
 app.get(
   '/api/exports/data',
   authMiddleware,
+  requireAdmin,
   asyncHandler(async (req, res) => {
+    const locationID = scopeLocation(req);
     const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : '';
     const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : '';
     const categoryName = typeof req.query.categoryName === 'string' ? req.query.categoryName.trim() : '';
@@ -712,12 +975,12 @@ app.get(
              COALESCE(SUM(s.quantity), 0) AS currentStock
       FROM Item i
       JOIN Category c ON i.categoryID = c.categoryID
-      LEFT JOIN Stock s ON i.itemID = s.itemID
+      LEFT JOIN Stock s ON i.itemID = s.itemID ${locationID ? 'AND s.locationID = ?' : ''}
       WHERE ${itemWhere.join(' AND ')}
       GROUP BY i.itemID, i.itemName, c.categoryName, i.unit, i.unitPrice, i.reorderLevel
       ORDER BY c.categoryName ASC, i.itemName ASC
     `,
-      itemParams
+      locationID ? [locationID, ...itemParams] : itemParams
     );
 
     const catalogue = catalogueRows.map((r) => ({
@@ -744,12 +1007,18 @@ app.get(
 
     // Stock actuel par produit, pour reconstituer stock avant / après chaque mouvement.
     const [allStocks] = await pool.query(
-      'SELECT itemID, COALESCE(SUM(quantity), 0) AS currentStock FROM Stock GROUP BY itemID'
+      `SELECT itemID, COALESCE(SUM(quantity), 0) AS currentStock FROM Stock
+       ${locationID ? 'WHERE locationID = ?' : ''} GROUP BY itemID`,
+      locationID ? [locationID] : []
     );
     const stockMap = new Map(allStocks.map((s) => [Number(s.itemID), Number(s.currentStock || 0)]));
 
     const movWhere = ['1=1'];
     const movParams = [];
+    if (locationID) {
+      movWhere.push('(sm.fromLocationID = ? OR sm.toLocationID = ?)');
+      movParams.push(locationID, locationID);
+    }
     if (categoryName) {
       movWhere.push('c.categoryName = ?');
       movParams.push(categoryName);
@@ -762,7 +1031,7 @@ app.get(
     const [rawMovements] = await pool.query(
       `
       SELECT sm.movementID, sm.itemID, sm.quantity, sm.movementType, sm.movementDate, sm.movedBy, sm.reason,
-             i.itemName, i.unit, c.categoryName
+             sm.fromLocationID, sm.toLocationID, i.itemName, i.unit, c.categoryName
       FROM StockMovement sm
       JOIN Item i ON sm.itemID = i.itemID
       JOIN Category c ON i.categoryID = c.categoryID
@@ -777,7 +1046,13 @@ app.get(
       const id = Number(m.itemID);
       const qty = Number(m.quantity || 0);
       const movementType = classifyMovement(m.movementType, m.reason);
-      const signedDelta = movementType === 'Entrée' ? qty : -qty;
+      // Transfert : neutre pour l'ensemble des dépôts, + ou - pour un dépôt donné.
+      let signedDelta;
+      if (movementType === 'Transfert') {
+        signedDelta = !locationID ? 0 : Number(m.toLocationID) === locationID ? qty : -qty;
+      } else {
+        signedDelta = movementType === 'Entrée' ? qty : -qty;
+      }
 
       const resultingStock = runningByItem.has(id) ? runningByItem.get(id) : 0;
       const previousStock = Math.max(0, resultingStock - signedDelta);
@@ -807,6 +1082,10 @@ app.get(
 
     const salesWhere = ['1=1'];
     const salesParams = [];
+    if (locationID) {
+      salesWhere.push('so.locationID = ?');
+      salesParams.push(locationID);
+    }
     if (startDate) {
       salesWhere.push('DATE(so.orderDate) >= ?');
       salesParams.push(startDate);

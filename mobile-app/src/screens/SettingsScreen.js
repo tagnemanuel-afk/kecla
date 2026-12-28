@@ -29,7 +29,7 @@ function SettingsRow({ icon, label, hint, onPress, danger }) {
 /**
  * Réglages : profil, thème, export Excel, gestion des comptes, déconnexion.
  */
-export function SettingsScreen({ user, onExport, onOpenAccounts, onLogout }) {
+export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations, onLogout }) {
   const { colors } = useTheme();
   const isAdmin = user?.role === 'ADMIN';
 
@@ -46,7 +46,8 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onLogout }) {
             {user?.name}
           </Text>
           <Text style={[styles.rowHint, { color: colors.textMuted }]} numberOfLines={1}>
-            {user?.userID} • {user?.email}
+            {isAdmin ? 'Gérant' : 'Caissier'}
+            {!isAdmin && user?.locationName ? ` • ${user.locationName}` : ''} • {user?.userID}
           </Text>
         </View>
       </Card>
@@ -56,23 +57,31 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onLogout }) {
         <ThemeSelector />
       </Card>
 
-      <Text style={[styles.section, { color: colors.textMuted }]}>Données</Text>
-      <Card padded={false} style={styles.group}>
-        <SettingsRow
-          icon="download-outline"
-          label="Exporter vers Excel"
-          hint="Stock, ventes et mouvements (.xlsx)"
-          onPress={onExport}
-        />
-        {isAdmin && (
-          <SettingsRow
-            icon="people-outline"
-            label="Comptes utilisateurs"
-            hint="Créer, désactiver, changer un mot de passe"
-            onPress={onOpenAccounts}
-          />
-        )}
-      </Card>
+      {isAdmin ? (
+        <>
+          <Text style={[styles.section, { color: colors.textMuted }]}>Gestion</Text>
+          <Card padded={false} style={styles.group}>
+            <SettingsRow
+              icon="business-outline"
+              label="Dépôts"
+              hint="Créer un dépôt, changer son adresse, le fermer"
+              onPress={onOpenLocations}
+            />
+            <SettingsRow
+              icon="people-outline"
+              label="Comptes et rôles"
+              hint="Gérants, caissiers, mots de passe"
+              onPress={onOpenAccounts}
+            />
+            <SettingsRow
+              icon="download-outline"
+              label="Exporter vers Excel"
+              hint="Stock, ventes et mouvements (.xlsx)"
+              onPress={onExport}
+            />
+          </Card>
+        </>
+      ) : null}
 
       <Card padded={false} style={styles.group}>
         <SettingsRow icon="log-out-outline" label="Déconnexion" onPress={onLogout} danger />

@@ -131,7 +131,7 @@ function parseItemRequest(body = {}) {
  * l'ancien format texte du motif (lignes créées avant la migration).
  */
 function classifyMovement(movementType, reason) {
-  if (movementType === 'Entrée' || movementType === 'Sortie' || movementType === 'Vente') {
+  if (['Entrée', 'Sortie', 'Vente', 'Transfert'].includes(movementType)) {
     return movementType;
   }
   const r = reason || '';

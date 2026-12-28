@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA, getCategoryMeta } from '../constants';
-import { Button, Card, Input } from '../components';
+import { Button, Card, ChoiceChips, Input } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { keepDigits, parseAmount } from '../utils/number';
@@ -24,6 +24,9 @@ export function PosScreen({
   cartTotal,
   lastInvoice,
   submittingInvoice = false,
+  saleLocations = [],
+  saleLocationID = null,
+  onChangeSaleLocation,
   onAddToCart,
   onUpdateCartQty,
   onSubmitInvoice,
@@ -54,6 +57,14 @@ export function PosScreen({
     >
       <Card>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Nouvelle vente</Text>
+        {saleLocations.length > 1 && onChangeSaleLocation ? (
+          <ChoiceChips
+            label="Vendre depuis le dépôt"
+            options={saleLocations.map((l) => ({ key: l.locationID, label: l.locationName }))}
+            value={saleLocationID}
+            onChange={onChangeSaleLocation}
+          />
+        ) : null}
         <Input
           label="Client"
           placeholder="Nom du client ou du snack"

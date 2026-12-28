@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES } from '../constants';
 import { catalogueForCategory } from '../data/drinkCatalogue';
-import { Button, Card, CataloguePicker, Input } from '../components';
+import { Button, Card, CataloguePicker, ChoiceChips, Input } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { keepDigits, parseAmount } from '../utils/number';
@@ -26,6 +26,9 @@ export function NewItemScreen({
   setNewStock,
   newReorder = '5',
   setNewReorder,
+  locations = [],
+  newLocationID = null,
+  setNewLocationID,
   savingNew,
   onSave,
 }) {
@@ -239,6 +242,15 @@ export function NewItemScreen({
             />
           </>
         )}
+
+        {locations.length > 1 && setNewLocationID ? (
+          <ChoiceChips
+            label="Dépôt du stock de départ"
+            options={locations.map((l) => ({ key: l.locationID, label: l.locationName }))}
+            value={newLocationID}
+            onChange={setNewLocationID}
+          />
+        ) : null}
 
         <View style={styles.row}>
           <View style={styles.flex1}>

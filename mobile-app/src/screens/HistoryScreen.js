@@ -5,7 +5,7 @@ import { fmtFCFA } from '../constants';
 import { Badge, Button, Card, EmptyState, Input } from '../components';
 import { spacing, typography, useTheme } from '../theme';
 
-function OrderCard({ order: o, onOpenInvoice, loadingInvoiceId }) {
+function OrderCard({ order: o, onOpenInvoice, loadingInvoiceId, showLocation }) {
   const { colors } = useTheme();
   const isCancelled = o.status === 'Cancelled' || o.status === 'Failed';
   const rawStatus = o.paymentStatus || o.status || 'Paid';
@@ -28,6 +28,11 @@ function OrderCard({ order: o, onOpenInvoice, loadingInvoiceId }) {
             {new Date(o.orderDate).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
             {discount > 0 ? ` • remise ${fmtFCFA(discount)}` : ''}
           </Text>
+          {showLocation && o.locationName ? (
+            <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+              {o.locationName}
+            </Text>
+          ) : null}
         </View>
         <Badge label={statusLabel} variant={isCancelled ? 'danger' : 'success'} />
       </View>
@@ -64,6 +69,7 @@ export function HistoryScreen({
   onLoadMore,
   onOpenInvoice,
   loadingInvoiceId,
+  showLocation = false,
 }) {
   const { colors } = useTheme();
   const searching = query.trim().length > 0;
@@ -84,7 +90,7 @@ export function HistoryScreen({
       data={orders}
       keyExtractor={(item) => String(item.salesOrderID)}
       renderItem={({ item }) => (
-        <OrderCard order={item} onOpenInvoice={onOpenInvoice} loadingInvoiceId={loadingInvoiceId} />
+        <OrderCard order={item} onOpenInvoice={onOpenInvoice} loadingInvoiceId={loadingInvoiceId} showLocation={showLocation} />
       )}
       ListHeaderComponent={header}
       ListEmptyComponent={

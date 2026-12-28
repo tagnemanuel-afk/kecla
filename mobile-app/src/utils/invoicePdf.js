@@ -40,7 +40,7 @@ async function getLogoSrc() {
 }
 
 /**
- * Build HTML for a professional KECLA SARL PDF invoice from real backend data.
+ * HTML de la facture PDF.
  */
 export function buildInvoiceHtml(invoice, logoSrc = '') {
   const orderId = invoice?.salesOrderID ?? '';
@@ -116,8 +116,9 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
           ${logoSrc ? `<img class="logo" src="${logoSrc}" alt="KECLA SARL" />` : ''}
           <div>
             <h1 class="company">KECLA SARL</h1>
-            <p class="sub">Dépôt de boissons</p>
-            <p class="sub">Jouvence, Yaoundé, Cameroun</p>
+            <p class="sub">${escapeHtml(invoice?.locationName || 'Dépôt de boissons')}</p>
+            <p class="sub">${escapeHtml(invoice?.locationAddress || 'Jouvence, Yaoundé, Cameroun')}</p>
+            ${invoice?.locationPhone ? `<p class="sub">Tél. ${escapeHtml(invoice.locationPhone)}</p>` : ''}
           </div>
         </div>
         <div class="meta">

@@ -37,7 +37,8 @@ CREATE TABLE Admin (
     role VARCHAR(50) NOT NULL,
     createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     lastLogin DATETIME NULL,
-    isActive BOOLEAN DEFAULT TRUE
+    isActive BOOLEAN DEFAULT TRUE,
+    locationID INT NULL -- dépôt de rattachement (NULL = gérant, tous les dépôts)
 ) ENGINE=InnoDB;
 
 -- Category Table
@@ -246,7 +247,9 @@ CREATE TABLE SalesOrder (
     status VARCHAR(50) DEFAULT 'Pending',
     createdBy VARCHAR(100) NOT NULL,
     notes TEXT,
-    FOREIGN KEY (customerID) REFERENCES Customer(customerID) ON DELETE RESTRICT
+    locationID INT NULL,
+    FOREIGN KEY (customerID) REFERENCES Customer(customerID) ON DELETE RESTRICT,
+    FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- SalesOrderItem Table
@@ -333,3 +336,10 @@ CREATE INDEX idx_invoice_customer ON Invoice(customerID);
 CREATE INDEX idx_invoice_status ON Invoice(status);
 CREATE INDEX idx_alert_unread ON Alert(isRead);
 CREATE INDEX idx_payment_reference ON Payment(referenceID, paymentType);
+
+-- Dépôt de rattachement des comptes (la table Location est créée après Admin).
+ALTER TABLE Admin ADD CONSTRAINT fk_admin_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT;
+CREATE INDEX idx_salesorder_location ON SalesOrder(locationID);
+
+-- Dépôt de départ
+INSERT INTO Location (locationName, locationType, address) VALUES ('Dépôt Principal Jouvence', 'Dépôt', 'Yaoundé, Quartier Jouvence');

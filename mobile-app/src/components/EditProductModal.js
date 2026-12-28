@@ -17,6 +17,7 @@ import { keepDigits, parseAmount } from '../utils/number';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Input } from './Input';
+import { ChoiceChips } from './ChoiceChips';
 
 const UNIT_OPTIONS = [
   'Casier 12',
@@ -47,8 +48,12 @@ export function EditProductModal({
   onClose,
   onSaveInfo,
   onAdjustStock,
+  onTransfer,
+  locations = [],
+  defaultLocationID = null,
 }) {
   const { colors } = useTheme();
+  const multi = locations.length > 1;
 
   // Section A: Product Info
   const [name, setName] = useState('');
@@ -67,6 +72,8 @@ export function EditProductModal({
   const [stockError, setStockError] = useState('');
   const [confirmingStock, setConfirmingStock] = useState(false);
   const [savingStock, setSavingStock] = useState(false);
+  const [stockLocID, setStockLocID] = useState(null);
+  const [transferTo, setTransferTo] = useState(null);
 
   useEffect(() => {
     if (!item) return;
@@ -84,9 +91,19 @@ export function EditProductModal({
     setConfirmingStock(false);
     setSavingInfo(false);
     setSavingStock(false);
+    const startLoc = defaultLocationID ?? locations[0]?.locationID ?? null;
+    setStockLocID(startLoc);
+    setTransferTo(locations.find((l) => l.locationID !== startLoc)?.locationID ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, visible]);
 
-  const currentStock = Number(item?.currentStock || 0);
+  const isTransfer = operationType === 'transfer';
+  const locName = (id) => locations.find((l) => l.locationID === id)?.locationName || '';
+
+  // Avec plusieurs dépôts, on travaille sur le stock du dépôt choisi.
+  const currentStock = multi
+    ? Number(item?.stockByLocation?.[stockLocID] || 0)
+    : Number(item?.currentStock || 0);
   const parsedQty = parseAmount(qtyText);
   const isQtyValid =
     qtyText.trim().length > 0 && Number.isInteger(parsedQty) && parsedQty > 0;
@@ -138,11 +155,16 @@ export function EditProductModal({
       setStockError('Saisissez une quantité (nombre entier supérieur à 0).');
       return false;
     }
-    if (operationType === 'exit' && expectedStock < 0) {
-      setStockError(
-        `Sortie impossible : stock actuel ${currentStock}, sortie demandée ${parsedQty}.`
-      );
+    if (operationType !== 'entry' && expectedStock < 0) {
+      setStockError(`Stock insuffisant : ${currentStock} disponible(s), ${parsedQty} demandé(s).`);
       return false;
+    }
+    if (isTransfer) {
+      if (!transferTo || transferTo === stockLocID) {
+        setStockError("Choisissez le dépôt d'arrivée.");
+        return false;
+      }
+      return true;
     }
     if (!effectiveReason) {
       setStockError("Veuillez sélectionner ou saisir un motif d'ajustement.");
@@ -162,12 +184,23 @@ export function EditProductModal({
     if (!validateStockForm()) return;
     setSavingStock(true);
     try {
-      await onAdjustStock({
-        itemID: item.itemID,
-        operationType,
-        quantity: parsedQty,
-        reason: effectiveReason,
-      });
+      if (isTransfer) {
+        await onTransfer({
+          itemID: item.itemID,
+          fromLocationID: stockLocID,
+          toLocationID: transferTo,
+          quantity: parsedQty,
+          reason: customReason.trim(),
+        });
+      } else {
+        await onAdjustStock({
+          itemID: item.itemID,
+          operationType,
+          quantity: parsedQty,
+          reason: effectiveReason,
+          locationID: multi ? stockLocID : undefined,
+        });
+      }
       setConfirmingStock(false);
     } finally {
       setSavingStock(false);
@@ -354,6 +387,20 @@ export function EditProductModal({
                 />
               </View>
 
+              {multi ? (
+                <ChoiceChips
+                  label="Dépôt"
+                  options={locations.map((l) => ({ key: l.locationID, label: `${l.locationName} (${Number(item?.stockByLocation?.[l.locationID] || 0)})` }))}
+                  value={stockLocID}
+                  onChange={(v) => {
+                    setStockLocID(v);
+                    if (transferTo === v) setTransferTo(locations.find((l) => l.locationID !== v)?.locationID ?? null);
+                    setConfirmingStock(false);
+                    setStockError('');
+                  }}
+                />
+              ) : null}
+
               <Text style={[styles.label, { color: colors.text }]}>Type d'opération</Text>
               <View style={styles.opRow}>
                 <Pressable
@@ -385,7 +432,7 @@ export function EditProductModal({
                       { color: operationType === 'entry' ? colors.onPrimary : colors.text },
                     ]}
                   >
-                    Entrée de stock (+)
+                    Entrée (+)
                   </Text>
                 </Pressable>
 
@@ -418,15 +465,54 @@ export function EditProductModal({
                       { color: operationType === 'exit' ? colors.onPrimary : colors.text },
                     ]}
                   >
-                    Sortie de stock (-)
+                    Sortie (-)
                   </Text>
                 </Pressable>
+
+                {multi && onTransfer ? (
+                  <Pressable
+                    onPress={() => {
+                      triggerSelection();
+                      setOperationType('transfer');
+                      setConfirmingStock(false);
+                      setStockError('');
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isTransfer }}
+                    style={({ pressed }) => [
+                      styles.opBtn,
+                      {
+                        borderColor: isTransfer ? colors.primaryAction : colors.borderStrong,
+                        backgroundColor: isTransfer ? colors.primaryAction : colors.surface,
+                      },
+                      pressed && { opacity: 0.78 },
+                    ]}
+                  >
+                    <Ionicons name="swap-horizontal-outline" size={18} color={isTransfer ? colors.onPrimary : colors.primary} />
+                    <Text style={[styles.opBtnText, { color: isTransfer ? colors.onPrimary : colors.text }]}>Transfert</Text>
+                  </Pressable>
+                ) : null}
               </View>
+
+              {isTransfer ? (
+                <ChoiceChips
+                  label="Vers le dépôt"
+                  options={locations.filter((l) => l.locationID !== stockLocID).map((l) => ({ key: l.locationID, label: l.locationName }))}
+                  value={transferTo}
+                  onChange={(v) => {
+                    setTransferTo(v);
+                    setConfirmingStock(false);
+                    setStockError('');
+                  }}
+                />
+              ) : null}
 
               <Input
                 label={
                   operationType === 'entry'
                     ? 'Quantité reçue'
+                    : isTransfer
+                    ? 'Quantité à transférer'
                     : 'Quantité retirée'
                 }
                 value={qtyText}
@@ -468,9 +554,24 @@ export function EditProductModal({
                 </Text>
               </View>
 
+              {isTransfer ? (
+                <Input
+                  label="Note (facultatif)"
+                  value={customReason}
+                  onChangeText={(val) => {
+                    setCustomReason(val);
+                    setConfirmingStock(false);
+                  }}
+                  placeholder="Ex : réassort du week-end"
+                />
+              ) : null}
+
+              {!isTransfer ? (
               <Text style={[styles.label, { color: colors.text }]}>
                 Motif de l'ajustement (obligatoire)
               </Text>
+              ) : null}
+              {!isTransfer ? (
               <View style={styles.pillGrid}>
                 {ADJUSTMENT_REASONS.map((r) => {
                   const selected = reasonChoice === r;
@@ -506,8 +607,9 @@ export function EditProductModal({
                   );
                 })}
               </View>
+              ) : null}
 
-              {reasonChoice === 'Autre' && (
+              {!isTransfer && reasonChoice === 'Autre' && (
                 <Input
                   label="Préciser le motif"
                   value={customReason}
@@ -539,11 +641,14 @@ export function EditProductModal({
                   ]}
                 >
                   <Text style={[styles.confirmTitle, { color: colors.text }]}>
-                    Confirmer {operationType === 'entry' ? "l'entrée" : 'la sortie'} de{' '}
-                    {parsedQty} unité(s) ?
+                    {isTransfer
+                      ? `Transférer ${parsedQty} unité(s) de ${locName(stockLocID)} vers ${locName(transferTo)} ?`
+                      : `Confirmer ${operationType === 'entry' ? "l'entrée" : 'la sortie'} de ${parsedQty} unité(s) ?`}
                   </Text>
                   <Text style={[styles.confirmMeta, { color: colors.textSecondary }]}>
-                    Stock : {currentStock} → {expectedStock} • Motif : {effectiveReason}
+                    {isTransfer
+                      ? `${locName(stockLocID)} : ${currentStock} → ${expectedStock}`
+                      : `Stock : ${currentStock} → ${expectedStock} • Motif : ${effectiveReason}`}
                   </Text>
                   <View style={styles.confirmBtns}>
                     <Button
@@ -557,7 +662,7 @@ export function EditProductModal({
                       title="Confirmer"
                       onPress={handleConfirmStockSave}
                       loading={savingStock}
-                      variant={operationType === 'entry' ? 'accent' : 'danger'}
+                      variant={operationType === 'entry' ? 'accent' : isTransfer ? 'primary' : 'danger'}
                       size="md"
                       style={{ flex: 1 }}
                     />
@@ -568,10 +673,12 @@ export function EditProductModal({
                   title={
                     operationType === 'entry'
                       ? 'Confirmer l’entrée'
+                      : isTransfer
+                      ? 'Transférer'
                       : 'Confirmer la sortie'
                   }
                   onPress={handleRequestStockConfirm}
-                  variant={operationType === 'entry' ? 'accent' : 'danger'}
+                  variant={operationType === 'entry' ? 'accent' : isTransfer ? 'primary' : 'danger'}
                   size="md"
                 />
               )}

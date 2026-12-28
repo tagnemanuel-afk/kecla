@@ -55,6 +55,39 @@ async function migrate() {
 
     // 3. Retirer le faux numéro de téléphone inséré automatiquement.
     await conn.query("UPDATE Customer SET phone = NULL WHERE phone = '600000000'");
+
+    // 4. Il faut au moins un dépôt.
+    const [[{ nLoc }]] = await conn.query('SELECT COUNT(*) AS nLoc FROM Location');
+    if (nLoc === 0) {
+      await conn.query(
+        "INSERT INTO Location (locationName, locationType, address) VALUES ('Dépôt Principal Jouvence', 'Dépôt', 'Yaoundé, Quartier Jouvence')"
+      );
+      console.log('[migrate] Dépôt principal créé.');
+    }
+
+    // 5. Dépôt de rattachement des comptes (NULL = gérant, accès à tous les dépôts).
+    if (!(await columnExists(conn, 'Admin', 'locationID'))) {
+      await conn.query('ALTER TABLE Admin ADD COLUMN locationID INT NULL');
+      await conn.query(
+        'ALTER TABLE Admin ADD CONSTRAINT fk_admin_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT'
+      );
+      console.log('[migrate] Admin.locationID ajouté.');
+    }
+    // Rôles connus : ADMIN (gérant) et CAISSIER. Tout autre rôle devient gérant.
+    await conn.query("UPDATE Admin SET role = 'ADMIN' WHERE role NOT IN ('ADMIN', 'CAISSIER')");
+
+    // 6. Chaque vente est liée à un dépôt ; les anciennes vont au premier dépôt.
+    if (!(await columnExists(conn, 'SalesOrder', 'locationID'))) {
+      await conn.query('ALTER TABLE SalesOrder ADD COLUMN locationID INT NULL');
+      await conn.query(
+        'ALTER TABLE SalesOrder ADD CONSTRAINT fk_salesorder_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT'
+      );
+      await conn.query('CREATE INDEX idx_salesorder_location ON SalesOrder(locationID)');
+      console.log('[migrate] SalesOrder.locationID ajouté.');
+    }
+    await conn.query(
+      'UPDATE SalesOrder SET locationID = (SELECT MIN(locationID) FROM Location) WHERE locationID IS NULL'
+    );
   } finally {
     conn.release();
   }

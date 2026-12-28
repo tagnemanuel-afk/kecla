@@ -63,7 +63,7 @@ const DATE_PRESETS = [
 /**
  * Fenêtre d’export Excel.
  */
-export function ExportModal({ visible, token, items = [], isDesktop, onClose }) {
+export function ExportModal({ visible, token, items = [], isDesktop, onClose, locationID = null, locationName = '' }) {
   const { colors } = useTheme();
   const [exportType, setExportType] = useState('all');
   const [scope, setScope] = useState('all');
@@ -100,6 +100,8 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
     try {
       const params = new URLSearchParams();
       let filterSummary = 'Toutes les données';
+      // Le dépôt affiché à l'écran s'applique aussi à l'export.
+      if (locationID) params.append('locationID', String(locationID));
 
       if (scope === 'filtered') {
         const parts = [];
@@ -121,6 +123,9 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
           if (found) parts.push(`Produit: ${found.itemName}`);
         }
         if (parts.length > 0) filterSummary = parts.join(' | ');
+      }
+      if (locationID && locationName) {
+        filterSummary = filterSummary === 'Toutes les données' ? locationName : `${locationName} | ${filterSummary}`;
       }
 
       const qs = params.toString();

@@ -32,6 +32,7 @@ export function DashboardScreen({
   onEditItem,
   onDeleteItem,
   userName,
+  canManage = true,
 }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -145,9 +146,9 @@ export function DashboardScreen({
           <EmptyState
             icon="cube-outline"
             title="Votre magasin est vide"
-            description="Touchez « Ajouter » pour choisir une catégorie (Bières, Jus, Alcool Mix...) et enregistrer vos produits."
-            actionLabel="Ajouter un produit"
-            onAction={() => onNavigate('new')}
+            description={canManage ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.' : 'Le gérant n’a pas encore enregistré de produits.'}
+            actionLabel={canManage ? 'Ajouter un produit' : undefined}
+            onAction={canManage ? () => onNavigate('new') : undefined}
           />
         )
       }

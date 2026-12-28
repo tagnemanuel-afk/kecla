@@ -21,7 +21,8 @@ function NavItem({ icon, label, active, onPress }) {
 /**
  * Barre latérale (version bureau / tablette).
  */
-export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavigate, onExport, onOpenAccounts, onLogout }) {
+export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavigate, onExport, onOpenAccounts, onOpenLocations, onLogout }) {
+  const isAdmin = user?.role === 'ADMIN';
   const { colors } = useTheme();
 
   return (
@@ -50,6 +51,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           onPress={() => onNavigate('dashboard')}
         />
 
+        {isAdmin ? (
         <Pressable
           onPress={() => onNavigate('new')}
           accessibilityRole="button"
@@ -62,6 +64,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
           <Text style={styles.sideTextCta}>Nouveau produit</Text>
         </Pressable>
+        ) : null}
 
         <NavItem
           icon="receipt-outline"
@@ -75,7 +78,10 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           active={screen === 'history'}
           onPress={() => onNavigate('history')}
         />
-        <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} />
+        {isAdmin ? <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} /> : null}
+        {onOpenLocations ? (
+          <NavItem icon="business-outline" label="Dépôts" active={screen === 'locations'} onPress={onOpenLocations} />
+        ) : null}
         {onOpenAccounts ? (
           <NavItem icon="people-outline" label="Comptes" active={screen === 'accounts'} onPress={onOpenAccounts} />
         ) : null}
