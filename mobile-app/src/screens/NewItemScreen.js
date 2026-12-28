@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES } from '../constants';
+import { catalogueForCategory } from '../data/drinkCatalogue';
 import { Button, Card, CataloguePicker, Input } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
@@ -32,8 +33,8 @@ export function NewItemScreen({
   const [entryMode, setEntryMode] = useState('catalogue');
   const [isProvisionalPrice, setIsProvisionalPrice] = useState(false);
 
-  const isBeerCategory = newCat?.key === 'Bières';
-  const showCatalogue = isBeerCategory && entryMode === 'catalogue';
+  const hasCatalogue = Boolean(newCat) && catalogueForCategory(newCat.key).length > 0;
+  const showCatalogue = hasCatalogue && entryMode === 'catalogue';
 
   const adjustQty = (delta) => {
     triggerSelection();
@@ -54,14 +55,14 @@ export function NewItemScreen({
             Quel type de boisson ?
           </Text>
           <Text style={[styles.hint, { color: colors.textMuted }]}>
-            Pour les bières, un catalogue SABC / UCB est proposé ; vous pouvez aussi saisir une marque à la main.
+            Choisissez dans le catalogue (SABC, UCB…) ou saisissez une boisson à la main si elle n’y est pas.
           </Text>
           <View style={styles.catGrid}>
             {CATEGORIES.map((cat) => (
               <Card
                 key={cat.key}
                 onPress={() => {
-                  setEntryMode(cat.key === 'Bières' ? 'catalogue' : 'manual');
+                  setEntryMode(catalogueForCategory(cat.key).length > 0 ? 'catalogue' : 'manual');
                   setIsProvisionalPrice(false);
                   selectNewCategory(cat);
                 }}
@@ -110,7 +111,7 @@ export function NewItemScreen({
           />
         </View>
 
-        {isBeerCategory && (
+        {hasCatalogue && (
           <View style={styles.modeSwitchRow}>
             <Pressable
               onPress={() => {
@@ -135,7 +136,7 @@ export function NewItemScreen({
                   entryMode === 'catalogue' && { fontWeight: '700' },
                 ]}
               >
-                Catalogue SABC / UCB
+                Catalogue
               </Text>
             </Pressable>
 
@@ -163,7 +164,7 @@ export function NewItemScreen({
                   entryMode === 'manual' && { fontWeight: '700' },
                 ]}
               >
-                + Saisie manuelle
+                Saisie manuelle
               </Text>
             </Pressable>
           </View>
@@ -171,6 +172,8 @@ export function NewItemScreen({
 
         {showCatalogue ? (
           <CataloguePicker
+            key={newCat.key}
+            category={newCat.key}
             existingItems={items}
             onSelect={({ itemName, unit, provisionalPrice }) => {
               setNewName(itemName);
