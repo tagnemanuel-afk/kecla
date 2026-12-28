@@ -87,13 +87,16 @@ async function createBatchAndStock(conn, itemID, locationID, qty, unitPrice) {
 }
 
 // ==================== DÉPÔTS & DROITS ====================
-const ROLES = ['ADMIN', 'CAISSIER'];
-const isManager = (user) => user?.role === 'ADMIN';
+// SUPER_ADMIN : propriétaire, tous les dépôts. ADMIN : chef d'un dépôt. CAISSIER : vendeur d'un dépôt.
+const ROLES = ['SUPER_ADMIN', 'ADMIN', 'CAISSIER'];
+const isSuper = (user) => user?.role === 'SUPER_ADMIN';
+const isManager = isSuper; // accès à tous les dépôts
+const canManageStaff = (user) => user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
 
 /**
  * Dépôt « vu » par la requête :
- *  - caissier : toujours son dépôt ;
- *  - gérant : le dépôt demandé (?locationID=) ou null = tous les dépôts.
+ *  - chef de dépôt et caissier : toujours leur dépôt ;
+ *  - super admin : le dépôt demandé (?locationID=) ou null = tous les dépôts.
  */
 function scopeLocation(req) {
   if (!isManager(req.user)) {
@@ -105,7 +108,7 @@ function scopeLocation(req) {
 
 /**
  * Dépôt où s'applique une opération (vente, ajout, ajustement).
- * Caissier : son dépôt. Gérant : celui demandé, ou le seul dépôt actif s'il n'y en a qu'un.
+ * Chef de dépôt / caissier : son dépôt. Super admin : celui demandé, ou le seul dépôt actif.
  */
 async function operationLocation(req, conn, requested) {
   if (!isManager(req.user)) {
@@ -202,7 +205,7 @@ app.post(
       try {
         const payload = jwt.verify(token, config.jwtSecret);
         const [rows] = await pool.query(
-          "SELECT adminID FROM Admin WHERE adminID = ? AND isActive = TRUE AND role = 'ADMIN'",
+          "SELECT adminID, role, locationID FROM Admin WHERE adminID = ? AND isActive = TRUE AND role IN ('SUPER_ADMIN', 'ADMIN')",
           [payload.adminID]
         );
         creator = rows[0] || null;
@@ -215,15 +218,21 @@ app.post(
     const user = await withTransaction(async (conn) => {
       const [[{ n }]] = await conn.query('SELECT COUNT(*) AS n FROM Admin FOR UPDATE');
       if (n > 0 && !creator) {
-        throw new HttpError(403, 'Inscription fermée. Demandez au gérant de créer votre compte.');
+        throw new HttpError(403, 'Inscription fermée. Demandez à votre responsable de créer votre compte.');
       }
-      // Le tout premier compte est forcément gérant. Ensuite le gérant choisit le rôle.
-      const role = n === 0 ? 'ADMIN' : req.body.role || 'CAISSIER';
+      // Le tout premier compte est le super admin. Ensuite :
+      //  - le super admin crée n'importe quel rôle ;
+      //  - un chef de dépôt ne crée que des caissiers, dans son dépôt.
+      const role = n === 0 ? 'SUPER_ADMIN' : req.body.role || 'CAISSIER';
       if (!ROLES.includes(role)) throw new HttpError(400, 'Rôle invalide.');
+      const creatorIsSuper = creator && creator.role === 'SUPER_ADMIN';
+      if (creator && !creatorIsSuper && role !== 'CAISSIER') {
+        throw new HttpError(403, 'Un chef de dépôt ne peut créer que des comptes caissiers.');
+      }
       let locationID = null;
-      if (role !== 'ADMIN') {
-        locationID = parseId(req.body.locationID);
-        if (!locationID) throw new HttpError(400, 'Choisissez le dépôt du caissier.');
+      if (role !== 'SUPER_ADMIN') {
+        locationID = creator && !creatorIsSuper ? Number(creator.locationID) : parseId(req.body.locationID);
+        if (!locationID) throw new HttpError(400, 'Choisissez le dépôt de ce compte.');
         const [loc] = await conn.query('SELECT locationID FROM Location WHERE locationID = ? AND isActive = TRUE', [locationID]);
         if (loc.length === 0) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
       }
@@ -275,8 +284,13 @@ app.get(
 );
 
 // ==================== COMPTES UTILISATEURS ====================
+function requireSuper(req, res, next) {
+  if (!isSuper(req.user)) return next(new HttpError(403, 'Réservé au super admin.'));
+  next();
+}
+
 function requireAdmin(req, res, next) {
-  if (req.user?.role !== 'ADMIN') return next(new HttpError(403, 'Réservé au gérant.'));
+  if (!canManageStaff(req.user)) return next(new HttpError(403, 'Réservé aux responsables.'));
   next();
 }
 
@@ -285,11 +299,15 @@ app.get(
   authMiddleware,
   requireAdmin,
   asyncHandler(async (req, res) => {
+    // Un chef de dépôt ne voit que les comptes de son dépôt.
+    const own = !isSuper(req.user);
     const [users] = await pool.query(
       `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.isActive, a.createdDate, a.lastLogin,
               a.locationID, l.locationName
        FROM Admin a LEFT JOIN Location l ON l.locationID = a.locationID
-       ORDER BY a.isActive DESC, a.name`
+       ${own ? 'WHERE a.locationID = ?' : ''}
+       ORDER BY a.isActive DESC, a.name`,
+      own ? [req.user.locationID || 0] : []
     );
     res.json({
       success: true,
@@ -320,27 +338,34 @@ app.patch(
     const hash = hasPassword ? await bcrypt.hash(req.body.password, 10) : null;
 
     const user = await withTransaction(async (conn) => {
-      const [rows] = await conn.query('SELECT adminID, role, isActive FROM Admin WHERE adminID = ? FOR UPDATE', [id]);
+      const [rows] = await conn.query('SELECT adminID, role, isActive, locationID FROM Admin WHERE adminID = ? FOR UPDATE', [id]);
       if (rows.length === 0) throw new HttpError(404, 'Compte introuvable.');
       const target = rows[0];
 
       const isSelf = id === Number(req.user.adminID);
+      // Un chef de dépôt n'agit que sur les caissiers de son dépôt (activer, mot de passe).
+      if (!isSuper(req.user)) {
+        const sameDepot = Number(target.locationID) === Number(req.user.locationID);
+        if (!sameDepot) throw new HttpError(404, 'Compte introuvable.');
+        if (hasRole) throw new HttpError(403, 'Seul le super admin peut changer un rôle.');
+        if (!isSelf && target.role !== 'CAISSIER') throw new HttpError(403, 'Vous ne pouvez gérer que les caissiers.');
+      }
       const deactivating = hasActive && req.body.isActive === false && target.isActive;
-      const demoting = hasRole && req.body.role !== 'ADMIN' && target.role === 'ADMIN';
+      const demoting = hasRole && req.body.role !== 'SUPER_ADMIN' && target.role === 'SUPER_ADMIN';
       if (deactivating && isSelf) throw new HttpError(400, 'Vous ne pouvez pas désactiver votre propre compte.');
-      if (demoting && isSelf) throw new HttpError(400, 'Vous ne pouvez pas retirer votre propre rôle de gérant.');
-      if ((deactivating || demoting) && target.role === 'ADMIN' && target.isActive) {
+      if (demoting && isSelf) throw new HttpError(400, 'Vous ne pouvez pas retirer votre propre rôle de super admin.');
+      if ((deactivating || demoting) && target.role === 'SUPER_ADMIN' && target.isActive) {
         const [[{ n }]] = await conn.query(
-          "SELECT COUNT(*) AS n FROM Admin WHERE role = 'ADMIN' AND isActive = TRUE FOR UPDATE"
+          "SELECT COUNT(*) AS n FROM Admin WHERE role = 'SUPER_ADMIN' AND isActive = TRUE FOR UPDATE"
         );
-        if (n <= 1) throw new HttpError(400, 'Il doit rester au moins un gérant actif.');
+        if (n <= 1) throw new HttpError(400, 'Il doit rester au moins un super admin actif.');
       }
 
       if (hasRole) {
         let locationID = null;
-        if (req.body.role !== 'ADMIN') {
+        if (req.body.role !== 'SUPER_ADMIN') {
           locationID = parseId(req.body.locationID);
-          if (!locationID) throw new HttpError(400, 'Choisissez le dépôt du caissier.');
+          if (!locationID) throw new HttpError(400, 'Choisissez le dépôt de ce compte.');
           const [loc] = await conn.query('SELECT locationID FROM Location WHERE locationID = ? AND isActive = TRUE', [locationID]);
           if (loc.length === 0) throw new HttpError(400, 'Dépôt introuvable ou fermé.');
         }
@@ -367,15 +392,33 @@ app.get(
   '/api/locations',
   authMiddleware,
   asyncHandler(async (req, res) => {
-    const where = isManager(req.user) ? '' : 'WHERE l.locationID = ?';
+    // Super admin : tous. Chef de dépôt : le sien + les autres dépôts ouverts (pour les transferts).
+    // Caissier : le sien.
+    const own = req.user.locationID || 0;
+    const where = isSuper(req.user)
+      ? ''
+      : req.user.role === 'ADMIN'
+      ? 'WHERE l.locationID = ? OR l.isActive = TRUE'
+      : 'WHERE l.locationID = ?';
     const [rows] = await pool.query(
       `SELECT l.locationID, l.locationName, l.address, l.phone, l.isActive,
               (SELECT COALESCE(SUM(s.quantity), 0) FROM Stock s WHERE s.locationID = l.locationID) AS totalUnits,
               (SELECT COUNT(*) FROM Admin a WHERE a.locationID = l.locationID AND a.isActive = TRUE) AS staffCount
        FROM Location l ${where}
        ORDER BY l.isActive DESC, l.locationName`,
-      isManager(req.user) ? [] : [req.user.locationID || 0]
+      isSuper(req.user) ? [] : [own]
     );
+    // Les chiffres des autres dépôts restent réservés au super admin.
+    if (!isSuper(req.user)) {
+      for (const r of rows) {
+        if (Number(r.locationID) !== Number(own)) {
+          r.totalUnits = 0;
+          r.staffCount = 0;
+          r.address = null;
+          r.phone = null;
+        }
+      }
+    }
     res.json({
       success: true,
       locations: rows.map((r) => ({
@@ -403,7 +446,7 @@ function parseLocationBody(body = {}, partial = false) {
 app.post(
   '/api/locations',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const data = parseLocationBody(req.body);
     const [dupes] = await pool.query('SELECT locationID FROM Location WHERE LOWER(locationName) = LOWER(?)', [data.locationName]);
@@ -420,7 +463,7 @@ app.post(
 app.patch(
   '/api/locations/:id',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) throw new HttpError(400, 'Dépôt invalide.');
@@ -523,7 +566,7 @@ app.get(
 app.post(
   '/api/categories',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const categoryName = typeof req.body.categoryName === 'string' ? req.body.categoryName.trim() : '';
     if (!categoryName) throw new HttpError(400, 'Nom de catégorie requis.');
@@ -540,7 +583,7 @@ app.post(
 app.post(
   '/api/items',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const data = parseItemRequest(req.body);
     const itemID = await withTransaction(async (conn) => {
@@ -577,7 +620,7 @@ app.post(
 app.put(
   '/api/items/:id',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
@@ -608,7 +651,7 @@ app.put(
 app.delete(
   '/api/items/:id',
   authMiddleware,
-  requireAdmin,
+  requireSuper,
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
@@ -703,6 +746,9 @@ app.post(
     if (!itemID) throw new HttpError(400, 'Produit requis.');
     if (!fromID || !toID) throw new HttpError(400, 'Choisissez le dépôt de départ et le dépôt d’arrivée.');
     if (fromID === toID) throw new HttpError(400, 'Les deux dépôts doivent être différents.');
+    if (!isSuper(req.user) && fromID !== Number(req.user.locationID)) {
+      throw new HttpError(403, 'Vous ne pouvez transférer que depuis votre dépôt.');
+    }
     if (!Number.isInteger(quantity) || quantity <= 0) throw new HttpError(400, 'La quantité doit être un entier positif.');
     const actor = actorName(req);
 

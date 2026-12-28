@@ -57,7 +57,7 @@ const SCREEN_TITLES = {
 };
 
 // Écrans réservés au gérant.
-const MANAGER_SCREENS = new Set(['new', 'accounts', 'locations']);
+const SUPER_SCREENS = new Set(['new', 'locations']);
 
 export default function App() {
   return (
@@ -124,17 +124,19 @@ function AppShell() {
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
   // Dépôts et droits
-  const isAdmin = user?.role === 'ADMIN';
+  // isSuper : tous les dépôts, produits et prix. canManage : super admin ou chef de dépôt.
+  const isSuper = user?.role === 'SUPER_ADMIN';
+  const canManage = isSuper || user?.role === 'ADMIN';
   const [locations, setLocations] = useState([]);
   const openLocations = useMemo(() => locations.filter((l) => l.isActive), [locations]);
   const multiLocation = openLocations.length > 1;
   // Dépôt affiché : null = tous (gérant). Un caissier voit toujours le sien.
   const [viewLocationID, setViewLocationID] = useState(null);
-  const effectiveView = isAdmin ? viewLocationID : user?.locationID ?? null;
+  const effectiveView = isSuper ? viewLocationID : user?.locationID ?? null;
   const viewLocationName = locations.find((l) => l.locationID === effectiveView)?.locationName || '';
   // Dépôt de la caisse : celui affiché, sinon le premier dépôt ouvert.
   const [saleLocationID, setSaleLocationID] = useState(null);
-  const effectiveSaleLocation = isAdmin
+  const effectiveSaleLocation = isSuper
     ? saleLocationID ?? viewLocationID ?? openLocations[0]?.locationID ?? null
     : user?.locationID ?? null;
 
@@ -167,7 +169,7 @@ function AppShell() {
     if (!token) return;
     setLoading(true);
     try {
-      const qs = isAdmin && viewLocationID ? `?locationID=${viewLocationID}` : '';
+      const qs = isSuper && viewLocationID ? `?locationID=${viewLocationID}` : '';
       const data = await apiRequest(`/api/dashboard${qs}`, { token });
       setSummary(data.summary || EMPTY_SUMMARY);
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -176,10 +178,10 @@ function AppShell() {
     } finally {
       setLoading(false);
     }
-  }, [token, isAdmin, viewLocationID]);
+  }, [token, isSuper, viewLocationID]);
 
   const onHistoryError = useCallback((err) => showNotice('Erreur', err.message), []);
-  const history = useSalesHistory(token, onHistoryError, isAdmin ? viewLocationID : null);
+  const history = useSalesHistory(token, onHistoryError, isSuper ? viewLocationID : null);
   const reloadHistory = history.reload;
   const resetHistory = history.reset;
 
@@ -215,8 +217,9 @@ function AppShell() {
 
   // Un caissier n'a pas accès aux écrans du gérant.
   useEffect(() => {
-    if (user && !isAdmin && MANAGER_SCREENS.has(screen)) setScreen('dashboard');
-  }, [user, isAdmin, screen]);
+    if (!user) return;
+    if ((!isSuper && SUPER_SCREENS.has(screen)) || (!canManage && screen === 'accounts')) setScreen('dashboard');
+  }, [user, isSuper, canManage, screen]);
 
   // Vider les données et revenir à l'accueil après une déconnexion.
   useEffect(() => {
@@ -541,7 +544,7 @@ function AppShell() {
 
   const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KeclaSARL';
   const showBack = screen === 'accounts' || screen === 'locations';
-  const showSwitcher = isAdmin && multiLocation;
+  const showSwitcher = isSuper && multiLocation;
 
   return (
     <SafeAreaView
@@ -558,8 +561,8 @@ function AppShell() {
             user={user}
             onNavigate={navigateTo}
             onExport={() => setExportModalVisible(true)}
-            onOpenAccounts={isAdmin ? () => setScreen('accounts') : undefined}
-            onOpenLocations={isAdmin ? () => setScreen('locations') : undefined}
+            onOpenAccounts={canManage ? () => setScreen('accounts') : undefined}
+            onOpenLocations={isSuper ? () => setScreen('locations') : undefined}
             onLogout={handleLogout}
           />
         )}
@@ -571,7 +574,7 @@ function AppShell() {
           <ScreenHeader
             title={screenTitle}
             subtitle={
-              !isAdmin && user?.locationName
+              !isSuper && user?.locationName
                 ? user.locationName
                 : isDesktop
                 ? 'KeclaSARL • Yaoundé, Jouvence'
@@ -595,8 +598,7 @@ function AppShell() {
                   {showSwitcher ? (
                     <LocationSwitcher locations={openLocations} value={viewLocationID} onChange={changeViewLocation} />
                   ) : null}
-                  {isAdmin ? (
-                  <>
+                  {canManage ? (
                   <Button
                     title="Excel"
                     onPress={() => setExportModalVisible(true)}
@@ -604,8 +606,9 @@ function AppShell() {
                     leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
                     style={styles.headerCta}
                   />
+                  ) : null}
+                  {isSuper ? (
                   <Button title="Nouveau produit" onPress={() => navigateTo('new')} style={styles.headerCta} />
-                  </>
                   ) : null}
                 </View>
               ) : screen !== 'settings' && !showBack ? (
@@ -640,10 +643,10 @@ function AppShell() {
                 refreshing={refreshing}
                 onRefresh={refreshDashboard}
                 userName={user?.name}
-                canManage={isAdmin}
+                canManage={isSuper}
                 onNavigate={navigateTo}
-                onEditItem={isAdmin ? openEditItem : undefined}
-                onDeleteItem={isAdmin ? deleteItem : undefined}
+                onEditItem={canManage ? openEditItem : undefined}
+                onDeleteItem={isSuper ? deleteItem : undefined}
               />
             )}
 
@@ -653,21 +656,21 @@ function AppShell() {
                 activeCatStats={activeCatStats}
                 onSelectCategory={(catKey) => setSelectedCategory(catKey)}
                 onAddInCategory={
-                  isAdmin
+                  isSuper
                     ? (cat) => {
                         navigateTo('new');
                         selectNewCategory(cat);
                       }
                     : undefined
                 }
-                onEditItem={isAdmin ? openEditItem : undefined}
-                onDeleteItem={isAdmin ? deleteItem : undefined}
+                onEditItem={canManage ? openEditItem : undefined}
+                onDeleteItem={isSuper ? deleteItem : undefined}
                 refreshing={refreshing}
                 onRefresh={refreshDashboard}
               />
             )}
 
-            {screen === 'new' && isAdmin && (
+            {screen === 'new' && isSuper && (
               <NewItemScreen
                 items={items}
                 newCat={newCat}
@@ -701,7 +704,7 @@ function AppShell() {
                 setDiscount={setDiscount}
                 notes={notes}
                 setNotes={setNotes}
-                saleLocations={isAdmin && !effectiveView ? openLocations : []}
+                saleLocations={isSuper && !effectiveView ? openLocations : []}
                 saleLocationID={effectiveSaleLocation}
                 onChangeSaleLocation={changeSaleLocation}
                 items={posItems}
@@ -731,7 +734,7 @@ function AppShell() {
                 onLoadMore={history.loadMore}
                 onOpenInvoice={openHistoricalInvoice}
                 loadingInvoiceId={loadingInvoiceId}
-                showLocation={isAdmin && multiLocation && !viewLocationID}
+                showLocation={isSuper && multiLocation && !viewLocationID}
               />
             )}
 
@@ -745,17 +748,17 @@ function AppShell() {
               />
             )}
 
-            {screen === 'accounts' && isAdmin && (
+            {screen === 'accounts' && canManage && (
               <AccountsScreen token={token} currentUser={user} locations={locations} />
             )}
 
-            {screen === 'locations' && isAdmin && (
+            {screen === 'locations' && isSuper && (
               <LocationsScreen token={token} locations={locations} onChanged={loadLocations} />
             )}
           </View>
 
           {!isDesktop && (
-            <BottomNav activeScreen={screen} onNavigate={navigateTo} hiddenTabs={isAdmin ? [] : ['new']} />
+            <BottomNav activeScreen={screen} onNavigate={navigateTo} hiddenTabs={isSuper ? [] : ['new']} />
           )}
         </KeyboardAvoidingView>
       </View>
@@ -765,17 +768,18 @@ function AppShell() {
         item={editingItem}
         isDesktop={isDesktop}
         onClose={() => setEditModalVisible(false)}
-        onSaveInfo={saveEditItem}
+        onSaveInfo={isSuper ? saveEditItem : undefined}
         onAdjustStock={adjustStock}
         onTransfer={transferStock}
         locations={openLocations}
-        defaultLocationID={viewLocationID}
+        defaultLocationID={isSuper ? viewLocationID : user?.locationID ?? null}
+        lockSource={!isSuper}
       />
 
       <ExportModal
         visible={exportModalVisible}
         token={token}
-        locationID={isAdmin ? viewLocationID : null}
+        locationID={isSuper ? viewLocationID : null}
         locationName={viewLocationName}
         items={items}
         isDesktop={isDesktop}

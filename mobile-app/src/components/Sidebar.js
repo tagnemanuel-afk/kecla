@@ -22,7 +22,8 @@ function NavItem({ icon, label, active, onPress }) {
  * Barre latérale (version bureau / tablette).
  */
 export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavigate, onExport, onOpenAccounts, onOpenLocations, onLogout }) {
-  const isAdmin = user?.role === 'ADMIN';
+  const isSuper = user?.role === 'SUPER_ADMIN';
+  const canManage = isSuper || user?.role === 'ADMIN';
   const { colors } = useTheme();
 
   return (
@@ -51,7 +52,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           onPress={() => onNavigate('dashboard')}
         />
 
-        {isAdmin ? (
+        {isSuper ? (
         <Pressable
           onPress={() => onNavigate('new')}
           accessibilityRole="button"
@@ -78,7 +79,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           active={screen === 'history'}
           onPress={() => onNavigate('history')}
         />
-        {isAdmin ? <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} /> : null}
+        {canManage ? <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} /> : null}
         {onOpenLocations ? (
           <NavItem icon="business-outline" label="Dépôts" active={screen === 'locations'} onPress={onOpenLocations} />
         ) : null}

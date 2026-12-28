@@ -10,9 +10,16 @@ import { triggerNotification } from '../utils/feedback';
 const EMPTY_FORM = { name: '', email: '', userID: '', password: '', role: 'CAISSIER', locationID: null };
 const ROLE_OPTIONS = [
   { key: 'CAISSIER', label: 'Caissier' },
-  { key: 'ADMIN', label: 'Gérant' },
+  { key: 'ADMIN', label: 'Chef de dépôt' },
+  { key: 'SUPER_ADMIN', label: 'Super admin' },
 ];
-const roleLabel = (role) => (role === 'ADMIN' ? 'Gérant' : 'Caissier');
+const ROLE_HINTS = {
+  CAISSIER: 'Vend et consulte le stock de son dépôt. Ne modifie ni les prix ni le stock.',
+  ADMIN: 'Gère son dépôt : caissiers, entrées et sorties de stock, transferts, export. Ne change pas les prix.',
+  SUPER_ADMIN: 'Accès à tout : tous les dépôts, produits, prix, chefs de dépôt.',
+};
+const roleLabel = (role) => ROLE_OPTIONS.find((r) => r.key === role)?.label || 'Caissier';
+const needsLocation = (role) => role !== 'SUPER_ADMIN';
 
 function formatDate(value) {
   if (!value) return 'jamais';
@@ -25,6 +32,8 @@ function formatDate(value) {
  * réinitialisation du mot de passe.
  */
 export function AccountsScreen({ token, currentUser, locations = [] }) {
+  // Le super admin choisit rôle et dépôt ; un chef de dépôt ne crée que des caissiers chez lui.
+  const isSuper = currentUser?.role === 'SUPER_ADMIN';
   const openLocations = locations.filter((l) => l.isActive);
   const locationOptions = openLocations.map((l) => ({ key: l.locationID, label: l.locationName }));
   const defaultLocation = openLocations[0]?.locationID ?? null;
@@ -73,8 +82,8 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
       email: form.email.trim(),
       userID: form.userID.trim(),
       password: form.password,
-      role: form.role,
-      locationID: form.role === 'ADMIN' ? undefined : form.locationID ?? defaultLocation,
+      role: isSuper ? form.role : 'CAISSIER',
+      locationID: !isSuper ? undefined : needsLocation(form.role) ? form.locationID ?? defaultLocation : undefined,
     };
     if (!payload.name || !payload.email || !payload.userID) {
       setFormError('Nom, email et identifiant sont requis.');
@@ -84,8 +93,8 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
       setFormError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
-    if (payload.role !== 'ADMIN' && !payload.locationID) {
-      setFormError('Choisissez le dépôt du caissier.');
+    if (isSuper && needsLocation(payload.role) && !payload.locationID) {
+      setFormError('Choisissez le dépôt de ce compte.');
       return;
     }
     setCreating(true);
@@ -129,7 +138,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
 
   async function saveRole(u) {
     const body = { role: roleDraft.role };
-    if (roleDraft.role !== 'ADMIN') body.locationID = roleDraft.locationID ?? defaultLocation;
+    if (needsLocation(roleDraft.role)) body.locationID = roleDraft.locationID ?? defaultLocation;
     setBusyId(u.adminID);
     try {
       const data = await apiRequest(`/api/users/${u.adminID}`, { method: 'PATCH', token, body });
@@ -229,13 +238,17 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
             secureTextEntry
             autoCapitalize="none"
           />
-          <ChoiceChips label="Rôle" options={ROLE_OPTIONS} value={form.role} onChange={(v) => updateForm('role', v)} />
-          <Text style={[styles.hint, { color: colors.textMuted }]}>
-            {form.role === 'ADMIN'
-              ? 'Le gérant a accès à tout : prix, stock, comptes, dépôts et export.'
-              : 'Le caissier vend et consulte le stock de son dépôt. Il ne peut pas modifier les prix ni le stock.'}
-          </Text>
-          {form.role !== 'ADMIN' && locationOptions.length > 0 ? (
+          {isSuper ? (
+            <>
+              <ChoiceChips label="Rôle" options={ROLE_OPTIONS} value={form.role} onChange={(v) => updateForm('role', v)} />
+              <Text style={[styles.hint, { color: colors.textMuted }]}>{ROLE_HINTS[form.role]}</Text>
+            </>
+          ) : (
+            <Text style={[styles.hint, { color: colors.textMuted }]}>
+              Le compte sera un caissier de {currentUser?.locationName || 'votre dépôt'}.
+            </Text>
+          )}
+          {isSuper && needsLocation(form.role) && locationOptions.length > 0 ? (
             <ChoiceChips
               label="Dépôt"
               options={locationOptions}
@@ -284,11 +297,11 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
                 <Text style={[styles.meta, { color: colors.textMuted }]}>Dernière connexion : {formatDate(u.lastLogin)}</Text>
               </View>
               <View style={styles.badges}>
-                <Badge label={roleLabel(u.role)} variant={u.role === 'ADMIN' ? 'primary' : 'neutral'} />
+                <Badge label={roleLabel(u.role)} variant={u.role === 'CAISSIER' ? 'neutral' : 'primary'} />
                 {!u.isActive ? <Badge label="Désactivé" variant="danger" /> : null}
               </View>
             </View>
-            {u.role !== 'ADMIN' && u.locationName ? (
+            {needsLocation(u.role) && u.locationName ? (
               <View style={styles.locRow}>
                 <Ionicons name="business-outline" size={14} color={colors.textMuted} />
                 <Text style={[styles.meta, { color: colors.textSecondary }]}>{u.locationName}</Text>
@@ -303,7 +316,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
                   value={roleDraft.role}
                   onChange={(v) => setRoleDraft((d) => ({ ...d, role: v }))}
                 />
-                {roleDraft.role !== 'ADMIN' && locationOptions.length > 0 ? (
+                {needsLocation(roleDraft.role) && locationOptions.length > 0 ? (
                   <ChoiceChips
                     label="Dépôt"
                     options={locationOptions}
@@ -347,7 +360,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
               </View>
             ) : (
               <View style={styles.userActions}>
-                {!isMe && (
+                {!isMe && isSuper && (
                   <Button
                     title="Rôle"
                     variant="secondary"

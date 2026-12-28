@@ -73,8 +73,11 @@ async function migrate() {
       );
       console.log('[migrate] Admin.locationID ajouté.');
     }
-    // Rôles connus : ADMIN (gérant) et CAISSIER. Tout autre rôle devient gérant.
-    await conn.query("UPDATE Admin SET role = 'ADMIN' WHERE role NOT IN ('ADMIN', 'CAISSIER')");
+    // Rôles : SUPER_ADMIN (tous les dépôts), ADMIN (chef d'un dépôt), CAISSIER.
+    // Un ancien gérant sans dépôt devient super admin ; un rôle inconnu aussi.
+    await conn.query(
+      "UPDATE Admin SET role = 'SUPER_ADMIN', locationID = NULL WHERE (role = 'ADMIN' AND locationID IS NULL) OR role NOT IN ('SUPER_ADMIN', 'ADMIN', 'CAISSIER')"
+    );
 
     // 6. Chaque vente est liée à un dépôt ; les anciennes vont au premier dépôt.
     if (!(await columnExists(conn, 'SalesOrder', 'locationID'))) {

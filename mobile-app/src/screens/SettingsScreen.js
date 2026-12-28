@@ -31,7 +31,9 @@ function SettingsRow({ icon, label, hint, onPress, danger }) {
  */
 export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations, onLogout }) {
   const { colors } = useTheme();
-  const isAdmin = user?.role === 'ADMIN';
+  const isSuper = user?.role === 'SUPER_ADMIN';
+  const isAdmin = isSuper || user?.role === 'ADMIN';
+  const roleName = isSuper ? 'Super admin' : user?.role === 'ADMIN' ? 'Chef de dépôt' : 'Caissier';
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -46,8 +48,8 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
             {user?.name}
           </Text>
           <Text style={[styles.rowHint, { color: colors.textMuted }]} numberOfLines={1}>
-            {isAdmin ? 'Gérant' : 'Caissier'}
-            {!isAdmin && user?.locationName ? ` • ${user.locationName}` : ''} • {user?.userID}
+            {roleName}
+            {!isSuper && user?.locationName ? ` • ${user.locationName}` : ''} • {user?.userID}
           </Text>
         </View>
       </Card>
@@ -61,16 +63,18 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
         <>
           <Text style={[styles.section, { color: colors.textMuted }]}>Gestion</Text>
           <Card padded={false} style={styles.group}>
+{isSuper ? (
             <SettingsRow
               icon="business-outline"
               label="Dépôts"
               hint="Créer un dépôt, changer son adresse, le fermer"
               onPress={onOpenLocations}
             />
+            ) : null}
             <SettingsRow
               icon="people-outline"
-              label="Comptes et rôles"
-              hint="Gérants, caissiers, mots de passe"
+              label={isSuper ? 'Comptes et rôles' : 'Comptes du dépôt'}
+              hint={isSuper ? 'Chefs de dépôt, caissiers, mots de passe' : 'Créer un caissier, changer un mot de passe'}
               onPress={onOpenAccounts}
             />
             <SettingsRow

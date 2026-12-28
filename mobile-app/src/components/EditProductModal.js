@@ -51,6 +51,7 @@ export function EditProductModal({
   onTransfer,
   locations = [],
   defaultLocationID = null,
+  lockSource = false,
 }) {
   const { colors } = useTheme();
   const multi = locations.length > 1;
@@ -232,7 +233,7 @@ export function EditProductModal({
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                Modifier le produit & le stock
+                {onSaveInfo ? 'Modifier le produit' : 'Stock du produit'}
               </Text>
               <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
                 {item?.itemName}
@@ -257,7 +258,8 @@ export function EditProductModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollBody}
           >
-            {/* ==================== SECTION A: PRODUCT INFO ==================== */}
+            {onSaveInfo ? (
+            <>
             <View
               style={[
                 styles.sectionBox,
@@ -265,7 +267,7 @@ export function EditProductModal({
               ]}
             >
               <Text style={[styles.sectionHeader, { color: colors.primary }]}>
-                A. Informations produit
+                Informations produit
               </Text>
 
               <Input label="Nom du produit" value={name} onChangeText={setName} />
@@ -369,6 +371,8 @@ export function EditProductModal({
                 size="md"
               />
             </View>
+            </>
+            ) : null}
 
             {/* ==================== SECTION B: STOCK MANAGEMENT ==================== */}
             <View
@@ -379,7 +383,7 @@ export function EditProductModal({
             >
               <View style={styles.stockHeaderRow}>
                 <Text style={[styles.sectionHeader, { color: colors.primary }]}>
-                  B. Gestion du stock
+                  Gestion du stock
                 </Text>
                 <Badge
                   label={`Stock actuel : ${currentStock} ${item?.unit || ''}`}
@@ -387,7 +391,7 @@ export function EditProductModal({
                 />
               </View>
 
-              {multi ? (
+              {multi && !lockSource ? (
                 <ChoiceChips
                   label="Dépôt"
                   options={locations.map((l) => ({ key: l.locationID, label: `${l.locationName} (${Number(item?.stockByLocation?.[l.locationID] || 0)})` }))}
