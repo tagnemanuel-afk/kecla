@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES } from '../constants';
-import { Badge, Button, Card, CataloguePicker, Input } from '../components';
+import { Button, Card, CataloguePicker, Input } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
+import { keepDigits, parseAmount } from '../utils/number';
 
 /**
- * Theme-aware guided new product registration screen.
+ * Ajout d’un nouveau produit.
  */
 export function NewItemScreen({
   items = [],
@@ -22,6 +23,8 @@ export function NewItemScreen({
   setNewPrice,
   newStock,
   setNewStock,
+  newReorder = '5',
+  setNewReorder,
   savingNew,
   onSave,
 }) {
@@ -34,7 +37,8 @@ export function NewItemScreen({
 
   const adjustQty = (delta) => {
     triggerSelection();
-    const next = Math.max(0, Number(newStock || 0) + delta);
+    const current = parseAmount(newStock);
+    const next = Math.max(0, (Number.isNaN(current) ? 0 : current) + delta);
     setNewStock(String(next));
   };
 
@@ -47,10 +51,10 @@ export function NewItemScreen({
       >
         <Card>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Étape 1 : Sélectionnez le type de boisson
+            Quel type de boisson ?
           </Text>
           <Text style={[styles.hint, { color: colors.textMuted }]}>
-            Pour les bières, choisissez directement depuis le catalogue officiel Boissons du Cameroun (SABC) & UCB / Kadji ou ajoutez une marque manuellement.
+            Pour les bières, un catalogue SABC / UCB est proposé ; vous pouvez aussi saisir une marque à la main.
           </Text>
           <View style={styles.catGrid}>
             {CATEGORIES.map((cat) => (
@@ -64,15 +68,17 @@ export function NewItemScreen({
                 style={[styles.selectCatCard, { backgroundColor: colors.bg }]}
               >
                 <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name={cat.iconName || 'cube-outline'} size={22} color={colors.primary} />
+                  <Ionicons name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
                 </View>
-                <Text style={[styles.catCardTitle, { color: colors.text }]}>{cat.label}</Text>
-                <Text style={[styles.catCardSub, { color: colors.textMuted }]}>{cat.desc}</Text>
-                <Badge
-                  label={`Défaut : ${cat.defaultUnit}`}
-                  variant="primary"
-                  style={styles.defaultBadge}
-                />
+                <View style={styles.catText}>
+                  <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>
+                    {cat.label}
+                  </Text>
+                  <Text style={[styles.catCardSub, { color: colors.textMuted }]} numberOfLines={1}>
+                    {cat.defaultUnit}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
               </Card>
             ))}
           </View>
@@ -96,7 +102,7 @@ export function NewItemScreen({
             </Text>
           </View>
           <Button
-            title="← Changer"
+            title="Changer"
             onPress={() => setNewCat(null)}
             variant="ghost"
             size="md"
@@ -242,10 +248,10 @@ export function NewItemScreen({
               }
               value={newPrice}
               onChangeText={(val) => {
-                setNewPrice(val);
+                setNewPrice(keepDigits(val));
                 setIsProvisionalPrice(false);
               }}
-              keyboardType="numeric"
+              keyboardType="number-pad"
               placeholder="800"
             />
           </View>
@@ -271,8 +277,8 @@ export function NewItemScreen({
                 containerStyle={styles.qtyInputWrap}
                 inputStyle={styles.qtyInput}
                 value={newStock}
-                onChangeText={setNewStock}
-                keyboardType="numeric"
+                onChangeText={(v) => setNewStock(keepDigits(v))}
+                keyboardType="number-pad"
                 placeholder="0"
               />
               <Pressable
@@ -290,6 +296,17 @@ export function NewItemScreen({
             </View>
           </View>
         </View>
+
+        {setNewReorder ? (
+          <Input
+            label="Seuil d'alerte stock"
+            helperText="Le produit est signalé « stock faible » à ce niveau ou en dessous."
+            value={newReorder}
+            onChangeText={(v) => setNewReorder(keepDigits(v))}
+            keyboardType="number-pad"
+            placeholder="5"
+          />
+        ) : null}
 
         <Button
           title={`Enregistrer dans ${newCat.label}`}
@@ -320,29 +337,34 @@ const styles = StyleSheet.create({
   catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   selectCatCard: {
-    flex: 1,
-    minWidth: 170,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexGrow: 1,
+    flexBasis: '45%',
+    minWidth: 150,
+    padding: spacing.sm + 2,
   },
   catIconWrap: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
+  },
+  catText: {
+    flex: 1,
+    minWidth: 0,
   },
   catCardTitle: {
-    ...typography.headline,
+    ...typography.callout,
   },
   catCardSub: {
     ...typography.caption,
     marginTop: 2,
-  },
-  defaultBadge: {
-    marginTop: spacing.sm,
   },
   step2Header: {
     flexDirection: 'row',

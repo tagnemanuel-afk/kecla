@@ -1,10 +1,10 @@
 /**
- * Restrained Swiss/Industrial border radius scale (no bubbly consumer curves).
+ * Arrondis des coins.
  */
 export const radius = {
-  sm: 4,
-  md: 6,
-  lg: 8,
-  xl: 10,
+  sm: 6,
+  md: 10,
+  lg: 14,
+  xl: 18,
   full: 9999,
 };

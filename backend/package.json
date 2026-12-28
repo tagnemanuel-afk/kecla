@@ -1,11 +1,17 @@
 {
   "name": "keclasarl-backend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Backend Node.js + Express + MySQL pour KeclaSARL Yaoundé Jouvence",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "migrate": "node --env-file-if-exists=.env migrate.js",
+    "init-db": "node --env-file-if-exists=.env init-db.js --force",
+    "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

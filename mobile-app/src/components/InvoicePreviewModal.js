@@ -21,7 +21,7 @@ import { Badge } from './Badge';
 import { Button } from './Button';
 
 /**
- * Theme-aware KECLA SARL invoice preview modal with Print, Download & Share PDF actions.
+ * Aperçu de la facture (imprimer, télécharger, partager).
  */
 export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
   const { colors } = useTheme();
@@ -78,7 +78,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
       triggerNotification('success');
     } catch (err) {
       triggerNotification('error');
-      setPdfError(err.message || 'Impossible de générer/partager le PDF.');
+      setPdfError(err.message || 'Le PDF n’a pas pu être créé.');
     } finally {
       setBusy(false);
     }
@@ -247,12 +247,19 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
               <View
                 style={[styles.sumRow, styles.grandTotalRow, { borderTopColor: colors.primary }]}
               >
-                <Text style={[styles.grandLabel, { color: colors.text }]}>TOTAL</Text>
+                <Text style={[styles.grandLabel, { color: colors.text }]}>Total</Text>
                 <Text style={[styles.grandVal, { color: colors.accent }]}>
                   {fmtFCFA(totalAmount)}
                 </Text>
               </View>
             </View>
+
+            {invoice.notes ? (
+              <View style={[styles.notesBox, { borderColor: colors.borderStrong }]}>
+                <Text style={[styles.notesLabel, { color: colors.textMuted }]}>Notes</Text>
+                <Text style={[styles.notesText, { color: colors.text }]}>{invoice.notes}</Text>
+              </View>
+            ) : null}
 
             <Text style={[styles.footerText, { color: colors.textMuted }]}>
               Merci pour votre confiance ! • KECLA SARL — Jouvence, Yaoundé
@@ -265,13 +272,13 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                   { color: colors.danger, backgroundColor: colors.dangerSoft },
                 ]}
               >
-                ⚠ {pdfError}
+                {pdfError}
               </Text>
             ) : null}
 
             <View style={styles.actions}>
               <Button
-                title={Platform.OS === 'web' ? 'Imprimer / Enregistrer PDF' : 'Imprimer'}
+                title={Platform.OS === 'web' ? 'Imprimer' : 'Imprimer'}
                 onPress={handlePrint}
                 loading={busy}
                 variant="primary"
@@ -281,7 +288,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
               />
               {Platform.OS !== 'web' && (
                 <Button
-                  title="Télécharger / Partager PDF"
+                  title="Télécharger le PDF"
                   onPress={handleShare}
                   loading={busy}
                   variant="accent"
@@ -299,6 +306,23 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  notesBox: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 6,
+    padding: 10,
+    marginTop: 12,
+  },
+  notesLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  notesText: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
   overlay: {
     flex: 1,
     justifyContent: 'center',

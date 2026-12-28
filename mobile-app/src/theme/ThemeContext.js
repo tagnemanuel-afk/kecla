@@ -24,7 +24,7 @@ const ThemeContext = createContext({
 });
 
 /**
- * Provides Light / Dark / System theme state with local persistence.
+ * Thème courant, mémorisé sur l’appareil.
  */
 export function ThemeProvider({ children }) {
   const systemScheme = useColorScheme();

@@ -19,16 +19,49 @@ import { Button } from './Button';
 import { Input } from './Input';
 
 const EXPORT_TYPES = [
-  { key: 'all', label: 'Classeur complet (5 feuilles)' },
-  { key: 'catalogue', label: 'Catalogue Produits' },
-  { key: 'inventory', label: 'Inventaire Actuel' },
-  { key: 'movements', label: 'Mouvements de Stock' },
-  { key: 'sales', label: 'Historique des Ventes' },
-  { key: 'summary', label: 'Résumé des Revenus' },
+  { key: 'all', label: 'Tout (5 feuilles)' },
+  { key: 'catalogue', label: 'Catalogue produits' },
+  { key: 'inventory', label: 'Inventaire actuel' },
+  { key: 'movements', label: 'Mouvements de stock' },
+  { key: 'sales', label: 'Ventes' },
+  { key: 'summary', label: 'Résumé des recettes' },
+];
+
+// Date locale au format AAAA-MM-JJ (pas toISOString, qui passe en UTC).
+function ymd(d) {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function datePreset(key) {
+  const today = new Date();
+  if (key === 'today') return [ymd(today), ymd(today)];
+  if (key === '7d') {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    return [ymd(start), ymd(today)];
+  }
+  if (key === 'month') return [ymd(new Date(today.getFullYear(), today.getMonth(), 1)), ymd(today)];
+  if (key === 'lastMonth') {
+    return [
+      ymd(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
+      ymd(new Date(today.getFullYear(), today.getMonth(), 0)),
+    ];
+  }
+  return ['', ''];
+}
+
+const DATE_PRESETS = [
+  { key: 'today', label: "Aujourd'hui" },
+  { key: '7d', label: '7 jours' },
+  { key: 'month', label: 'Ce mois' },
+  { key: 'lastMonth', label: 'Mois dernier' },
+  { key: 'all', label: 'Toutes les dates' },
 ];
 
 /**
- * Theme-aware modal for configuring and exporting real database records to Excel (.xlsx).
+ * Fenêtre d’export Excel.
  */
 export function ExportModal({ visible, token, items = [], isDesktop, onClose }) {
   const { colors } = useTheme();
@@ -153,7 +186,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.body}
           >
-            <Text style={[styles.label, { color: colors.text }]}>1. Type d'export</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Que voulez-vous exporter ?</Text>
             <View style={styles.pillGrid}>
               {EXPORT_TYPES.map((t) => {
                 const selected = exportType === t.key;
@@ -189,7 +222,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
               })}
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>2. Périmètre des données</Text>
+            <Text style={[styles.label, { color: colors.text }]}>Données</Text>
             <View style={styles.scopeRow}>
               <Pressable
                 onPress={() => {
@@ -253,6 +286,41 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
                   { backgroundColor: colors.bg, borderColor: colors.borderStrong },
                 ]}
               >
+                <Text style={[styles.label, { color: colors.text }]}>Période</Text>
+                <View style={[styles.pillGrid, { marginBottom: spacing.md }]}>
+                  {DATE_PRESETS.map((p) => {
+                    const [ps, pe] = datePreset(p.key);
+                    const active = startDate.trim() === ps && endDate.trim() === pe;
+                    return (
+                      <Pressable
+                        key={p.key}
+                        onPress={() => {
+                          setStartDate(ps);
+                          setEndDate(pe);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[
+                          styles.chip,
+                          {
+                            borderColor: active ? colors.primaryAction : colors.borderStrong,
+                            backgroundColor: active ? colors.primaryAction : colors.surfaceMuted,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            { color: active ? colors.onPrimary : colors.text },
+                            active && { fontWeight: '700' },
+                          ]}
+                        >
+                          {p.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 <View style={styles.dateRow}>
                   <View style={{ flex: 1 }}>
                     <Input
@@ -385,7 +453,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
                   { color: colors.danger, backgroundColor: colors.dangerSoft },
                 ]}
               >
-                ⚠ {error}
+                {error}
               </Text>
             ) : null}
             {successMsg ? (
@@ -395,12 +463,12 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose }) 
                   { color: colors.success, backgroundColor: colors.successSoft },
                 ]}
               >
-                ✓ {successMsg}
+                {successMsg}
               </Text>
             ) : null}
 
             <Button
-              title={exporting ? 'Génération...' : 'Télécharger / Partager (.xlsx)'}
+              title={exporting ? 'Préparation…' : 'Télécharger le fichier Excel'}
               onPress={handleExport}
               loading={exporting}
               variant="accent"

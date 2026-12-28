@@ -2,89 +2,307 @@ const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const config = require('./config');
 const pool = require('./db');
+const migrate = require('./migrate');
+const { createRateLimiter } = require('./lib/rateLimit');
+const {
+  HttpError,
+  isValidDate,
+  parseId,
+  parseSaleRequest,
+  parseAdjustRequest,
+  parseItemRequest,
+  classifyMovement,
+  allocateExit,
+} = require('./lib/validation');
 
 const app = express();
-const PORT = process.env.PORT || 3001;
-const JWT_SECRET = process.env.JWT_SECRET || 'keclasarl_jouvence_secret_2026';
+app.set('trust proxy', 1); // Railway place le serveur derrière un proxy
 
-app.use(cors());
-app.use(express.json());
+// ==================== CORS ====================
+if (config.corsOrigins.length === 0) {
+  console.warn('[cors] CORS_ORIGINS non défini : toutes les origines sont acceptées.');
+}
+app.use(
+  cors({
+    origin(origin, cb) {
+      // Pas d'en-tête Origin = application mobile native ou outil serveur.
+      if (!origin || config.corsOrigins.length === 0) return cb(null, true);
+      return cb(null, config.corsOrigins.includes(origin.replace(/\/+$/, '')));
+    },
+  })
+);
+app.use(express.json({ limit: '100kb' }));
 
-// Auth Middleware
-function authMiddleware(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ success: false, message: 'Authentification requise.' });
+// ==================== HELPERS ====================
+const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+async function withTransaction(fn) {
+  const conn = await pool.getConnection();
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    next();
-  } catch {
-    return res.status(401).json({ success: false, message: 'Session expirée. Veuillez vous reconnecter.' });
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
   }
 }
 
-// Health check
-app.get('/api/health', async (req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ success: true, app: 'KeclaSARL Yaoundé Jouvence', db: 'MySQL OK' });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Erreur MySQL : ' + err.message });
+function actorName(req) {
+  return (req.user && (req.user.name || req.user.userID)) || 'KeclaSARL';
+}
+
+function signToken(user) {
+  return jwt.sign(user, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+}
+
+async function findOrCreateCategory(conn, name) {
+  const label = name || 'Boissons Générales';
+  const [cats] = await conn.query('SELECT categoryID FROM Category WHERE categoryName = ?', [label]);
+  if (cats.length > 0) return cats[0].categoryID;
+  const [res] = await conn.query('INSERT INTO Category (categoryName, description) VALUES (?, ?)', [
+    label,
+    'Catégorie boissons',
+  ]);
+  return res.insertId;
+}
+
+async function ensureDefaultLocationAndBatch(conn, itemID, initialQty, unitPrice) {
+  const [locs] = await conn.query('SELECT locationID FROM Location WHERE isActive = TRUE LIMIT 1');
+  let locationID;
+  if (locs.length === 0) {
+    const [locRes] = await conn.query(
+      'INSERT INTO Location (locationName, locationType, address) VALUES (?, ?, ?)',
+      ['Dépôt Principal Jouvence', 'Entrepôt Principal', 'Yaoundé, Quartier Jouvence']
+    );
+    locationID = locRes.insertId;
+  } else {
+    locationID = locs[0].locationID;
   }
-});
+
+  const batchNumber = `LOT-${itemID}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const [batchRes] = await conn.query(
+    'INSERT INTO Batch (itemID, batchNumber, manufacturingDate, expirationDate, quantity, purchasePrice, storageConditions) VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 180 DAY), ?, ?, ?)',
+    [itemID, batchNumber, initialQty, unitPrice, 'Dépôt Boissons']
+  );
+  const [stockRes] = await conn.query(
+    'INSERT INTO Stock (itemID, batchID, locationID, quantity, status) VALUES (?, ?, ?, ?, ?)',
+    [itemID, batchRes.insertId, locationID, initialQty, 'Available']
+  );
+  return { locationID, batchID: batchRes.insertId, stockID: stockRes.insertId };
+}
+
+async function insertMovement(conn, { itemID, batchID, locationID, quantity, movementType, movedBy, reason }) {
+  await conn.query(
+    'INSERT INTO StockMovement (itemID, batchID, fromLocationID, toLocationID, quantity, movementType, movedBy, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [itemID, batchID, locationID, locationID, quantity, movementType, movedBy, reason, 'Completed']
+  );
+}
 
 // ==================== AUTH ====================
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    const { userID, name, email, password } = req.body;
-    if (!userID || !name || !email || !password || password.length < 6) {
-      return res.status(400).json({ success: false, message: 'Tous les champs sont requis (mot de passe min. 6 caractères).' });
-    }
-    const [existing] = await pool.query('SELECT adminID FROM Admin WHERE userID = ? OR email = ?', [userID.trim(), email.trim()]);
-    if (existing.length > 0) {
-      return res.status(409).json({ success: false, message: 'Identifiant ou email déjà utilisé.' });
-    }
-    const hash = await bcrypt.hash(password, 10);
-    const [result] = await pool.query(
-      'INSERT INTO Admin (userID, password, name, email, role, isActive) VALUES (?, ?, ?, ?, ?, TRUE)',
-      [userID.trim(), hash, name.trim(), email.trim(), 'ADMIN']
-    );
-    const user = { adminID: result.insertId, userID: userID.trim(), name: name.trim(), email: email.trim(), role: 'ADMIN' };
-    const token = jwt.sign(user, JWT_SECRET, { expiresIn: '7d' });
-    res.json({ success: true, token, user });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Trop de tentatives. Réessayez dans quelques minutes.',
 });
 
-app.post('/api/auth/login', async (req, res) => {
+function readToken(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7) : null;
+}
+
+const authMiddleware = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  if (!token) throw new HttpError(401, 'Authentification requise.');
+  let payload;
   try {
-    const { userID, password } = req.body;
-    if (!userID || !password) {
-      return res.status(400).json({ success: false, message: 'Identifiant et mot de passe requis.' });
+    payload = jwt.verify(token, config.jwtSecret);
+  } catch {
+    throw new HttpError(401, 'Session expirée. Veuillez vous reconnecter.');
+  }
+  // Un compte désactivé perd l'accès immédiatement.
+  const [rows] = await pool.query(
+    'SELECT adminID, userID, name, email, role FROM Admin WHERE adminID = ? AND isActive = TRUE',
+    [payload.adminID]
+  );
+  if (rows.length === 0) throw new HttpError(401, 'Compte désactivé ou introuvable.');
+  req.user = rows[0];
+  next();
+});
+
+app.get(
+  '/api/health',
+  asyncHandler(async (req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.json({ success: true, app: 'KeclaSARL Yaoundé Jouvence', db: 'MySQL OK' });
+    } catch (err) {
+      console.error('[health]', err);
+      res.status(500).json({ success: false, message: 'Base de données indisponible.' });
     }
-    const [rows] = await pool.query('SELECT * FROM Admin WHERE userID = ? AND isActive = TRUE', [userID.trim()]);
-    if (rows.length === 0) {
-      return res.status(401).json({ success: false, message: 'Identifiant ou mot de passe incorrect.' });
+  })
+);
+
+/**
+ * Inscription :
+ *  - si aucun compte n'existe encore, le premier compte est créé librement (installation) ;
+ *  - ensuite, seul un administrateur connecté peut créer de nouveaux comptes.
+ */
+app.post(
+  '/api/auth/register',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const userID = typeof req.body.userID === 'string' ? req.body.userID.trim() : '';
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (!userID || !name || !email || password.length < 8) {
+      throw new HttpError(400, 'Tous les champs sont requis (mot de passe min. 8 caractères).');
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Email invalide.');
+
+    // Qui fait la demande ? (facultatif : un admin connecté)
+    let creator = null;
+    const token = readToken(req);
+    if (token) {
+      try {
+        const payload = jwt.verify(token, config.jwtSecret);
+        const [rows] = await pool.query(
+          "SELECT adminID FROM Admin WHERE adminID = ? AND isActive = TRUE AND role = 'ADMIN'",
+          [payload.adminID]
+        );
+        creator = rows[0] || null;
+      } catch {
+        creator = null;
+      }
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const user = await withTransaction(async (conn) => {
+      const [[{ n }]] = await conn.query('SELECT COUNT(*) AS n FROM Admin FOR UPDATE');
+      if (n > 0 && !creator) {
+        throw new HttpError(403, 'Inscription fermée. Demandez à un administrateur de créer votre compte.');
+      }
+      const [existing] = await conn.query('SELECT adminID FROM Admin WHERE userID = ? OR email = ?', [userID, email]);
+      if (existing.length > 0) throw new HttpError(409, 'Identifiant ou email déjà utilisé.');
+      const [result] = await conn.query(
+        'INSERT INTO Admin (userID, password, name, email, role, isActive) VALUES (?, ?, ?, ?, ?, TRUE)',
+        [userID, hash, name, email, 'ADMIN']
+      );
+      return { adminID: result.insertId, userID, name, email, role: 'ADMIN' };
+    });
+
+    // Un admin qui crée un compte reste connecté sous son propre compte.
+    if (creator) return res.json({ success: true, user });
+    res.json({ success: true, token: signToken(user), user });
+  })
+);
+
+app.post(
+  '/api/auth/login',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const userID = typeof req.body.userID === 'string' ? req.body.userID.trim() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    if (!userID || !password) throw new HttpError(400, 'Identifiant et mot de passe requis.');
+
+    const [rows] = await pool.query('SELECT * FROM Admin WHERE userID = ? AND isActive = TRUE', [userID]);
     const admin = rows[0];
-    const ok = await bcrypt.compare(password, admin.password);
-    if (!ok) {
-      return res.status(401).json({ success: false, message: 'Identifiant ou mot de passe incorrect.' });
-    }
+    const ok = admin ? await bcrypt.compare(password, admin.password) : false;
+    if (!ok) throw new HttpError(401, 'Identifiant ou mot de passe incorrect.');
+
     await pool.query('UPDATE Admin SET lastLogin = CURRENT_TIMESTAMP WHERE adminID = ?', [admin.adminID]);
     const user = { adminID: admin.adminID, userID: admin.userID, name: admin.name, email: admin.email, role: admin.role };
-    const token = jwt.sign(user, JWT_SECRET, { expiresIn: '7d' });
-    res.json({ success: true, token, user });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+    res.json({ success: true, token: signToken(user), user });
+  })
+);
+
+app.get(
+  '/api/auth/me',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, user: req.user });
+  })
+);
+
+// ==================== COMPTES UTILISATEURS ====================
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'ADMIN') return next(new HttpError(403, 'Réservé aux administrateurs.'));
+  next();
+}
+
+app.get(
+  '/api/users',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const [users] = await pool.query(
+      'SELECT adminID, userID, name, email, role, isActive, createdDate, lastLogin FROM Admin ORDER BY isActive DESC, name'
+    );
+    res.json({
+      success: true,
+      users: users.map((u) => ({ ...u, isActive: Boolean(u.isActive) })),
+    });
+  })
+);
+
+/**
+ * Modifier un compte : activer / désactiver (isActive) et/ou réinitialiser le mot de passe (password).
+ * On ne peut pas se désactiver soi-même, ni désactiver le dernier administrateur actif.
+ */
+app.patch(
+  '/api/users/:id',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(400, 'Compte invalide.');
+    const hasActive = typeof req.body.isActive === 'boolean';
+    const hasPassword = req.body.password !== undefined;
+    if (!hasActive && !hasPassword) throw new HttpError(400, 'Rien à modifier.');
+    if (hasPassword && (typeof req.body.password !== 'string' || req.body.password.length < 8)) {
+      throw new HttpError(400, 'Le mot de passe doit contenir au moins 8 caractères.');
+    }
+    const hash = hasPassword ? await bcrypt.hash(req.body.password, 10) : null;
+
+    const user = await withTransaction(async (conn) => {
+      const [rows] = await conn.query('SELECT adminID, role, isActive FROM Admin WHERE adminID = ? FOR UPDATE', [id]);
+      if (rows.length === 0) throw new HttpError(404, 'Compte introuvable.');
+      const target = rows[0];
+
+      if (hasActive && req.body.isActive === false && target.isActive) {
+        if (id === Number(req.user.adminID)) throw new HttpError(400, 'Vous ne pouvez pas désactiver votre propre compte.');
+        if (target.role === 'ADMIN') {
+          const [[{ n }]] = await conn.query(
+            "SELECT COUNT(*) AS n FROM Admin WHERE role = 'ADMIN' AND isActive = TRUE FOR UPDATE"
+          );
+          if (n <= 1) throw new HttpError(400, 'Impossible de désactiver le dernier administrateur actif.');
+        }
+      }
+
+      if (hasActive) await conn.query('UPDATE Admin SET isActive = ? WHERE adminID = ?', [req.body.isActive, id]);
+      if (hash) await conn.query('UPDATE Admin SET password = ? WHERE adminID = ?', [hash, id]);
+
+      const [[updated]] = await conn.query(
+        'SELECT adminID, userID, name, email, role, isActive, createdDate, lastLogin FROM Admin WHERE adminID = ?',
+        [id]
+      );
+      return { ...updated, isActive: Boolean(updated.isActive) };
+    });
+    res.json({ success: true, user });
+  })
+);
 
 // ==================== DASHBOARD & ITEMS ====================
-app.get('/api/dashboard', authMiddleware, async (req, res) => {
-  try {
+app.get(
+  '/api/dashboard',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
     const [items] = await pool.query(`
       SELECT i.itemID, i.categoryID, c.categoryName, i.itemName, i.description, i.barcode,
              i.unitPrice, i.unit, i.reorderLevel, COALESCE(SUM(s.quantity), 0) AS currentStock
@@ -100,270 +318,231 @@ app.get('/api/dashboard', authMiddleware, async (req, res) => {
     const totalValue = items.reduce((sum, it) => sum + Number(it.currentStock || 0) * Number(it.unitPrice || 0), 0);
     const lowStockItems = items.filter((it) => Number(it.currentStock) <= Number(it.reorderLevel)).length;
 
-    res.json({
-      success: true,
-      summary: { totalItems, totalUnits, totalValue, lowStockItems },
-      items
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+    res.json({ success: true, summary: { totalItems, totalUnits, totalValue, lowStockItems }, items });
+  })
+);
 
-app.get('/api/categories', authMiddleware, async (req, res) => {
-  try {
+app.get(
+  '/api/categories',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
     const [rows] = await pool.query('SELECT * FROM Category WHERE isActive = TRUE ORDER BY categoryName');
     res.json({ success: true, categories: rows });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+  })
+);
 
-app.post('/api/categories', authMiddleware, async (req, res) => {
-  try {
-    const { categoryName, description } = req.body;
-    if (!categoryName) return res.status(400).json({ success: false, message: 'Nom de catégorie requis.' });
-    const [result] = await pool.query('INSERT INTO Category (categoryName, description) VALUES (?, ?)', [categoryName.trim(), description || '']);
+app.post(
+  '/api/categories',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const categoryName = typeof req.body.categoryName === 'string' ? req.body.categoryName.trim() : '';
+    if (!categoryName) throw new HttpError(400, 'Nom de catégorie requis.');
+    const [existing] = await pool.query('SELECT categoryID FROM Category WHERE categoryName = ?', [categoryName]);
+    if (existing.length > 0) throw new HttpError(409, 'Cette catégorie existe déjà.');
+    const [result] = await pool.query('INSERT INTO Category (categoryName, description) VALUES (?, ?)', [
+      categoryName,
+      typeof req.body.description === 'string' ? req.body.description.trim() : '',
+    ]);
     res.json({ success: true, categoryID: result.insertId });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+  })
+);
 
-async function ensureDefaultLocationAndBatch(conn, itemID, initialQty, unitPrice) {
-  let [locs] = await conn.query('SELECT locationID FROM Location WHERE isActive = TRUE LIMIT 1');
-  let locationID;
-  if (locs.length === 0) {
-    const [locRes] = await conn.query(
-      'INSERT INTO Location (locationName, locationType, address) VALUES (?, ?, ?)',
-      ['Dépôt Principal Jouvence', 'Entrepôt Principal', 'Yaoundé, Quartier Jouvence']
-    );
-    locationID = locRes.insertId;
-  } else {
-    locationID = locs[0].locationID;
-  }
-
-  const batchNumber = 'LOT-' + itemID + '-' + Date.now();
-  const [batchRes] = await conn.query(
-    'INSERT INTO Batch (itemID, batchNumber, manufacturingDate, expirationDate, quantity, purchasePrice, storageConditions) VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 180 DAY), ?, ?, ?)',
-    [itemID, batchNumber, initialQty, unitPrice, 'Dépôt Boissons']
-  );
-
-  await conn.query(
-    'INSERT INTO Stock (itemID, batchID, locationID, quantity, status) VALUES (?, ?, ?, ?, ?)',
-    [itemID, batchRes.insertId, locationID, initialQty, 'Available']
-  );
-
-  return { locationID, batchID: batchRes.insertId };
-}
-
-app.post('/api/items', authMiddleware, async (req, res) => {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const { itemName, categoryName, unitPrice, unit, reorderLevel, initialStock, description } = req.body;
-    if (!itemName || unitPrice == null || !unit) {
-      await conn.rollback();
-      return res.status(400).json({ success: false, message: 'Nom, prix et unité requis.' });
-    }
-
-    const catLabel = (categoryName && categoryName.trim()) || 'Boissons Générales';
-    let [cats] = await conn.query('SELECT categoryID FROM Category WHERE categoryName = ?', [catLabel]);
-    let categoryID;
-    if (cats.length === 0) {
-      const [cRes] = await conn.query('INSERT INTO Category (categoryName, description) VALUES (?, ?)', [catLabel, 'Catégorie boissons']);
-      categoryID = cRes.insertId;
-    } else {
-      categoryID = cats[0].categoryID;
-    }
-
-    const [itemRes] = await conn.query(
-      'INSERT INTO Item (categoryID, itemName, description, unitPrice, unit, reorderLevel, isActive) VALUES (?, ?, ?, ?, ?, ?, TRUE)',
-      [categoryID, itemName.trim(), description || '', Number(unitPrice), unit.trim(), Number(reorderLevel || 5)]
-    );
-    const itemID = itemRes.insertId;
-    const qty = Math.max(0, Number(initialStock || 0));
-    await ensureDefaultLocationAndBatch(conn, itemID, qty, Number(unitPrice));
-
-    await conn.commit();
-    res.json({ success: true, itemID });
-  } catch (err) {
-    await conn.rollback();
-    res.status(500).json({ success: false, message: err.message });
-  } finally {
-    conn.release();
-  }
-});
-
-app.put('/api/items/:id', authMiddleware, async (req, res) => {
-  try {
-    const { itemName, categoryName, unitPrice, unit, reorderLevel, description } = req.body;
-    if (!itemName || unitPrice == null || !unit) {
-      return res.status(400).json({ success: false, message: 'Nom, prix et conditionnement requis.' });
-    }
-
-    if (categoryName && categoryName.trim()) {
-      const catLabel = categoryName.trim();
-      let [cats] = await pool.query('SELECT categoryID FROM Category WHERE categoryName = ?', [catLabel]);
-      let categoryID;
-      if (cats.length === 0) {
-        const [cRes] = await pool.query('INSERT INTO Category (categoryName, description) VALUES (?, ?)', [catLabel, 'Catégorie boissons']);
-        categoryID = cRes.insertId;
-      } else {
-        categoryID = cats[0].categoryID;
-      }
-      await pool.query(
-        'UPDATE Item SET categoryID = ?, itemName = ?, unitPrice = ?, unit = ?, reorderLevel = ?, description = ? WHERE itemID = ?',
-        [categoryID, itemName.trim(), Number(unitPrice), unit.trim(), Number(reorderLevel || 5), description || '', req.params.id]
+app.post(
+  '/api/items',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const data = parseItemRequest(req.body);
+    const itemID = await withTransaction(async (conn) => {
+      const [dupes] = await conn.query(
+        'SELECT itemID FROM Item WHERE isActive = TRUE AND LOWER(itemName) = LOWER(?) AND LOWER(unit) = LOWER(?)',
+        [data.itemName, data.unit]
       );
-    } else {
-      await pool.query(
-        'UPDATE Item SET itemName = ?, unitPrice = ?, unit = ?, reorderLevel = ?, description = ? WHERE itemID = ?',
-        [itemName.trim(), Number(unitPrice), unit.trim(), Number(reorderLevel || 5), description || '', req.params.id]
+      if (dupes.length > 0) throw new HttpError(409, `${data.itemName} (${data.unit}) existe déjà.`);
+
+      const categoryID = await findOrCreateCategory(conn, data.categoryName);
+      const [itemRes] = await conn.query(
+        'INSERT INTO Item (categoryID, itemName, description, unitPrice, unit, reorderLevel, isActive) VALUES (?, ?, ?, ?, ?, ?, TRUE)',
+        [categoryID, data.itemName, data.description, data.unitPrice, data.unit, data.reorderLevel]
       );
-    }
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-app.delete('/api/items/:id', authMiddleware, async (req, res) => {
-  try {
-    await pool.query('UPDATE Item SET isActive = FALSE WHERE itemID = ?', [req.params.id]);
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-app.post('/api/stock/adjust', authMiddleware, async (req, res) => {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const { itemID, delta, operationType, quantity, reason } = req.body;
-    if (!itemID) {
-      await conn.rollback();
-      return res.status(400).json({ success: false, message: 'Produit requis.' });
-    }
-
-    let change;
-    let adjType;
-    let cleanReason = typeof reason === 'string' ? reason.trim() : '';
-
-    if (operationType !== undefined) {
-      const qty = Number(quantity);
-      if (!Number.isFinite(qty) || qty <= 0 || !Number.isInteger(qty)) {
-        await conn.rollback();
-        return res.status(400).json({ success: false, message: 'La quantité doit être un entier positif.' });
-      }
-      if (!cleanReason) {
-        await conn.rollback();
-        return res.status(400).json({ success: false, message: 'Un motif d’ajustement est obligatoire.' });
-      }
-      if (operationType === 'entry') {
-        change = qty;
-        adjType = 'Entrée';
-      } else if (operationType === 'exit') {
-        change = -qty;
-        adjType = 'Sortie';
-      } else {
-        await conn.rollback();
-        return res.status(400).json({ success: false, message: 'Type d’opération invalide (entry ou exit).' });
-      }
-    } else {
-      change = Number(delta || 0);
-      if (!Number.isFinite(change) || change === 0) {
-        await conn.rollback();
-        return res.status(400).json({ success: false, message: 'Variation de stock invalide.' });
-      }
-      adjType = change > 0 ? 'Entrée' : 'Sortie';
-      if (!cleanReason) cleanReason = 'Ajustement manuel';
-    }
-
-    const [stocks] = await conn.query(
-      'SELECT stockID, batchID, locationID, quantity FROM Stock WHERE itemID = ? ORDER BY stockID ASC LIMIT 1',
-      [itemID]
-    );
-
-    let previousStock = 0;
-    let newQty;
-    let batchID;
-    let locationID;
-
-    if (stocks.length === 0) {
-      if (change < 0) {
-        await conn.rollback();
-        return res.status(400).json({ success: false, message: 'Stock insuffisant pour cette sortie (stock actuel : 0).' });
-      }
-      const [itemRows] = await conn.query('SELECT unitPrice FROM Item WHERE itemID = ?', [itemID]);
-      const price = itemRows.length ? itemRows[0].unitPrice : 0;
-      const created = await ensureDefaultLocationAndBatch(conn, itemID, change, price);
-      batchID = created.batchID;
-      locationID = created.locationID;
-      newQty = change;
-    } else {
-      previousStock = Number(stocks[0].quantity);
-      newQty = previousStock + change;
-      if (newQty < 0) {
-        await conn.rollback();
-        return res.status(400).json({
-          success: false,
-          message: `Stock insuffisant : disponible ${previousStock}, sortie demandée ${Math.abs(change)}.`,
+      const created = await ensureDefaultLocationAndBatch(conn, itemRes.insertId, data.initialStock, data.unitPrice);
+      if (data.initialStock > 0) {
+        await insertMovement(conn, {
+          itemID: itemRes.insertId,
+          batchID: created.batchID,
+          locationID: created.locationID,
+          quantity: data.initialStock,
+          movementType: 'Entrée',
+          movedBy: actorName(req),
+          reason: '[Entrée] Stock initial',
         });
       }
-      batchID = stocks[0].batchID;
-      locationID = stocks[0].locationID;
-      await conn.query(
-        'UPDATE Stock SET quantity = ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?',
-        [newQty, stocks[0].stockID]
+      return itemRes.insertId;
+    });
+    res.json({ success: true, itemID });
+  })
+);
+
+app.put(
+  '/api/items/:id',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
+    const data = parseItemRequest(req.body);
+
+    await withTransaction(async (conn) => {
+      const [found] = await conn.query('SELECT itemID FROM Item WHERE itemID = ? AND isActive = TRUE FOR UPDATE', [id]);
+      if (found.length === 0) throw new HttpError(404, 'Produit introuvable.');
+
+      const [dupes] = await conn.query(
+        'SELECT itemID FROM Item WHERE isActive = TRUE AND itemID <> ? AND LOWER(itemName) = LOWER(?) AND LOWER(unit) = LOWER(?)',
+        [id, data.itemName, data.unit]
       );
-    }
+      if (dupes.length > 0) throw new HttpError(409, `${data.itemName} (${data.unit}) existe déjà.`);
 
-    const actor = (req.user && (req.user.name || req.user.userID)) || 'KeclaSARL';
+      const fields = ['itemName = ?', 'unitPrice = ?', 'unit = ?', 'reorderLevel = ?', 'description = ?'];
+      const params = [data.itemName, data.unitPrice, data.unit, data.reorderLevel, data.description];
+      if (data.categoryName) {
+        fields.unshift('categoryID = ?');
+        params.unshift(await findOrCreateCategory(conn, data.categoryName));
+      }
+      await conn.query(`UPDATE Item SET ${fields.join(', ')} WHERE itemID = ?`, [...params, id]);
+    });
+    res.json({ success: true });
+  })
+);
 
-    await conn.query(
-      'INSERT INTO StockAdjustment (itemID, batchID, locationID, quantityChange, adjustmentType, reason, adjustedBy, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [itemID, batchID, locationID, change, adjType, cleanReason, actor, 'Completed']
-    );
+app.delete(
+  '/api/items/:id',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(400, 'Identifiant produit invalide.');
+    const [result] = await pool.query('UPDATE Item SET isActive = FALSE WHERE itemID = ? AND isActive = TRUE', [id]);
+    if (result.affectedRows === 0) throw new HttpError(404, 'Produit introuvable.');
+    res.json({ success: true });
+  })
+);
 
-    await conn.query(
-      'INSERT INTO StockMovement (itemID, batchID, fromLocationID, toLocationID, quantity, movedBy, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [itemID, batchID, locationID, locationID, Math.abs(change), actor, `[${adjType}] ${cleanReason}`, 'Completed']
-    );
+app.post(
+  '/api/stock/adjust',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { itemID, change, movementType, reason } = parseAdjustRequest(req.body);
+    const actor = actorName(req);
 
-    await conn.commit();
-    res.json({ success: true, previousStock, newStock: newQty });
-  } catch (err) {
-    await conn.rollback();
-    res.status(500).json({ success: false, message: err.message });
-  } finally {
-    conn.release();
-  }
-});
+    const result = await withTransaction(async (conn) => {
+      // Ordre des verrous : Item puis Stock (identique aux ventes, évite les interblocages).
+      const [itemRows] = await conn.query(
+        'SELECT itemID, unitPrice FROM Item WHERE itemID = ? AND isActive = TRUE FOR UPDATE',
+        [itemID]
+      );
+      if (itemRows.length === 0) throw new HttpError(404, 'Produit introuvable.');
+
+      const [stocks] = await conn.query(
+        'SELECT stockID, batchID, locationID, quantity FROM Stock WHERE itemID = ? ORDER BY stockID ASC FOR UPDATE',
+        [itemID]
+      );
+      const previousStock = stocks.reduce((s, r) => s + Number(r.quantity || 0), 0);
+
+      // Liste des lignes touchées : [{ batchID, locationID, quantity (signée) }]
+      const touched = [];
+      if (change > 0) {
+        if (stocks.length === 0) {
+          const created = await ensureDefaultLocationAndBatch(conn, itemID, change, itemRows[0].unitPrice);
+          touched.push({ batchID: created.batchID, locationID: created.locationID, quantity: change });
+        } else {
+          const row = stocks[0];
+          await conn.query('UPDATE Stock SET quantity = quantity + ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?', [
+            change,
+            row.stockID,
+          ]);
+          touched.push({ batchID: row.batchID, locationID: row.locationID, quantity: change });
+        }
+      } else {
+        const plan = allocateExit(stocks, -change);
+        for (const p of plan) {
+          await conn.query('UPDATE Stock SET quantity = ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?', [
+            p.newQuantity,
+            p.stockID,
+          ]);
+          touched.push({ batchID: p.batchID, locationID: p.locationID, quantity: -p.take });
+        }
+      }
+
+      for (const t of touched) {
+        await conn.query(
+          'INSERT INTO StockAdjustment (itemID, batchID, locationID, quantityChange, adjustmentType, reason, adjustedBy, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [itemID, t.batchID, t.locationID, t.quantity, movementType, reason, actor, 'Completed']
+        );
+        await insertMovement(conn, {
+          itemID,
+          batchID: t.batchID,
+          locationID: t.locationID,
+          quantity: Math.abs(t.quantity),
+          movementType,
+          movedBy: actor,
+          reason: `[${movementType}] ${reason}`,
+        });
+      }
+
+      return { previousStock, newStock: previousStock + change };
+    });
+
+    res.json({ success: true, ...result });
+  })
+);
 
 // ==================== SALES & INVOICES ====================
-app.get('/api/sales', authMiddleware, async (req, res) => {
-  try {
-    const [orders] = await pool.query(`
+app.get(
+  '/api/sales',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    // Pagination : ?limit=50&offset=0 ; recherche : ?q=nom client ou numéro (FAC-12, 12).
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+
+    const where = [];
+    const params = [];
+    if (q) {
+      const num = q.replace(/^fac-?/i, '');
+      if (/^\d+$/.test(num)) {
+        where.push('(so.salesOrderID = ? OR c.customerName LIKE ? OR c.phone LIKE ?)');
+        params.push(Number(num), `%${q}%`, `%${num}%`);
+      } else {
+        where.push('(c.customerName LIKE ? OR c.phone LIKE ?)');
+        params.push(`%${q}%`, `%${q}%`);
+      }
+    }
+
+    const [orders] = await pool.query(
+      `
       SELECT so.salesOrderID, so.orderDate, so.subtotal, so.discount, so.totalAmount,
-             so.status, so.createdBy, so.notes, c.customerName,
+             so.status, so.createdBy, so.notes, c.customerName, c.phone,
              inv.invoiceID, COALESCE(inv.status, so.status) AS paymentStatus
       FROM SalesOrder so
       JOIN Customer c ON so.customerID = c.customerID
       LEFT JOIN Invoice inv ON so.salesOrderID = inv.salesOrderID
-      ORDER BY so.orderDate DESC
-      LIMIT 50
-    `);
-    res.json({ success: true, orders });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY so.orderDate DESC, so.salesOrderID DESC
+      LIMIT ? OFFSET ?
+    `,
+      [...params, limit + 1, offset]
+    );
+    const hasMore = orders.length > limit;
+    res.json({ success: true, orders: orders.slice(0, limit), hasMore });
+  })
+);
 
-app.get('/api/sales/:id', authMiddleware, async (req, res) => {
-  try {
-    const [orders] = await pool.query(`
+app.get(
+  '/api/sales/:id',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new HttpError(400, 'Numéro de facture invalide.');
+    const [orders] = await pool.query(
+      `
       SELECT so.*, c.customerName, c.phone, c.address,
              inv.invoiceID, COALESCE(inv.status, so.status) AS paymentStatus,
              inv.amountPaid, inv.balance
@@ -371,132 +550,164 @@ app.get('/api/sales/:id', authMiddleware, async (req, res) => {
       JOIN Customer c ON so.customerID = c.customerID
       LEFT JOIN Invoice inv ON so.salesOrderID = inv.salesOrderID
       WHERE so.salesOrderID = ?
-    `, [req.params.id]);
-    if (orders.length === 0) return res.status(404).json({ success: false, message: 'Facture introuvable.' });
+    `,
+      [id]
+    );
+    if (orders.length === 0) throw new HttpError(404, 'Facture introuvable.');
 
-    const [items] = await pool.query(`
+    const [items] = await pool.query(
+      `
       SELECT soi.*, i.itemName, i.unit
       FROM SalesOrderItem soi
       JOIN Item i ON soi.itemID = i.itemID
       WHERE soi.salesOrderID = ?
-    `, [req.params.id]);
-
-    res.json({ success: true, order: orders[0], items });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-app.post('/api/sales', authMiddleware, async (req, res) => {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const { customerName, items, discountAmount = 0, notes = '' } = req.body;
-    const cleanCustomer = (customerName || '').trim();
-    if (!cleanCustomer) {
-      await conn.rollback();
-      return res.status(400).json({ success: false, message: 'Le nom du client est obligatoire.' });
-    }
-    if (!Array.isArray(items) || items.length === 0) {
-      await conn.rollback();
-      return res.status(400).json({ success: false, message: 'Ajoutez au moins une boisson à la facture.' });
-    }
-
-    let [custRows] = await conn.query('SELECT customerID FROM Customer WHERE customerName = ?', [cleanCustomer]);
-    let customerID;
-    if (custRows.length === 0) {
-      const [cRes] = await conn.query(
-        'INSERT INTO Customer (customerName, contactPerson, phone, address, customerType) VALUES (?, ?, ?, ?, ?)',
-        [cleanCustomer, cleanCustomer, '600000000', 'Yaoundé, Jouvence', 'Individual']
-      );
-      customerID = cRes.insertId;
-    } else {
-      customerID = custRows[0].customerID;
-    }
-
-    let subtotal = 0;
-    for (const line of items) {
-      subtotal += Number(line.quantity) * Number(line.unitPrice);
-    }
-    const discount = Number(discountAmount || 0);
-    const totalAmount = Math.max(0, subtotal - discount);
-
-    const [soRes] = await conn.query(
-      'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes) VALUES (?, ?, 0, ?, ?, ?, ?, ?)',
-      [customerID, subtotal, discount, totalAmount, 'Completed', req.user.name || 'KeclaSARL', notes]
+    `,
+      [id]
     );
-    const salesOrderID = soRes.insertId;
+    res.json({ success: true, order: orders[0], items });
+  })
+);
 
-    for (const line of items) {
-      const qty = Number(line.quantity);
-      const unitPrice = Number(line.unitPrice);
-      const [batchRows] = await conn.query('SELECT batchID FROM Batch WHERE itemID = ? ORDER BY batchID ASC LIMIT 1', [line.itemID]);
-      if (batchRows.length === 0) {
-        await ensureDefaultLocationAndBatch(conn, line.itemID, 0, unitPrice);
+app.post(
+  '/api/sales',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const sale = parseSaleRequest(req.body);
+    const actor = actorName(req);
+
+    const result = await withTransaction(async (conn) => {
+      const ids = sale.lines.map((l) => l.itemID);
+
+      // 1. Verrouiller les produits et relire les prix en base (jamais ceux du client).
+      const [itemRows] = await conn.query(
+        'SELECT itemID, itemName, unit, unitPrice FROM Item WHERE itemID IN (?) AND isActive = TRUE ORDER BY itemID FOR UPDATE',
+        [ids]
+      );
+      const itemsById = new Map(itemRows.map((r) => [Number(r.itemID), r]));
+      const missing = ids.filter((id) => !itemsById.has(id));
+      if (missing.length > 0) throw new HttpError(400, 'Un produit de la facture n’existe plus. Actualisez la liste.');
+
+      // 2. Verrouiller le stock et vérifier qu'il suffit pour chaque ligne.
+      const [stockRows] = await conn.query(
+        'SELECT stockID, itemID, batchID, locationID, quantity FROM Stock WHERE itemID IN (?) ORDER BY itemID, stockID FOR UPDATE',
+        [ids]
+      );
+      const plans = new Map();
+      for (const line of sale.lines) {
+        const rows = stockRows.filter((s) => Number(s.itemID) === line.itemID);
+        const item = itemsById.get(line.itemID);
+        try {
+          plans.set(line.itemID, allocateExit(rows, line.quantity));
+        } catch (err) {
+          if (err instanceof HttpError) {
+            const available = rows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+            throw new HttpError(
+              400,
+              `Stock insuffisant pour ${item.itemName} (${item.unit}) : disponible ${available}, demandé ${line.quantity}.`
+            );
+          }
+          throw err;
+        }
       }
-      const [bRows2] = await conn.query('SELECT batchID FROM Batch WHERE itemID = ? ORDER BY batchID ASC LIMIT 1', [line.itemID]);
-      const batchID = bRows2[0].batchID;
+
+      // 3. Montants calculés côté serveur.
+      const subtotal = sale.lines.reduce((s, l) => s + l.quantity * Number(itemsById.get(l.itemID).unitPrice), 0);
+      if (sale.discount > subtotal) throw new HttpError(400, 'La remise dépasse le montant de la facture.');
+      const totalAmount = subtotal - sale.discount;
+
+      // 4. Client : même nom ET même téléphone = même client.
+      const [custRows] = await conn.query(
+        'SELECT customerID FROM Customer WHERE customerName = ? AND phone <=> ? ORDER BY customerID LIMIT 1',
+        [sale.customerName, sale.customerPhone]
+      );
+      let customerID;
+      if (custRows.length > 0) {
+        customerID = custRows[0].customerID;
+      } else {
+        const [cRes] = await conn.query(
+          'INSERT INTO Customer (customerName, contactPerson, phone, address, customerType) VALUES (?, ?, ?, ?, ?)',
+          [sale.customerName, sale.customerName, sale.customerPhone, null, 'Individual']
+        );
+        customerID = cRes.insertId;
+      }
+
+      const [soRes] = await conn.query(
+        'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes) VALUES (?, ?, 0, ?, ?, ?, ?, ?)',
+        [customerID, subtotal, sale.discount, totalAmount, 'Completed', actor, sale.notes]
+      );
+      const salesOrderID = soRes.insertId;
+
+      // 5. Lignes de facture + sorties de stock.
+      for (const line of sale.lines) {
+        const item = itemsById.get(line.itemID);
+        const unitPrice = Number(item.unitPrice);
+        const plan = plans.get(line.itemID);
+        await conn.query(
+          'INSERT INTO SalesOrderItem (salesOrderID, itemID, batchID, quantity, unitPrice, discount, totalPrice) VALUES (?, ?, ?, ?, ?, 0, ?)',
+          [salesOrderID, line.itemID, plan[0].batchID, line.quantity, unitPrice, line.quantity * unitPrice]
+        );
+        for (const p of plan) {
+          await conn.query('UPDATE Stock SET quantity = ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?', [
+            p.newQuantity,
+            p.stockID,
+          ]);
+          await insertMovement(conn, {
+            itemID: line.itemID,
+            batchID: p.batchID,
+            locationID: p.locationID,
+            quantity: p.take,
+            movementType: 'Vente',
+            movedBy: actor,
+            reason: `Vente #FAC-${salesOrderID}`,
+          });
+        }
+      }
 
       await conn.query(
-        'INSERT INTO SalesOrderItem (salesOrderID, itemID, batchID, quantity, unitPrice, discount, totalPrice) VALUES (?, ?, ?, ?, ?, 0, ?)',
-        [salesOrderID, line.itemID, batchID, qty, unitPrice, qty * unitPrice]
+        'INSERT INTO Invoice (salesOrderID, customerID, dueDate, subtotal, tax, totalAmount, amountPaid, balance, status) VALUES (?, ?, CURDATE(), ?, 0, ?, ?, 0, ?)',
+        [salesOrderID, customerID, subtotal, totalAmount, totalAmount, 'Paid']
       );
 
-      // Decrement stock safely
-      const [stockRows] = await conn.query('SELECT stockID, locationID, quantity FROM Stock WHERE itemID = ? ORDER BY stockID ASC LIMIT 1', [line.itemID]);
-      if (stockRows.length > 0) {
-        const newQty = Math.max(0, Number(stockRows[0].quantity) - qty);
-        await conn.query('UPDATE Stock SET quantity = ?, lastUpdated = CURRENT_TIMESTAMP WHERE stockID = ?', [newQty, stockRows[0].stockID]);
-        await conn.query(
-          'INSERT INTO StockMovement (itemID, batchID, fromLocationID, toLocationID, quantity, movedBy, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [line.itemID, batchID, stockRows[0].locationID, stockRows[0].locationID, qty, req.user.name || 'KeclaSARL', `Vente #FAC-${salesOrderID}`, 'Completed']
-        );
-      }
-    }
+      return { salesOrderID, totalAmount };
+    });
 
-    await conn.query(
-      'INSERT INTO Invoice (salesOrderID, customerID, dueDate, subtotal, tax, totalAmount, amountPaid, balance, status) VALUES (?, ?, CURDATE(), ?, 0, ?, ?, 0, ?)',
-      [salesOrderID, customerID, subtotal, totalAmount, totalAmount, 'Paid']
-    );
-
-    await conn.commit();
-    res.json({ success: true, salesOrderID, totalAmount, customerName: cleanCustomer });
-  } catch (err) {
-    await conn.rollback();
-    res.status(500).json({ success: false, message: err.message });
-  } finally {
-    conn.release();
-  }
-});
+    res.json({ success: true, ...result, customerName: sale.customerName });
+  })
+);
 
 // ==================== EXCEL EXPORT DATA ====================
-app.get('/api/exports/data', authMiddleware, async (req, res) => {
-  try {
-    const { startDate, endDate, categoryName, itemID } = req.query;
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+app.get(
+  '/api/exports/data',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : '';
+    const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : '';
+    const categoryName = typeof req.query.categoryName === 'string' ? req.query.categoryName.trim() : '';
+    const itemID = parseId(req.query.itemID);
 
-    if (startDate && !dateRegex.test(startDate)) {
-      return res.status(400).json({ success: false, message: 'Format de date de début invalide (AAAA-MM-JJ).' });
+    if (startDate && !isValidDate(startDate)) {
+      throw new HttpError(400, 'Format de date de début invalide (AAAA-MM-JJ).');
     }
-    if (endDate && !dateRegex.test(endDate)) {
-      return res.status(400).json({ success: false, message: 'Format de date de fin invalide (AAAA-MM-JJ).' });
+    if (endDate && !isValidDate(endDate)) {
+      throw new HttpError(400, 'Format de date de fin invalide (AAAA-MM-JJ).');
     }
     if (startDate && endDate && startDate > endDate) {
-      return res.status(400).json({ success: false, message: 'La date de début doit précéder la date de fin.' });
+      throw new HttpError(400, 'La date de début doit précéder la date de fin.');
     }
 
     const itemWhere = ['i.isActive = TRUE'];
     const itemParams = [];
-    if (categoryName && categoryName.trim()) {
+    if (categoryName) {
       itemWhere.push('c.categoryName = ?');
-      itemParams.push(categoryName.trim());
+      itemParams.push(categoryName);
     }
-    if (itemID && Number(itemID) > 0) {
+    if (itemID) {
       itemWhere.push('i.itemID = ?');
-      itemParams.push(Number(itemID));
+      itemParams.push(itemID);
     }
 
-    const [catalogueRows] = await pool.query(`
+    const [catalogueRows] = await pool.query(
+      `
       SELECT i.itemID, i.itemName, c.categoryName, i.unit, i.unitPrice, i.reorderLevel,
              COALESCE(SUM(s.quantity), 0) AS currentStock
       FROM Item i
@@ -505,7 +716,9 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       WHERE ${itemWhere.join(' AND ')}
       GROUP BY i.itemID, i.itemName, c.categoryName, i.unit, i.unitPrice, i.reorderLevel
       ORDER BY c.categoryName ASC, i.itemName ASC
-    `, itemParams);
+    `,
+      itemParams
+    );
 
     const catalogue = catalogueRows.map((r) => ({
       itemID: r.itemID,
@@ -529,53 +742,42 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       };
     });
 
-    // Current stock map for movement previous/resulting stock reconstruction
-    const [allStocks] = await pool.query(`
-      SELECT itemID, COALESCE(SUM(quantity), 0) AS currentStock
-      FROM Stock
-      GROUP BY itemID
-    `);
-    const stockMap = new Map();
-    for (const s of allStocks) {
-      stockMap.set(Number(s.itemID), Number(s.currentStock || 0));
-    }
+    // Stock actuel par produit, pour reconstituer stock avant / après chaque mouvement.
+    const [allStocks] = await pool.query(
+      'SELECT itemID, COALESCE(SUM(quantity), 0) AS currentStock FROM Stock GROUP BY itemID'
+    );
+    const stockMap = new Map(allStocks.map((s) => [Number(s.itemID), Number(s.currentStock || 0)]));
 
-    // Fetch all movements for matching items so previous/resulting stock is exact
     const movWhere = ['1=1'];
     const movParams = [];
-    if (categoryName && categoryName.trim()) {
+    if (categoryName) {
       movWhere.push('c.categoryName = ?');
-      movParams.push(categoryName.trim());
+      movParams.push(categoryName);
     }
-    if (itemID && Number(itemID) > 0) {
+    if (itemID) {
       movWhere.push('sm.itemID = ?');
-      movParams.push(Number(itemID));
+      movParams.push(itemID);
     }
 
-    const [rawMovements] = await pool.query(`
-      SELECT sm.movementID, sm.itemID, sm.quantity, sm.movementDate, sm.movedBy, sm.reason,
+    const [rawMovements] = await pool.query(
+      `
+      SELECT sm.movementID, sm.itemID, sm.quantity, sm.movementType, sm.movementDate, sm.movedBy, sm.reason,
              i.itemName, i.unit, c.categoryName
       FROM StockMovement sm
       JOIN Item i ON sm.itemID = i.itemID
       JOIN Category c ON i.categoryID = c.categoryID
       WHERE ${movWhere.join(' AND ')}
       ORDER BY sm.movementDate DESC, sm.movementID DESC
-    `, movParams);
+    `,
+      movParams
+    );
 
     const runningByItem = new Map(stockMap);
     const enrichedMovements = rawMovements.map((m) => {
       const id = Number(m.itemID);
       const qty = Number(m.quantity || 0);
-      const reasonStr = m.reason || '';
-      let movementType = 'Sortie';
-      let signedDelta = -qty;
-      if (reasonStr.startsWith('[Entrée]')) {
-        movementType = 'Entrée';
-        signedDelta = qty;
-      } else if (reasonStr.startsWith('Vente')) {
-        movementType = 'Vente';
-        signedDelta = -qty;
-      }
+      const movementType = classifyMovement(m.movementType, m.reason);
+      const signedDelta = movementType === 'Entrée' ? qty : -qty;
 
       const resultingStock = runningByItem.has(id) ? runningByItem.get(id) : 0;
       const previousStock = Math.max(0, resultingStock - signedDelta);
@@ -591,7 +793,7 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
         quantity: qty,
         previousStock,
         resultingStock,
-        reason: reasonStr,
+        reason: m.reason || '',
         movedBy: m.movedBy || '',
       };
     });
@@ -603,7 +805,6 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       return true;
     });
 
-    // Sales history & items
     const salesWhere = ['1=1'];
     const salesParams = [];
     if (startDate) {
@@ -614,16 +815,17 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       salesWhere.push('DATE(so.orderDate) <= ?');
       salesParams.push(endDate);
     }
-    if (categoryName && categoryName.trim()) {
+    if (categoryName) {
       salesWhere.push('cat.categoryName = ?');
-      salesParams.push(categoryName.trim());
+      salesParams.push(categoryName);
     }
-    if (itemID && Number(itemID) > 0) {
+    if (itemID) {
       salesWhere.push('soi.itemID = ?');
-      salesParams.push(Number(itemID));
+      salesParams.push(itemID);
     }
 
-    const [saleLines] = await pool.query(`
+    const [saleLines] = await pool.query(
+      `
       SELECT so.salesOrderID, so.orderDate, so.subtotal, so.discount, so.totalAmount,
              c.customerName, COALESCE(inv.status, so.status) AS paymentStatus,
              soi.itemID, soi.quantity, soi.unitPrice, soi.totalPrice,
@@ -636,7 +838,9 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       JOIN Category cat ON i.categoryID = cat.categoryID
       WHERE ${salesWhere.join(' AND ')}
       ORDER BY so.orderDate DESC, so.salesOrderID DESC
-    `, salesParams);
+    `,
+      salesParams
+    );
 
     const salesMap = new Map();
     const byDayMap = new Map();
@@ -685,20 +889,15 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       prodEntry.revenue += lineTotal;
 
       const catKey = line.categoryName;
-      if (!byCategoryMap.has(catKey)) {
-        byCategoryMap.set(catKey, { categoryName: catKey, quantity: 0, revenue: 0 });
-      }
+      if (!byCategoryMap.has(catKey)) byCategoryMap.set(catKey, { categoryName: catKey, quantity: 0, revenue: 0 });
       const catEntry = byCategoryMap.get(catKey);
       catEntry.quantity += q;
       catEntry.revenue += lineTotal;
     }
 
-    const sales = Array.from(salesMap.values()).map((s) => ({
-      ...s,
-      productsText: s.products.join(', '),
-    }));
+    const sales = Array.from(salesMap.values()).map((s) => ({ ...s, productsText: s.products.join(', ') }));
 
-    const isItemFiltered = Boolean((categoryName && categoryName.trim()) || (itemID && Number(itemID) > 0));
+    const isItemFiltered = Boolean(categoryName || itemID);
     const totalRevenue = isItemFiltered
       ? Array.from(byProductMap.values()).reduce((sum, p) => sum + p.revenue, 0)
       : sales.reduce((sum, s) => sum + s.totalAmount, 0);
@@ -714,19 +913,39 @@ app.get('/api/exports/data', authMiddleware, async (req, res) => {
       byCategory: Array.from(byCategoryMap.values()).sort((a, b) => b.revenue - a.revenue),
     };
 
-    res.json({
-      success: true,
-      catalogue,
-      inventory,
-      movements,
-      sales,
-      revenueSummary,
-    });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
+    res.json({ success: true, catalogue, inventory, movements, sales, revenueSummary });
+  })
+);
+
+// ==================== ERREURS ====================
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: 'Route introuvable.' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`KeclaSARL API démarrée sur http://localhost:${PORT}`);
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ success: false, message: err.message });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Requête JSON invalide.' });
+  }
+  // Détails techniques : uniquement dans les logs du serveur.
+  console.error(`[${req.method} ${req.originalUrl}]`, err);
+  res.status(500).json({ success: false, message: 'Erreur interne du serveur. Réessayez plus tard.' });
 });
+
+module.exports = app;
+
+if (require.main === module) {
+  migrate()
+    .catch((err) => {
+      console.error('[migrate] Échec des migrations :', err.message);
+      process.exit(1);
+    })
+    .then(() => {
+      app.listen(config.port, '0.0.0.0', () => {
+        console.log(`KeclaSARL API démarrée sur http://localhost:${config.port}`);
+      });
+    });
+}

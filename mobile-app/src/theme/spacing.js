@@ -1,5 +1,5 @@
 /**
- * 4-point spacing scale for layout padding, gaps, and margins.
+ * Espacements.
  */
 export const spacing = {
   xs: 4,

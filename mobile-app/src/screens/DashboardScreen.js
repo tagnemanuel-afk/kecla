@@ -1,13 +1,23 @@
-import React from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA } from '../constants';
-import { Badge, Card, EmptyState, Input } from '../components';
+import { Card, EmptyState, Input } from '../components';
 import { ProductCard } from '../components/ProductCard';
-import { spacing, typography, useTheme } from '../theme';
+import { radius, spacing, typography, useTheme } from '../theme';
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 18 ? 'Bonjour' : 'Bonsoir';
+}
+
+function isLowStock(item) {
+  return Number(item.currentStock || 0) <= Number(item.reorderLevel || 0);
+}
 
 /**
- * Theme-aware dashboard screen showing KPIs, category overview, and searchable FlatList of products.
+ * Tableau de bord : indicateurs, catégories compactes et liste des produits
+ * (stock faible / rupture en premier).
  */
 export function DashboardScreen({
   summary,
@@ -16,77 +26,103 @@ export function DashboardScreen({
   search,
   setSearch,
   loading,
+  refreshing,
+  onRefresh,
   onNavigate,
   onEditItem,
   onDeleteItem,
+  userName,
 }) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
 
-  const renderHeader = () => (
+  const sortedItems = useMemo(
+    () =>
+      [...filteredItems].sort((a, b) => {
+        const lowDiff = Number(isLowStock(b)) - Number(isLowStock(a));
+        if (lowDiff !== 0) return lowDiff;
+        return String(a.itemName || '').localeCompare(String(b.itemName || ''), 'fr');
+      }),
+    [filteredItems]
+  );
+
+  // L'en-tête est un élément (et non une fonction recréée à chaque rendu) :
+  // le champ de recherche garde ainsi le focus pendant la saisie.
+  const header = (
     <View style={styles.header}>
-      <View style={styles.kpiGrid}>
-        <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Références</Text>
-          <Text style={[styles.kpiVal, { color: colors.text }]}>{summary.totalItems}</Text>
-        </Card>
-        <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Total</Text>
-          <Text style={[styles.kpiVal, { color: colors.text }]}>{summary.totalUnits}</Text>
-        </Card>
-        <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Valeur Stock</Text>
-          <Text style={[styles.kpiVal, styles.kpiValuePrimary, { color: colors.primary }]}>
-            {fmtFCFA(summary.totalValue)}
-          </Text>
-        </Card>
-        <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Faible</Text>
-          <Text style={[styles.kpiVal, { color: colors.warning }]}>
-            {summary.lowStockItems}
-          </Text>
-        </Card>
+      {userName ? (
+        <Text style={[styles.greeting, { color: colors.text }]}>
+          {greeting()}, {String(userName).split(' ')[0]}
+        </Text>
+      ) : null}
+
+      <View style={[styles.hero, { backgroundColor: colors.primaryAction }]}>
+        <Text style={[styles.heroLabel, { color: colors.onPrimary }]}>Valeur du stock</Text>
+        <Text style={[styles.heroValue, { color: colors.onPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+          {fmtFCFA(summary.totalValue)}
+        </Text>
+        <View style={styles.heroStats}>
+          <View style={styles.heroStat}>
+            <Text style={[styles.heroStatNum, { color: colors.onPrimary }]}>{summary.totalItems}</Text>
+            <Text style={[styles.heroStatLabel, { color: colors.onPrimary }]}>produits</Text>
+          </View>
+          <View style={[styles.heroDivider, { backgroundColor: colors.onPrimary }]} />
+          <View style={styles.heroStat}>
+            <Text style={[styles.heroStatNum, { color: colors.onPrimary }]}>{summary.totalUnits}</Text>
+            <Text style={[styles.heroStatLabel, { color: colors.onPrimary }]}>unités en stock</Text>
+          </View>
+        </View>
       </View>
 
-      <Card>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Catégories du Magasin (cliquez pour voir les détails)
-        </Text>
+      {summary.lowStockItems > 0 ? (
+        <View style={[styles.alert, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]}>
+          <Ionicons name="alert-circle-outline" size={20} color={colors.warning} />
+          <Text style={[styles.alertText, { color: colors.text }]}>
+            {summary.lowStockItems === 1
+              ? '1 produit est presque épuisé.'
+              : `${summary.lowStockItems} produits sont presque épuisés.`}{' '}
+            <Text style={{ color: colors.textMuted }}>Ils sont en haut de la liste.</Text>
+          </Text>
+        </View>
+      ) : null}
+
+      <View>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Catégories</Text>
         <View style={styles.catGrid}>
           {categoryStats.map((cat) => (
             <Card
               key={cat.key}
               onPress={() => onNavigate('category', cat.key)}
-              style={[styles.catCard, { backgroundColor: colors.bg }]}
+              style={[styles.catCard, isMobile && styles.catCardMobile]}
             >
-              <View style={styles.rowBetween}>
-                <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
-                </View>
-                <Badge label={`${cat.totalQty} en stock`} variant="primary" />
+              <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name={cat.iconName || 'cube-outline'} size={18} color={colors.primary} />
               </View>
-              <Text style={[styles.catCardTitle, { color: colors.text }]}>{cat.label}</Text>
-              <Text style={[styles.catCardSub, { color: colors.textMuted }]}>
-                {cat.items.length} produit(s) • {fmtFCFA(cat.totalVal)}
-              </Text>
+              <View style={styles.catText}>
+                <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>
+                  {cat.label}
+                </Text>
+                <Text style={[styles.catCardSub, { color: colors.textMuted }]} numberOfLines={1}>
+                  {cat.totalQty} u. • {cat.items.length} produit(s)
+                </Text>
+              </View>
             </Card>
           ))}
         </View>
-      </Card>
+      </View>
 
-      <Card style={styles.searchCard}>
-        <View style={styles.searchHeader}>
-          <Text style={[styles.sectionTitle, { marginBottom: 0, color: colors.text }]}>
-            Tous les Produits
-          </Text>
-          <Input
-            containerStyle={styles.searchInputWrap}
-            placeholder="Rechercher (Kadji, Jus, RT...)"
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-        {loading ? <ActivityIndicator size="large" color={colors.primary} /> : null}
-      </Card>
+      <View style={styles.searchHeader}>
+        <Text style={[styles.sectionTitle, styles.noMargin, { color: colors.text }]}>Produits</Text>
+        <Input
+          containerStyle={[styles.searchInputWrap, isMobile && styles.searchInputMobile]}
+          placeholder="Rechercher un produit"
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+          autoCorrect={false}
+        />
+      </View>
     </View>
   );
 
@@ -94,16 +130,10 @@ export function DashboardScreen({
 
   return (
     <FlatList
-      data={filteredItems}
+      data={sortedItems}
       keyExtractor={(item) => String(item.itemID)}
-      renderItem={({ item }) => (
-        <ProductCard
-          item={item}
-          onEdit={onEditItem}
-          onDelete={onDeleteItem}
-        />
-      )}
-      ListHeaderComponent={renderHeader}
+      renderItem={({ item }) => <ProductCard item={item} onEdit={onEditItem} onDelete={onDeleteItem} />}
+      ListHeaderComponent={header}
       ListEmptyComponent={
         loading ? null : hasSearchQuery ? (
           <EmptyState
@@ -115,18 +145,32 @@ export function DashboardScreen({
           <EmptyState
             icon="cube-outline"
             title="Votre magasin est vide"
-            description="Cliquez sur « + Nouvel Enregistrement » pour choisir une catégorie (Bières, Jus, Alcool Mix...) et ajouter vos produits."
-            actionLabel="➕ Nouvel Enregistrement"
+            description="Touchez « Ajouter » pour choisir une catégorie (Bières, Jus, Alcool Mix...) et enregistrer vos produits."
+            actionLabel="Ajouter un produit"
             onAction={() => onNavigate('new')}
           />
         )
       }
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={Boolean(refreshing)}
+            onRefresh={onRefresh}
+            colors={[colors.primaryAction]}
+            tintColor={colors.primary}
+          />
+        ) : undefined
+      }
+      ItemSeparatorComponent={Separator}
       contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     />
   );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
 }
 
 const styles = StyleSheet.create({
@@ -138,62 +182,101 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: spacing.md,
   },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+  greeting: {
+    ...typography.display,
   },
-  kpiCard: {
-    flex: 1,
-    minWidth: 135,
-    padding: spacing.md,
+  hero: {
+    borderRadius: radius.xl,
+    padding: spacing.xl,
   },
-  kpiLabel: {
-    ...typography.overline,
+  heroLabel: {
+    ...typography.callout,
+    opacity: 0.8,
   },
-  kpiVal: {
-    ...typography.title1,
+  heroValue: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
     ...typography.tabular,
     marginTop: spacing.xs,
   },
-  kpiValuePrimary: {
-    fontSize: 15,
+  heroStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.lg,
+    gap: spacing.lg,
+  },
+  heroStat: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.xs,
+  },
+  heroStatNum: {
+    ...typography.title2,
     ...typography.tabular,
+  },
+  heroStatLabel: {
+    ...typography.caption,
+    opacity: 0.8,
+  },
+  heroDivider: {
+    width: 1,
+    height: 16,
+    opacity: 0.3,
+  },
+  alert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+  },
+  alertText: {
+    ...typography.body,
+    flex: 1,
   },
   sectionTitle: {
     ...typography.headline,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  noMargin: {
+    marginBottom: 0,
   },
   catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   catCard: {
-    flex: 1,
-    minWidth: 160,
-    gap: spacing.xs + 2,
-  },
-  rowBetween: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 180,
+    padding: spacing.sm + 2,
+  },
+  catCardMobile: {
+    flexBasis: '45%',
+    minWidth: 0,
   },
   catIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 6,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  catText: {
+    flex: 1,
+    minWidth: 0,
+  },
   catCardTitle: {
-    ...typography.headline,
+    ...typography.callout,
   },
   catCardSub: {
     ...typography.caption,
-  },
-  searchCard: {
-    paddingBottom: spacing.md,
   },
   searchHeader: {
     flexDirection: 'row',
@@ -205,6 +288,9 @@ const styles = StyleSheet.create({
   searchInputWrap: {
     minWidth: 220,
     marginBottom: 0,
+  },
+  searchInputMobile: {
+    width: '100%',
   },
   separator: {
     height: spacing.md,

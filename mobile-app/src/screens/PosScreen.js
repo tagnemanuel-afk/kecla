@@ -5,13 +5,20 @@ import { fmtFCFA, getCategoryMeta } from '../constants';
 import { Button, Card, Input } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
+import { keepDigits, parseAmount } from '../utils/number';
 
 /**
- * Theme-aware Point-of-Sale & Invoice generation screen.
+ * Caisse : panier et facture.
  */
 export function PosScreen({
   clientName,
   setClientName,
+  clientPhone = '',
+  setClientPhone,
+  discount = '',
+  setDiscount,
+  notes = '',
+  setNotes,
   items,
   cart,
   cartTotal,
@@ -35,6 +42,10 @@ export function PosScreen({
     );
   }, [items, posSearch]);
 
+  const discountValue = discount.trim() ? parseAmount(discount) : 0;
+  const discountInvalid = Number.isNaN(discountValue) || discountValue > cartTotal;
+  const totalToPay = Math.max(0, cartTotal - (Number.isNaN(discountValue) ? 0 : discountValue));
+
   return (
     <ScrollView
       contentContainerStyle={styles.root}
@@ -42,32 +53,44 @@ export function PosScreen({
       showsVerticalScrollIndicator={false}
     >
       <Card>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Nouvelle Facture Client</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Nouvelle vente</Text>
         <Input
-          label="Nom du Client"
-          placeholder="Ex: Snack Jouvence, M. Kamga..."
+          label="Client"
+          placeholder="Nom du client ou du snack"
           value={clientName}
           onChangeText={setClientName}
         />
+        {setClientPhone ? (
+          <Input
+            label="Téléphone (facultatif)"
+            placeholder="Ex: 6 90 00 00 00"
+            value={clientPhone}
+            onChangeText={setClientPhone}
+            keyboardType="phone-pad"
+          />
+        ) : null}
         <Input
-          label="Sélection rapide (rechercher ou cliquer)"
-          placeholder="Filtrer par marque, format (33cl, 65cl, Casier...)"
+          label="Ajouter des boissons"
+          placeholder="Chercher une boisson"
           value={posSearch}
           onChangeText={setPosSearch}
         />
         {filteredPosItems.length === 0 ? (
           <Text style={[styles.mutedText, { color: colors.textMuted }]}>
             {items.length === 0
-              ? 'Aucun produit enregistré pour le moment.'
-              : 'Aucun produit ne correspond à votre filtre.'}
+              ? 'Aucun produit pour le moment.'
+              : 'Aucune boisson ne correspond.'}
           </Text>
         ) : (
           <View style={styles.chipWrap}>
             {filteredPosItems.map((it) => {
               const meta = getCategoryMeta(it.categoryName);
+              const outOfStock = Number(it.currentStock || 0) <= 0;
               return (
                 <Pressable
                   key={it.itemID}
+                  disabled={outOfStock}
+                  accessibilityState={{ disabled: outOfStock }}
                   onPress={() => {
                     triggerSelection();
                     onAddToCart(it);
@@ -77,18 +100,19 @@ export function PosScreen({
                   style={({ pressed }) => [
                     styles.chipBtn,
                     {
-                      borderColor: colors.borderStrong,
-                      backgroundColor: colors.bg,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surfaceMuted,
                     },
                     pressed && { opacity: 0.75 },
+                    outOfStock && { opacity: 0.45 },
                   ]}
                 >
                   <View style={styles.chipTitleRow}>
                     <Ionicons name={meta.iconName || 'cube-outline'} size={14} color={colors.primary} />
                     <Text style={[styles.chipTitle, { color: colors.text }]}>{it.itemName}</Text>
                   </View>
-                  <Text style={[styles.chipSub, { color: colors.primary }]}>
-                    {fmtFCFA(it.unitPrice)} • {it.unit} • Stock: {it.currentStock}
+                  <Text style={[styles.chipSub, { color: outOfStock ? colors.danger : colors.textMuted }]}>
+                    {fmtFCFA(it.unitPrice)} • {it.unit} • {outOfStock ? 'Rupture' : `${it.currentStock} en stock`}
                   </Text>
                 </Pressable>
               );
@@ -145,16 +169,58 @@ export function PosScreen({
           </View>
         ))}
 
+        {setDiscount ? (
+          <Input
+            label="Remise en FCFA (facultatif)"
+            placeholder="0"
+            value={discount}
+            onChangeText={(v) => setDiscount(keepDigits(v))}
+            keyboardType="number-pad"
+            error={
+              discountInvalid && discount.trim()
+                ? Number.isNaN(discountValue)
+                  ? 'Montant invalide.'
+                  : 'La remise ne peut pas dépasser le sous-total.'
+                : undefined
+            }
+            containerStyle={styles.extraField}
+          />
+        ) : null}
+        {setNotes ? (
+          <Input
+            label="Note sur la facture (facultatif)"
+            placeholder="Ex : livraison demain, 2 casiers consignés"
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            maxLength={500}
+            inputStyle={styles.notesInput}
+          />
+        ) : null}
+
+        {discountValue > 0 && !discountInvalid ? (
+          <>
+            <View style={styles.subRow}>
+              <Text style={[styles.subLabel, { color: colors.textSecondary }]}>Sous-total</Text>
+              <Text style={[styles.subLabel, { color: colors.textSecondary }]}>{fmtFCFA(cartTotal)}</Text>
+            </View>
+            <View style={styles.subRow}>
+              <Text style={[styles.subLabel, { color: colors.danger }]}>Remise</Text>
+              <Text style={[styles.subLabel, { color: colors.danger }]}>- {fmtFCFA(discountValue)}</Text>
+            </View>
+          </>
+        ) : null}
         <View style={styles.totalRow}>
-          <Text style={[styles.totalLabel, { color: colors.text }]}>TOTAL :</Text>
+          <Text style={[styles.totalLabel, { color: colors.text }]}>Total à payer</Text>
           <Text style={[styles.totalAmount, { color: colors.accent }]}>
-            {fmtFCFA(cartTotal)}
+            {fmtFCFA(totalToPay)}
           </Text>
         </View>
 
         <Button
-          title="Valider & Générer Facture"
+          title="Encaisser"
           onPress={onSubmitInvoice}
+          disabled={discountInvalid && Boolean(discount.trim())}
           loading={submittingInvoice}
           variant="accent"
           size="lg"
@@ -164,7 +230,7 @@ export function PosScreen({
 
       {lastInvoice && (
         <Card style={[styles.invoiceCard, { borderColor: colors.primary }]}>
-          <Text style={[styles.invoiceBrand, { color: colors.text }]}>KECLASARL</Text>
+          <Text style={[styles.invoiceBrand, { color: colors.text }]}>KECLA SARL</Text>
           <Text style={[styles.invoiceSub, { color: colors.textMuted }]}>
             Dépôt de Boissons • Yaoundé, Jouvence
           </Text>
@@ -189,15 +255,26 @@ export function PosScreen({
               </Text>
             </View>
           ))}
+          {Number(lastInvoice.discount || 0) > 0 ? (
+            <View style={styles.rowBetween}>
+              <Text style={[styles.bodyText, { color: colors.danger }]}>Remise</Text>
+              <Text style={[styles.bodyText, { color: colors.danger }]}>- {fmtFCFA(lastInvoice.discount)}</Text>
+            </View>
+          ) : null}
+          {lastInvoice.notes ? (
+            <Text style={[styles.invoiceDate, { color: colors.textSecondary, marginTop: spacing.xs }]}>
+              Notes : {lastInvoice.notes}
+            </Text>
+          ) : null}
           <View style={[styles.invoiceTotalRow, { borderColor: colors.border }]}>
-            <Text style={[styles.invoiceTotalLabel, { color: colors.text }]}>TOTAL PAYÉ :</Text>
+            <Text style={[styles.invoiceTotalLabel, { color: colors.text }]}>Total payé</Text>
             <Text style={[styles.invoiceTotalVal, { color: colors.accent }]}>
               {fmtFCFA(lastInvoice.totalAmount)}
             </Text>
           </View>
           {onOpenInvoice ? (
             <Button
-              title="Aperçu / PDF / Imprimer"
+              title="Voir la facture"
               onPress={() => onOpenInvoice(lastInvoice)}
               variant="primary"
               size="md"
@@ -212,6 +289,22 @@ export function PosScreen({
 }
 
 const styles = StyleSheet.create({
+  extraField: {
+    marginTop: spacing.md,
+  },
+  notesInput: {
+    minHeight: 64,
+    textAlignVertical: 'top',
+  },
+  subRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  subLabel: {
+    ...typography.body,
+    ...typography.tabular,
+  },
   root: {
     padding: spacing.lg,
     paddingBottom: spacing['3xl'],
@@ -231,10 +324,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chipBtn: {
-    minHeight: 48,
+    minHeight: 52,
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
@@ -244,8 +337,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   chipTitle: {
-    ...typography.caption,
-    fontWeight: '700',
+    ...typography.callout,
   },
   chipSub: {
     ...typography.caption,

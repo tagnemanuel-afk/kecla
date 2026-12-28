@@ -5,7 +5,7 @@ import { radius, spacing, typography, useTheme } from '../theme';
 import { Button } from './Button';
 
 /**
- * Theme-aware empty state with vector icon, title, description, and optional CTA.
+ * Message affiché quand une liste est vide.
  */
 export function EmptyState({
   icon = 'cube-outline',

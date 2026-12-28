@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, getCategoryMeta } from '../constants';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
+import { keepDigits, parseAmount } from '../utils/number';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Input } from './Input';
@@ -37,7 +38,7 @@ const ADJUSTMENT_REASONS = [
 ];
 
 /**
- * Theme-aware two-section product edit & stock movement modal.
+ * Fenêtre de modification d’un produit et de son stock.
  */
 export function EditProductModal({
   visible,
@@ -54,6 +55,8 @@ export function EditProductModal({
   const [categoryName, setCategoryName] = useState(CATEGORIES[0].key);
   const [unit, setUnit] = useState('Casier 12');
   const [price, setPrice] = useState('');
+  const [reorder, setReorder] = useState('5');
+  const [infoError, setInfoError] = useState('');
   const [savingInfo, setSavingInfo] = useState(false);
 
   // Section B: Stock Management
@@ -70,7 +73,9 @@ export function EditProductModal({
     setName(item.itemName || '');
     setCategoryName(getCategoryMeta(item.categoryName).key);
     setUnit(item.unit || 'Casier 12');
-    setPrice(String(item.unitPrice || ''));
+    setPrice(String(Math.round(Number(item.unitPrice || 0)) || ''));
+    setReorder(String(item.reorderLevel ?? 5));
+    setInfoError('');
     setOperationType('entry');
     setQtyText('');
     setReasonChoice('');
@@ -82,7 +87,7 @@ export function EditProductModal({
   }, [item, visible]);
 
   const currentStock = Number(item?.currentStock || 0);
-  const parsedQty = Number(qtyText);
+  const parsedQty = parseAmount(qtyText);
   const isQtyValid =
     qtyText.trim().length > 0 && Number.isInteger(parsedQty) && parsedQty > 0;
 
@@ -97,7 +102,21 @@ export function EditProductModal({
 
   const handleSaveInfo = async () => {
     if (savingInfo) return;
-    if (!name.trim() || !price || Number(price) < 0) return;
+    const priceValue = parseAmount(price);
+    const reorderValue = reorder.trim() ? parseAmount(reorder) : 0;
+    if (!name.trim()) {
+      setInfoError('Le nom est requis.');
+      return;
+    }
+    if (Number.isNaN(priceValue) || priceValue < 0) {
+      setInfoError('Prix invalide.');
+      return;
+    }
+    if (!Number.isInteger(reorderValue) || reorderValue < 0) {
+      setInfoError("Seuil d'alerte invalide.");
+      return;
+    }
+    setInfoError('');
     setSavingInfo(true);
     try {
       await onSaveInfo({
@@ -105,7 +124,8 @@ export function EditProductModal({
         itemName: name.trim(),
         categoryName,
         unit,
-        unitPrice: Number(price),
+        unitPrice: priceValue,
+        reorderLevel: reorderValue,
       });
     } finally {
       setSavingInfo(false);
@@ -115,7 +135,7 @@ export function EditProductModal({
   const validateStockForm = () => {
     setStockError('');
     if (!isQtyValid) {
-      setStockError('Veuillez saisir une quantité entière positive (> 0).');
+      setStockError('Saisissez une quantité (nombre entier supérieur à 0).');
       return false;
     }
     if (operationType === 'exit' && expectedStock < 0) {
@@ -292,12 +312,24 @@ export function EditProductModal({
               <Input
                 label="Prix de vente (FCFA)"
                 value={price}
-                onChangeText={setPrice}
-                keyboardType="numeric"
+                onChangeText={(v) => setPrice(keepDigits(v))}
+                keyboardType="number-pad"
               />
 
+              <Input
+                label="Seuil d'alerte stock"
+                helperText="Signalé « stock faible » à ce niveau ou en dessous."
+                value={reorder}
+                onChangeText={(v) => setReorder(keepDigits(v))}
+                keyboardType="number-pad"
+              />
+
+              {infoError ? (
+                <Text style={[typography.caption, { color: colors.danger, marginBottom: spacing.sm }]}>{infoError}</Text>
+              ) : null}
+
               <Button
-                title="Enregistrer les informations"
+                title="Enregistrer"
                 onPress={handleSaveInfo}
                 loading={savingInfo}
                 variant="primary"
@@ -394,16 +426,16 @@ export function EditProductModal({
               <Input
                 label={
                   operationType === 'entry'
-                    ? 'Quantité reçue (Entrée)'
-                    : 'Quantité retirée (Sortie)'
+                    ? 'Quantité reçue'
+                    : 'Quantité retirée'
                 }
                 value={qtyText}
                 onChangeText={(val) => {
-                  setQtyText(val);
+                  setQtyText(keepDigits(val));
                   setConfirmingStock(false);
                   setStockError('');
                 }}
-                keyboardType="numeric"
+                keyboardType="number-pad"
                 placeholder="Ex: 20"
               />
 
@@ -495,7 +527,7 @@ export function EditProductModal({
                     { color: colors.danger, backgroundColor: colors.dangerSoft },
                   ]}
                 >
-                  ⚠ {stockError}
+                  {stockError}
                 </Text>
               ) : null}
 
@@ -535,8 +567,8 @@ export function EditProductModal({
                 <Button
                   title={
                     operationType === 'entry'
-                      ? 'Valider Entrée de stock'
-                      : 'Valider Sortie de stock'
+                      ? 'Confirmer l’entrée'
+                      : 'Confirmer la sortie'
                   }
                   onPress={handleRequestStockConfirm}
                   variant={operationType === 'entry' ? 'accent' : 'danger'}

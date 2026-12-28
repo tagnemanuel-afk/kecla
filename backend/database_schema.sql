@@ -165,6 +165,7 @@ CREATE TABLE StockMovement (
     fromLocationID INT NOT NULL,
     toLocationID INT NOT NULL,
     quantity INT NOT NULL,
+    movementType VARCHAR(20) NULL,
     movementDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     movedBy VARCHAR(100) NOT NULL,
     reason TEXT,
@@ -220,7 +221,7 @@ CREATE TABLE PurchaseOrderItem (
 -- Customer Table
 CREATE TABLE Customer (
     customerID INT AUTO_INCREMENT PRIMARY KEY,
-    customerName VARCHAR(200) UNIQUE NOT NULL,
+    customerName VARCHAR(200) NOT NULL,
     contactPerson VARCHAR(100),
     email VARCHAR(100),
     phone VARCHAR(20),
@@ -325,6 +326,7 @@ CREATE INDEX idx_batch_expiration ON Batch(expirationDate);
 CREATE INDEX idx_stock_item ON Stock(itemID);
 CREATE INDEX idx_stock_location ON Stock(locationID);
 CREATE INDEX idx_stockentry_date ON StockEntry(entryDate);
+CREATE INDEX idx_customer_name ON Customer(customerName);
 CREATE INDEX idx_salesorder_customer ON SalesOrder(customerID);
 CREATE INDEX idx_salesorder_date ON SalesOrder(orderDate);
 CREATE INDEX idx_invoice_customer ON Invoice(customerID);

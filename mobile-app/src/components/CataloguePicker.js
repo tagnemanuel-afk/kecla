@@ -18,7 +18,7 @@ const COMPANY_FILTERS = [
 ];
 
 /**
- * Theme-aware guided two-company beer catalogue selector.
+ * Choix d’une bière dans le catalogue SABC / UCB.
  */
 export function CataloguePicker({ existingItems = [], onSelect }) {
   const { colors } = useTheme();

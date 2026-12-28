@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiRequest } from '../api';
+
+const PAGE_SIZE = 30;
+
+/**
+ * Historique des factures : recherche (client, téléphone, numéro), pagination, actualisation.
+ */
+export function useSalesHistory(token, onError) {
+  const [orders, setOrders] = useState([]);
+  const [query, setQuery] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
+
+  const fetchPage = useCallback(
+    async (q, offset) => {
+      const params = `limit=${PAGE_SIZE}&offset=${offset}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+      return apiRequest(`/api/sales?${params}`, { token });
+    },
+    [token]
+  );
+
+  const reload = useCallback(
+    async (q = query) => {
+      if (!token) return;
+      const id = ++requestId.current;
+      setLoading(true);
+      try {
+        const data = await fetchPage(q.trim(), 0);
+        if (id !== requestId.current) return; // une recherche plus récente a été lancée
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+        setHasMore(Boolean(data.hasMore));
+      } catch (err) {
+        if (id === requestId.current && err.status !== 401) onError?.(err);
+      } finally {
+        if (id === requestId.current) setLoading(false);
+      }
+    },
+    [token, query, fetchPage, onError]
+  );
+
+  const loadMore = useCallback(async () => {
+    if (!token || !hasMore || loadingMore || loading) return;
+    const id = requestId.current;
+    setLoadingMore(true);
+    try {
+      const data = await fetchPage(query.trim(), orders.length);
+      if (id !== requestId.current) return;
+      setOrders((prev) => [...prev, ...(Array.isArray(data.orders) ? data.orders : [])]);
+      setHasMore(Boolean(data.hasMore));
+    } catch (err) {
+      if (err.status !== 401) onError?.(err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [token, hasMore, loadingMore, loading, fetchPage, query, orders.length, onError]);
+
+  // Recherche avec un court délai pour ne pas appeler le serveur à chaque lettre.
+  useEffect(() => {
+    if (!token) return undefined;
+    const t = setTimeout(() => reload(query), query ? 350 : 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, token]);
+
+  const reset = useCallback(() => {
+    requestId.current += 1;
+    setOrders([]);
+    setQuery('');
+    setHasMore(false);
+  }, []);
+
+  return { orders, query, setQuery, hasMore, loading, loadingMore, reload, loadMore, reset };
+}

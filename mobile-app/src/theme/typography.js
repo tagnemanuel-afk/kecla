@@ -1,6 +1,5 @@
 /**
- * Semantic typography scale for dense POS/ERP legibility.
- * Includes `tabular` helper for aligned FCFA prices, quantities, and totals.
+ * Tailles de texte.
  */
 export const typography = {
   tabular: {

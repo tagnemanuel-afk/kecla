@@ -13,7 +13,7 @@ const TABS = [
 ];
 
 /**
- * Theme-aware mobile bottom navigation bar with safe-area bottom inset handling.
+ * Barre de navigation du bas (téléphone).
  */
 export function BottomNav({ activeScreen, onNavigate }) {
   const { colors } = useTheme();

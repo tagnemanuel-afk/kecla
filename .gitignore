@@ -4,3 +4,9 @@ node_modules/
 .env
 *.log
 
+# Build web généré par « expo export » (Vercel le reconstruit)
+mobile-app/dist/
+
+# Outils d'agents IA locaux (pas du code de l'application)
+.agents/
+skills-lock.json

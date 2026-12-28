@@ -11,7 +11,7 @@ const OPTIONS = [
 ];
 
 /**
- * Compact theme mode selector (Light / Dark / System Default).
+ * Choix du thème : clair, sombre ou système.
  */
 export function ThemeSelector({ compact = false }) {
   const { mode, setMode, colors } = useTheme();
@@ -20,6 +20,7 @@ export function ThemeSelector({ compact = false }) {
     <View
       style={[
         styles.row,
+        compact && styles.rowCompact,
         {
           backgroundColor: colors.surfaceMuted,
           borderColor: colors.borderStrong,
@@ -76,6 +77,9 @@ const styles = StyleSheet.create({
     padding: 2,
     gap: 2,
   },
+  rowCompact: {
+    alignSelf: 'flex-start',
+  },
   btn: {
     flex: 1,
     minHeight: 34,
@@ -86,8 +90,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
   },
+  // Sur le web, « flex: 0 » donnait une base de 0 % : les boutons s'écrasaient.
   btnCompact: {
-    flex: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 34,
     width: 34,
     paddingHorizontal: 0,
   },

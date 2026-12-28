@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Image,
-  View,
+  ActivityIndicator,
   Text,
+  View,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Alert,
   Platform,
   KeyboardAvoidingView,
   useWindowDimensions,
@@ -14,7 +12,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { apiRequest, getApiUrl, setApiUrl } from './src/api';
+import { apiRequest, getApiUrl } from './src/api';
 import { CATEGORIES, getCategoryMeta } from './src/constants';
 import {
   BottomNav,
@@ -23,18 +21,37 @@ import {
   ExportModal,
   InvoicePreviewModal,
   ScreenHeader,
-  ThemeSelector,
+  Sidebar,
 } from './src/components';
 import {
+  AccountsScreen,
   AuthScreen,
   CategoryScreen,
   DashboardScreen,
   HistoryScreen,
   NewItemScreen,
   PosScreen,
+  SettingsScreen,
 } from './src/screens';
 import { ThemeProvider, radius, spacing, useTheme } from './src/theme';
+import { useSession } from './src/hooks/useSession';
+import { useCart } from './src/hooks/useCart';
+import { useSalesHistory } from './src/hooks/useSalesHistory';
+import { parseAmount } from './src/utils/number';
+import { confirmAction, showNotice } from './src/utils/confirm';
 import { triggerNotification } from './src/utils/feedback';
+
+const EMPTY_SUMMARY = { totalItems: 0, totalUnits: 0, totalValue: 0, lowStockItems: 0 };
+
+// Titres courts : ils doivent tenir sur un écran de téléphone.
+const SCREEN_TITLES = {
+  dashboard: 'Accueil',
+  new: 'Nouveau produit',
+  pos: 'Caisse',
+  history: 'Historique',
+  settings: 'Réglages',
+  accounts: 'Comptes',
+};
 
 export default function App() {
   return (
@@ -51,12 +68,11 @@ function AppShell() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const [token, setToken] = useState(null);
-  const [user, setUser] = useState(null);
+  const { token, user, restoring, sessionMessage, authenticate, logout } = useSession();
+
+  // Formulaire de connexion
   const [authMode, setAuthMode] = useState('login');
   const [serverUrl, setServerUrl] = useState(getApiUrl());
-
-  // Auth form
   const [userID, setUserID] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -64,30 +80,27 @@ function AppShell() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Navigation: 'dashboard' | 'category' | 'new' | 'pos' | 'history'
+  // Navigation : 'dashboard' | 'category' | 'new' | 'pos' | 'history' | 'settings' | 'accounts'
   const [screen, setScreen] = useState('dashboard');
   const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0].key);
 
-  // Data
+  // Données
   const [loading, setLoading] = useState(false);
-  const [summary, setSummary] = useState({
-    totalItems: 0,
-    totalUnits: 0,
-    totalValue: 0,
-    lowStockItems: 0,
-  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
 
-  // Guided "Nouvel Enregistrement" form
+  // Formulaire « Nouvel Enregistrement »
   const [newCat, setNewCat] = useState(null);
   const [newUnit, setNewUnit] = useState('Casier 12');
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [newStock, setNewStock] = useState('0');
+  const [newReorder, setNewReorder] = useState('5');
   const [savingNew, setSavingNew] = useState(false);
 
-  // Edit & Export & Invoice Modals
+  // Modales
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [exportModalVisible, setExportModalVisible] = useState(false);
@@ -95,75 +108,81 @@ function AppShell() {
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [loadingInvoiceId, setLoadingInvoiceId] = useState(null);
 
-  // POS / Facture
+  // Caisse
   const [clientName, setClientName] = useState('');
-  const [cart, setCart] = useState([]);
+  const [clientPhone, setClientPhone] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [notes, setNotes] = useState('');
   const [lastInvoice, setLastInvoice] = useState(null);
-  const [orders, setOrders] = useState([]);
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
-  const showNotice = (title, msg) => {
-    if (Platform.OS === 'web') window.alert(`${title}: ${msg}`);
-    else Alert.alert(title, msg);
-  };
+  const onCartLimit = useCallback((msg) => {
+    triggerNotification('error');
+    showNotice('Stock limité', msg);
+  }, []);
+  const { cart, cartTotal, addToCart, updateCartQty, clearCart } = useCart(items, onCartLimit);
 
   const loadDashboard = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     try {
       const data = await apiRequest('/api/dashboard', { token });
-      setSummary(
-        data.summary || {
-          totalItems: 0,
-          totalUnits: 0,
-          totalValue: 0,
-          lowStockItems: 0,
-        }
-      );
+      setSummary(data.summary || EMPTY_SUMMARY);
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (err) {
-      showNotice('Erreur', err.message);
+      if (err.status !== 401) showNotice('Erreur', err.message);
     } finally {
       setLoading(false);
     }
   }, [token]);
 
-  const loadSales = useCallback(async () => {
-    if (!token) return;
+  const onHistoryError = useCallback((err) => showNotice('Erreur', err.message), []);
+  const history = useSalesHistory(token, onHistoryError);
+  const reloadHistory = history.reload;
+  const resetHistory = history.reset;
+
+  const refreshDashboard = useCallback(async () => {
+    setRefreshing(true);
     try {
-      const data = await apiRequest('/api/sales', { token });
-      setOrders(Array.isArray(data.orders) ? data.orders : []);
-    } catch (err) {
-      showNotice('Erreur', err.message);
+      await loadDashboard();
+    } finally {
+      setRefreshing(false);
     }
-  }, [token]);
+  }, [loadDashboard]);
 
   useEffect(() => {
-    if (token) {
-      loadDashboard();
-      loadSales();
+    if (token) loadDashboard();
+  }, [token, loadDashboard]);
+
+  // Vider les données et revenir à l'accueil après une déconnexion.
+  useEffect(() => {
+    if (!token) {
+      setItems([]);
+      resetHistory();
+      setSummary(EMPTY_SUMMARY);
+      setDiscount('');
+      setNotes('');
+      clearCart();
+      setLastInvoice(null);
+      setScreen('dashboard');
+      setPassword('');
     }
-  }, [token, loadDashboard, loadSales]);
+  }, [token, clearCart, resetHistory]);
 
   async function handleAuth() {
     setAuthError('');
-    setApiUrl(serverUrl);
     setAuthLoading(true);
     try {
-      const endpoint =
-        authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const body =
-        authMode === 'register'
-          ? { userID, name, email, password }
-          : { userID, password };
-      const data = await apiRequest(endpoint, { method: 'POST', body });
-      setToken(data.token);
-      setUser(data.user);
+      await authenticate(authMode, { userID, name, email, password, serverUrl });
     } catch (err) {
       setAuthError(err.message);
     } finally {
       setAuthLoading(false);
     }
+  }
+
+  function handleLogout() {
+    logout();
   }
 
   function navigateTo(nextScreen, catKey) {
@@ -173,6 +192,7 @@ function AppShell() {
       setNewName('');
       setNewPrice('');
       setNewStock('0');
+      setNewReorder('5');
     }
     setScreen(nextScreen);
   }
@@ -186,11 +206,19 @@ function AppShell() {
     if (!newCat) return;
     const trimmedName = newName.trim();
     const trimmedUnit = newUnit.trim();
-    if (!trimmedName || !newPrice) {
-      showNotice(
-        'Champs requis',
-        'Veuillez sélectionner ou saisir le nom de la boisson et le prix en FCFA.'
-      );
+    const price = parseAmount(newPrice);
+    const initialStock = newStock.trim() ? parseAmount(newStock) : 0;
+    const reorderLevel = newReorder.trim() ? parseAmount(newReorder) : 5;
+    if (!trimmedName || !newPrice.trim()) {
+      showNotice('Champs requis', 'Veuillez sélectionner ou saisir le nom de la boisson et le prix en FCFA.');
+      return;
+    }
+    if (Number.isNaN(price) || price < 0) {
+      showNotice('Prix invalide', 'Saisissez un prix en chiffres, par exemple 9 000.');
+      return;
+    }
+    if (!Number.isInteger(initialStock) || initialStock < 0 || !Number.isInteger(reorderLevel) || reorderLevel < 0) {
+      showNotice('Quantité invalide', 'La quantité initiale et le seuil d’alerte doivent être des nombres entiers.');
       return;
     }
 
@@ -201,10 +229,7 @@ function AppShell() {
     );
     if (isDuplicate) {
       triggerNotification('error');
-      showNotice(
-        'Produit déjà existant',
-        `${trimmedName} (${trimmedUnit}) existe déjà dans votre inventaire.`
-      );
+      showNotice('Produit déjà existant', `${trimmedName} (${trimmedUnit}) existe déjà dans votre inventaire.`);
       return;
     }
 
@@ -216,10 +241,10 @@ function AppShell() {
         body: {
           itemName: trimmedName,
           categoryName: newCat.key,
-          unitPrice: Number(newPrice),
+          unitPrice: price,
           unit: trimmedUnit,
-          initialStock: Number(newStock || 0),
-          reorderLevel: 5,
+          initialStock,
+          reorderLevel,
         },
       });
       await loadDashboard();
@@ -238,7 +263,7 @@ function AppShell() {
     setEditModalVisible(true);
   }
 
-  async function saveEditItem({ itemID, itemName, categoryName, unit, unitPrice }) {
+  async function saveEditItem({ itemID, itemName, categoryName, unit, unitPrice, reorderLevel }) {
     if (!itemName || unitPrice == null) {
       showNotice('Attention', 'Nom et prix requis.');
       return;
@@ -247,13 +272,7 @@ function AppShell() {
       await apiRequest(`/api/items/${itemID}`, {
         method: 'PUT',
         token,
-        body: {
-          itemName,
-          categoryName,
-          unitPrice,
-          unit,
-          reorderLevel: editingItem?.reorderLevel || 5,
-        },
+        body: { itemName, categoryName, unitPrice, unit, reorderLevel: reorderLevel ?? editingItem?.reorderLevel ?? 5 },
       });
       setEditModalVisible(false);
       triggerNotification('success');
@@ -273,19 +292,23 @@ function AppShell() {
       });
       triggerNotification('success');
       await loadDashboard();
-      setEditingItem((prev) =>
-        prev && prev.itemID === itemID
-          ? { ...prev, currentStock: res.newStock }
-          : prev
-      );
+      setEditingItem((prev) => (prev && prev.itemID === itemID ? { ...prev, currentStock: res.newStock } : prev));
       setEditModalVisible(false);
     } catch (err) {
       triggerNotification('error');
-      showNotice('Erreur Stock', err.message);
+      showNotice('Erreur', err.message);
     }
   }
 
   async function deleteItem(itemID) {
+    const item = items.find((it) => it.itemID === itemID);
+    const label = item ? `${item.itemName} (${item.unit})` : 'ce produit';
+    const ok = await confirmAction(
+      'Retirer le produit',
+      `Voulez-vous vraiment retirer ${label} de l'inventaire ?`,
+      'Retirer'
+    );
+    if (!ok) return;
     try {
       await apiRequest(`/api/items/${itemID}`, { method: 'DELETE', token });
       triggerNotification('success');
@@ -294,36 +317,6 @@ function AppShell() {
       triggerNotification('error');
       showNotice('Erreur', err.message);
     }
-  }
-
-  function addToCart(item) {
-    setCart((prev) => {
-      const existing = prev.find((c) => c.itemID === item.itemID);
-      if (existing) {
-        return prev.map((c) =>
-          c.itemID === item.itemID ? { ...c, quantity: c.quantity + 1 } : c
-        );
-      }
-      return [
-        ...prev,
-        {
-          itemID: item.itemID,
-          itemName: item.itemName,
-          unitPrice: Number(item.unitPrice),
-          quantity: 1,
-        },
-      ];
-    });
-  }
-
-  function updateCartQty(itemID, delta) {
-    setCart((prev) =>
-      prev
-        .map((c) =>
-          c.itemID === itemID ? { ...c, quantity: c.quantity + delta } : c
-        )
-        .filter((c) => c.quantity > 0)
-    );
   }
 
   async function submitInvoice() {
@@ -336,18 +329,32 @@ function AppShell() {
       showNotice('Panier vide', 'Ajoutez au moins une boisson.');
       return;
     }
+    const discountAmount = discount.trim() ? parseAmount(discount) : 0;
+    if (Number.isNaN(discountAmount) || discountAmount < 0 || discountAmount > cartTotal) {
+      showNotice('Remise invalide', 'La remise doit être un montant entre 0 et le sous-total.');
+      return;
+    }
     setSubmittingInvoice(true);
     try {
       const data = await apiRequest('/api/sales', {
         method: 'POST',
         token,
-        body: { customerName: clientName.trim(), items: cart },
+        body: {
+          customerName: clientName.trim(),
+          customerPhone: clientPhone.trim() || undefined,
+          discountAmount: discountAmount || undefined,
+          notes: notes.trim() || undefined,
+          items: cart.map(({ itemID, quantity }) => ({ itemID, quantity })),
+        },
       });
 
       let fullInvoice = {
         salesOrderID: data.salesOrderID,
         customerName: data.customerName,
         totalAmount: data.totalAmount,
+        subtotal: cartTotal,
+        discount: discountAmount,
+        notes: notes.trim(),
         items: [...cart],
         date: new Date().toLocaleString('fr-FR'),
         paymentStatus: 'Paid',
@@ -356,26 +363,28 @@ function AppShell() {
       try {
         const detail = await apiRequest(`/api/sales/${data.salesOrderID}`, { token });
         if (detail?.order) {
-          fullInvoice = {
-            ...detail.order,
-            items: Array.isArray(detail.items) ? detail.items : [...cart],
-          };
+          fullInvoice = { ...detail.order, items: Array.isArray(detail.items) ? detail.items : [...cart] };
         }
       } catch {
-        // Fallback to local snapshot if detail fetch fails
+        // Repli sur la copie locale si le détail ne se charge pas
       }
 
       setLastInvoice(fullInvoice);
       setPreviewInvoice(fullInvoice);
       setInvoicePreviewVisible(true);
-      setCart([]);
+      clearCart();
       setClientName('');
+      setClientPhone('');
+      setDiscount('');
+      setNotes('');
       triggerNotification('success');
       loadDashboard();
-      loadSales();
+      reloadHistory();
     } catch (err) {
       triggerNotification('error');
-      showNotice('Erreur Facture', err.message);
+      showNotice('Erreur', err.message);
+      // Le stock a pu changer (autre caisse) : on rafraîchit.
+      loadDashboard();
     } finally {
       setSubmittingInvoice(false);
     }
@@ -387,34 +396,35 @@ function AppShell() {
     try {
       const detail = await apiRequest(`/api/sales/${salesOrderID}`, { token });
       if (detail?.order) {
-        setPreviewInvoice({
-          ...detail.order,
-          items: Array.isArray(detail.items) ? detail.items : [],
-        });
+        setPreviewInvoice({ ...detail.order, items: Array.isArray(detail.items) ? detail.items : [] });
         setInvoicePreviewVisible(true);
       }
     } catch (err) {
       triggerNotification('error');
-      showNotice('Erreur Facture', err.message);
+      showNotice('Erreur', err.message);
     } finally {
       setLoadingInvoiceId(null);
     }
   }
 
-  const categoryStats = CATEGORIES.map((cat) => {
-    const catItems = items.filter(
-      (it) => getCategoryMeta(it.categoryName).key === cat.key
+  const categoryStats = useMemo(
+    () =>
+      CATEGORIES.map((cat) => {
+        const catItems = items.filter((it) => getCategoryMeta(it.categoryName).key === cat.key);
+        const totalQty = catItems.reduce((s, it) => s + Number(it.currentStock || 0), 0);
+        const totalVal = catItems.reduce((s, it) => s + Number(it.currentStock || 0) * Number(it.unitPrice || 0), 0);
+        return { ...cat, items: catItems, totalQty, totalVal };
+      }),
+    [items]
+  );
+
+  if (restoring) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.bg }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
     );
-    const totalQty = catItems.reduce(
-      (s, it) => s + Number(it.currentStock || 0),
-      0
-    );
-    const totalVal = catItems.reduce(
-      (s, it) => s + Number(it.currentStock || 0) * Number(it.unitPrice || 0),
-      0
-    );
-    return { ...cat, items: catItems, totalQty, totalVal };
-  });
+  }
 
   if (!token) {
     return (
@@ -432,219 +442,22 @@ function AppShell() {
         serverUrl={serverUrl}
         setServerUrl={setServerUrl}
         authLoading={authLoading}
-        authError={authError}
+        authError={authError || sessionMessage}
         setAuthError={setAuthError}
         onSubmit={handleAuth}
       />
     );
   }
 
-  const SidebarContent = () => (
-    <View style={[styles.sidebar, { backgroundColor: colors.sidebar }]}>
-      <View style={styles.sidebarBrand}>
-        <View style={styles.sidebarLogo}>
-          <Image
-            source={require('./assets/logo.png')}
-            style={styles.sidebarLogoImg}
-            resizeMode="contain"
-            accessibilityLabel="Logo KeclaSARL"
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.sidebarTitle, { color: colors.sidebarText }]}>KeclaSARL</Text>
-          <Text style={[styles.sidebarSub, { color: colors.sidebarMuted }]}>
-            Yaoundé • Jouvence
-          </Text>
-        </View>
-      </View>
-
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.sideSection, { color: colors.sidebarMuted }]}>MENU PRINCIPAL</Text>
-        <Pressable
-          onPress={() => navigateTo('dashboard')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.sideItem,
-            screen === 'dashboard' && styles.sideItemActive,
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <Ionicons
-            name="grid-outline"
-            size={16}
-            color={screen === 'dashboard' ? '#FFFFFF' : colors.sidebarText}
-          />
-          <Text
-            style={[
-              styles.sideText,
-              { color: colors.sidebarText },
-              screen === 'dashboard' && styles.sideTextActive,
-            ]}
-          >
-            Tableau de bord
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => navigateTo('new')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.sideItemCta,
-            { backgroundColor: screen === 'new' ? colors.accent : colors.primaryAction },
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
-          <Text style={styles.sideTextCta}>Nouvel Enregistrement</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => navigateTo('pos')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.sideItem,
-            screen === 'pos' && styles.sideItemActive,
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <Ionicons
-            name="receipt-outline"
-            size={16}
-            color={screen === 'pos' ? '#FFFFFF' : colors.sidebarText}
-          />
-          <Text
-            style={[
-              styles.sideText,
-              { color: colors.sidebarText },
-              screen === 'pos' && styles.sideTextActive,
-            ]}
-          >
-            Caisse & Facture
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => navigateTo('history')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.sideItem,
-            screen === 'history' && styles.sideItemActive,
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <Ionicons
-            name="time-outline"
-            size={16}
-            color={screen === 'history' ? '#FFFFFF' : colors.sidebarText}
-          />
-          <Text
-            style={[
-              styles.sideText,
-              { color: colors.sidebarText },
-              screen === 'history' && styles.sideTextActive,
-            ]}
-          >
-            Historique Factures
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setExportModalVisible(true)}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.sideItem, pressed && { opacity: 0.75 }]}
-        >
-          <Ionicons name="download-outline" size={16} color={colors.sidebarText} />
-          <Text style={[styles.sideText, { color: colors.sidebarText }]}>
-            Exporter (.xlsx)
-          </Text>
-        </Pressable>
-
-        <Text style={[styles.sideSection, { marginTop: 18, color: colors.sidebarMuted }]}>
-          CATÉGORIES (RESTANT)
-        </Text>
-        {categoryStats.map((cat) => {
-          const active = screen === 'category' && selectedCategory === cat.key;
-          return (
-            <Pressable
-              key={cat.key}
-              onPress={() => navigateTo('category', cat.key)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.sideCatItem,
-                active && styles.sideItemActive,
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <View style={styles.sideCatLeft}>
-                <Ionicons
-                  name={cat.iconName || 'cube-outline'}
-                  size={15}
-                  color={active ? '#FFFFFF' : colors.sidebarMuted}
-                />
-                <Text
-                  style={[
-                    styles.sideText,
-                    { color: colors.sidebarText },
-                    active && styles.sideTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {cat.label}
-                </Text>
-              </View>
-              <View style={styles.sideBadge}>
-                <Text style={styles.sideBadgeText}>{cat.totalQty}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <View style={styles.sidebarThemeBox}>
-        <ThemeSelector />
-      </View>
-
-      <View style={styles.sidebarFooter}>
-        <View style={styles.sidebarUserRow}>
-          <Ionicons name="person-circle-outline" size={18} color={colors.sidebarText} />
-          <Text style={[styles.sidebarUser, { color: colors.sidebarText }]} numberOfLines={1}>
-            {user?.name}
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => {
-            setToken(null);
-            setUser(null);
-          }}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.75 }]}
-        >
-          <Text style={styles.logoutText}>Déconnexion</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-
-  const activeCatStats =
-    categoryStats.find((c) => c.key === selectedCategory) || categoryStats[0];
+  const activeCatStats = categoryStats.find((c) => c.key === selectedCategory) || categoryStats[0];
   const normalizedSearch = search.trim().toLowerCase();
   const filteredItems = items.filter((it) =>
-    `${it.itemName} ${it.categoryName || ''}`
-      .toLowerCase()
-      .includes(normalizedSearch)
+    `${it.itemName} ${it.categoryName || ''}`.toLowerCase().includes(normalizedSearch)
   );
-  const cartTotal = cart.reduce((s, c) => s + c.quantity * c.unitPrice, 0);
 
-  const screenTitle =
-    screen === 'dashboard'
-      ? 'Tableau de bord Magasin'
-      : screen === 'category'
-      ? activeCatStats.label
-      : screen === 'new'
-      ? 'Nouvel Enregistrement'
-      : screen === 'pos'
-      ? 'Caisse & Facture Client'
-      : 'Historique des Factures';
+  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KeclaSARL';
+  const showBack = screen === 'accounts';
+  const isAdmin = user?.role === 'ADMIN';
 
   return (
     <SafeAreaView
@@ -653,7 +466,18 @@ function AppShell() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.shell}>
-        {isDesktop && <SidebarContent />}
+        {isDesktop && (
+          <Sidebar
+            screen={screen}
+            selectedCategory={selectedCategory}
+            categoryStats={categoryStats}
+            user={user}
+            onNavigate={navigateTo}
+            onExport={() => setExportModalVisible(true)}
+            onOpenAccounts={isAdmin ? () => setScreen('accounts') : undefined}
+            onLogout={handleLogout}
+          />
+        )}
 
         <KeyboardAvoidingView
           style={[styles.mainArea, { backgroundColor: colors.bg }]}
@@ -661,44 +485,43 @@ function AppShell() {
         >
           <ScreenHeader
             title={screenTitle}
-            subtitle="KeclaSARL • Yaoundé, Jouvence"
+            subtitle={isDesktop ? 'KeclaSARL • Yaoundé, Jouvence' : undefined}
+            leftAction={
+              showBack ? (
+                <Pressable
+                  onPress={() => setScreen(isDesktop ? 'dashboard' : 'settings')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retour"
+                  style={({ pressed }) => [styles.iconBtn, { backgroundColor: colors.surfaceMuted }, pressed && { opacity: 0.75 }]}
+                >
+                  <Ionicons name="chevron-back" size={20} color={colors.text} />
+                </Pressable>
+              ) : null
+            }
             rightAction={
-              <View style={styles.headerActions}>
-                {!isDesktop && <ThemeSelector compact />}
-                <Button
-                  title="Excel"
-                  onPress={() => setExportModalVisible(true)}
-                  variant="secondary"
-                  size="md"
-                  leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
-                  style={styles.headerCta}
-                />
-                {isDesktop && (
+              isDesktop ? (
+                <View style={styles.headerActions}>
                   <Button
-                    title="+ Enregistrer"
-                    onPress={() => navigateTo('new')}
-                    size="md"
+                    title="Excel"
+                    onPress={() => setExportModalVisible(true)}
+                    variant="secondary"
+                    leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
                     style={styles.headerCta}
                   />
-                )}
-                {!isDesktop && (
-                  <Pressable
-                    onPress={() => {
-                      setToken(null);
-                      setUser(null);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Déconnexion"
-                    style={({ pressed }) => [
-                      styles.mobileLogoutBtn,
-                      { backgroundColor: colors.dangerSoft },
-                      pressed && { opacity: 0.75 },
-                    ]}
-                  >
-                    <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-                  </Pressable>
-                )}
-              </View>
+                  <Button title="Nouveau produit" onPress={() => navigateTo('new')} style={styles.headerCta} />
+                </View>
+              ) : screen !== 'settings' && screen !== 'accounts' ? (
+                <Pressable
+                  onPress={() => setScreen('settings')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Réglages et compte"
+                  style={({ pressed }) => [styles.avatarBtn, { backgroundColor: colors.primaryAction }, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={[styles.avatarText, { color: colors.onPrimary }]}>
+                    {(user?.name || '?').trim().charAt(0).toUpperCase()}
+                  </Text>
+                </Pressable>
+              ) : null
             }
           />
 
@@ -711,6 +534,9 @@ function AppShell() {
                 search={search}
                 setSearch={setSearch}
                 loading={loading}
+                refreshing={refreshing}
+                onRefresh={refreshDashboard}
+                userName={user?.name}
                 onNavigate={navigateTo}
                 onEditItem={openEditItem}
                 onDeleteItem={deleteItem}
@@ -728,6 +554,8 @@ function AppShell() {
                 }}
                 onEditItem={openEditItem}
                 onDeleteItem={deleteItem}
+                refreshing={refreshing}
+                onRefresh={refreshDashboard}
               />
             )}
 
@@ -745,6 +573,8 @@ function AppShell() {
                 setNewPrice={setNewPrice}
                 newStock={newStock}
                 setNewStock={setNewStock}
+                newReorder={newReorder}
+                setNewReorder={setNewReorder}
                 savingNew={savingNew}
                 onSave={saveNewProduct}
               />
@@ -754,6 +584,12 @@ function AppShell() {
               <PosScreen
                 clientName={clientName}
                 setClientName={setClientName}
+                clientPhone={clientPhone}
+                setClientPhone={setClientPhone}
+                discount={discount}
+                setDiscount={setDiscount}
+                notes={notes}
+                setNotes={setNotes}
                 items={items}
                 cart={cart}
                 cartTotal={cartTotal}
@@ -771,11 +607,29 @@ function AppShell() {
 
             {screen === 'history' && (
               <HistoryScreen
-                orders={orders}
+                orders={history.orders}
+                query={history.query}
+                onChangeQuery={history.setQuery}
+                hasMore={history.hasMore}
+                loading={history.loading}
+                loadingMore={history.loadingMore}
+                onRefresh={() => history.reload()}
+                onLoadMore={history.loadMore}
                 onOpenInvoice={openHistoricalInvoice}
                 loadingInvoiceId={loadingInvoiceId}
               />
             )}
+
+            {screen === 'settings' && (
+              <SettingsScreen
+                user={user}
+                onExport={() => setExportModalVisible(true)}
+                onOpenAccounts={() => setScreen('accounts')}
+                onLogout={handleLogout}
+              />
+            )}
+
+            {screen === 'accounts' && isAdmin && <AccountsScreen token={token} currentUser={user} />}
           </View>
 
           {!isDesktop && <BottomNav activeScreen={screen} onNavigate={navigateTo} />}
@@ -811,113 +665,8 @@ function AppShell() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   shell: { flex: 1, flexDirection: 'row' },
-  sidebar: {
-    width: 265,
-    padding: spacing.lg,
-    justifyContent: 'space-between',
-    height: '100%',
-  },
-  sidebarBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingBottom: spacing.lg,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    marginBottom: 14,
-  },
-  sidebarLogo: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    padding: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sidebarLogoImg: { width: '100%', height: '100%' },
-  sidebarTitle: { fontSize: 16, fontWeight: '700' },
-  sidebarSub: { fontSize: 11 },
-  sideSection: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 6,
-    paddingHorizontal: spacing.sm,
-  },
-  sideItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    marginBottom: spacing.xs,
-  },
-  sideItemActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  sideText: { fontSize: 13, fontWeight: '500', flex: 1 },
-  sideTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  sideItemCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: 11,
-    paddingHorizontal: spacing.md,
-    borderRadius: 8,
-    marginVertical: 6,
-  },
-  sideTextCta: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  sideCatItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    marginBottom: 3,
-  },
-  sideCatLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.xs,
-  },
-  sideBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.md,
-  },
-  sideBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  sidebarThemeBox: {
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-  },
-  sidebarFooter: {
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    paddingTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  sidebarUserRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  sidebarUser: { fontSize: 12, flex: 1 },
-  logoutBtn: {
-    backgroundColor: 'rgba(220,38,38,0.25)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-  },
-  logoutText: { color: '#FCA5A5', fontSize: 11, fontWeight: '700' },
   mainArea: { flex: 1 },
   headerActions: {
     flexDirection: 'row',
@@ -929,12 +678,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  mobileLogoutBtn: {
+  iconBtn: {
     width: 36,
     height: 36,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
   contentWrap: { flex: 1 },
 });
