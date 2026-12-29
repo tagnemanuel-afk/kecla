@@ -234,10 +234,10 @@ export function NewItemScreen({
               onChangeText={setNewName}
               placeholder={
                 newCat.key === 'Bières'
-                  ? 'Ex: Autre marque 65cl'
+                  ? 'Ex : Autre marque 65cl'
                   : newCat.key === 'Jus & Sodas'
-                  ? 'Ex: Top Ananas 1L'
-                  : 'Ex: Nom du produit'
+                  ? 'Ex : Top Ananas 1L'
+                  : 'Ex : Nom du produit'
               }
             />
           </>

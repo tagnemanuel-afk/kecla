@@ -20,7 +20,7 @@ export function useSession() {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => logout('Votre session a expiré. Veuillez vous reconnecter.'));
+    setUnauthorizedHandler(() => logout('Session expirée. Reconnectez-vous.'));
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 

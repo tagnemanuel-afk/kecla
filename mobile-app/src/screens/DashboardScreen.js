@@ -105,7 +105,7 @@ export function DashboardScreen({
                   {cat.label}
                 </Text>
                 <Text style={[styles.catCardSub, { color: colors.textMuted }]} numberOfLines={1}>
-                  {cat.totalQty} u. • {cat.items.length} produit(s)
+                  {cat.totalQty} u. • {cat.items.length} {cat.items.length > 1 ? 'produits' : 'produit'}
                 </Text>
               </View>
             </Card>
@@ -145,7 +145,7 @@ export function DashboardScreen({
         ) : (
           <EmptyState
             icon="cube-outline"
-            title="Votre magasin est vide"
+            title="Aucun produit enregistré"
             description={canManage ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.' : 'Le gérant n’a pas encore enregistré de produits.'}
             actionLabel={canManage ? 'Ajouter un produit' : undefined}
             onAction={canManage ? () => onNavigate('new') : undefined}

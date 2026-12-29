@@ -177,7 +177,7 @@ export function LocationsScreen({ token, locations, onChanged }) {
                   <Text style={[styles.statNum, { color: colors.text }]}>{loc.totalUnits}</Text> unités en stock
                 </Text>
                 <Text style={[styles.stat, { color: colors.textSecondary }]}>
-                  <Text style={[styles.statNum, { color: colors.text }]}>{loc.staffCount}</Text> caissier(s)
+                  <Text style={[styles.statNum, { color: colors.text }]}>{loc.staffCount}</Text> {loc.staffCount > 1 ? 'caissiers' : 'caissier'}
                 </Text>
               </View>
               <View style={styles.actions}>

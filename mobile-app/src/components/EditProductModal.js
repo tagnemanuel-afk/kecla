@@ -157,7 +157,7 @@ export function EditProductModal({
       return false;
     }
     if (operationType !== 'entry' && expectedStock < 0) {
-      setStockError(`Stock insuffisant : ${currentStock} disponible(s), ${parsedQty} demandé(s).`);
+      setStockError(`Stock insuffisant : il en reste ${currentStock}, vous en demandez ${parsedQty}.`);
       return false;
     }
     if (isTransfer) {
@@ -168,7 +168,7 @@ export function EditProductModal({
       return true;
     }
     if (!effectiveReason) {
-      setStockError("Veuillez sélectionner ou saisir un motif d'ajustement.");
+      setStockError("Choisissez ou saisissez le motif.");
       return false;
     }
     return true;
@@ -526,7 +526,7 @@ export function EditProductModal({
                   setStockError('');
                 }}
                 keyboardType="number-pad"
-                placeholder="Ex: 20"
+                placeholder="Ex : 20"
               />
 
               <View
@@ -622,7 +622,7 @@ export function EditProductModal({
                     setConfirmingStock(false);
                     setStockError('');
                   }}
-                  placeholder="Ex: Casse lors du déchargement"
+                  placeholder="Ex : Casse lors du déchargement"
                 />
               )}
 
@@ -646,8 +646,8 @@ export function EditProductModal({
                 >
                   <Text style={[styles.confirmTitle, { color: colors.text }]}>
                     {isTransfer
-                      ? `Transférer ${parsedQty} unité(s) de ${locName(stockLocID)} vers ${locName(transferTo)} ?`
-                      : `Confirmer ${operationType === 'entry' ? "l'entrée" : 'la sortie'} de ${parsedQty} unité(s) ?`}
+                      ? `Transférer ${parsedQty} ${parsedQty > 1 ? 'unités' : 'unité'} de ${locName(stockLocID)} vers ${locName(transferTo)} ?`
+                      : `Confirmer ${operationType === 'entry' ? "l'entrée" : 'la sortie'} de ${parsedQty} ${parsedQty > 1 ? 'unités' : 'unité'} ?`}
                   </Text>
                   <Text style={[styles.confirmMeta, { color: colors.textSecondary }]}>
                     {isTransfer

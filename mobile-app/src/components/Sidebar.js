@@ -34,11 +34,11 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
             source={require('../../assets/logo.png')}
             style={styles.sidebarLogoImg}
             resizeMode="contain"
-            accessibilityLabel="Logo KeclaSARL"
+            accessibilityLabel="Logo KECLA SARL"
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.sidebarTitle, { color: colors.sidebarText }]}>KeclaSARL</Text>
+          <Text style={[styles.sidebarTitle, { color: colors.sidebarText }]}>KECLA SARL</Text>
           <Text style={[styles.sidebarSub, { color: colors.sidebarMuted }]}>Yaoundé • Jouvence</Text>
         </View>
       </View>

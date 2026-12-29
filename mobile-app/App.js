@@ -281,7 +281,7 @@ function AppShell() {
     const initialStock = newStock.trim() ? parseAmount(newStock) : 0;
     const reorderLevel = newReorder.trim() ? parseAmount(newReorder) : 5;
     if (!trimmedName || !newPrice.trim()) {
-      showNotice('Champs requis', 'Veuillez sélectionner ou saisir le nom de la boisson et le prix en FCFA.');
+      showNotice('Champs requis', 'Choisissez ou saisissez le nom de la boisson, puis son prix en FCFA.');
       return;
     }
     if (Number.isNaN(price) || price < 0) {
@@ -337,7 +337,7 @@ function AppShell() {
 
   async function saveEditItem({ itemID, itemName, categoryName, unit, unitPrice, reorderLevel }) {
     if (!itemName || unitPrice == null) {
-      showNotice('Attention', 'Nom et prix requis.');
+      showNotice('Nom et prix requis', 'Indiquez le nom et le prix du produit.');
       return;
     }
     try {
@@ -407,7 +407,7 @@ function AppShell() {
   async function submitInvoice() {
     if (submittingInvoice) return;
     if (!clientName.trim()) {
-      showNotice('Client requis', 'Veuillez saisir le nom du client.');
+      showNotice('Client requis', 'Saisissez le nom du client.');
       return;
     }
     if (cart.length === 0) {
@@ -542,7 +542,7 @@ function AppShell() {
     `${it.itemName} ${it.categoryName || ''}`.toLowerCase().includes(normalizedSearch)
   );
 
-  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KeclaSARL';
+  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KECLA SARL';
   const showBack = screen === 'accounts' || screen === 'locations';
   const showSwitcher = isSuper && multiLocation;
 
@@ -577,7 +577,7 @@ function AppShell() {
               !isSuper && user?.locationName
                 ? user.locationName
                 : isDesktop
-                ? 'KeclaSARL • Yaoundé, Jouvence'
+                ? 'KECLA SARL • Yaoundé, Jouvence'
                 : undefined
             }
             leftAction={

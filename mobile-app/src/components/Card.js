@@ -23,7 +23,6 @@ export function Card({
       borderColor: colors.border,
     },
     padded && styles.padded,
-    shadows.sm,
     elevated && shadows.md,
     style,
   ];

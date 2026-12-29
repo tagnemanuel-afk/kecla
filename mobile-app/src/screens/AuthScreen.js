@@ -55,12 +55,12 @@ export function AuthScreen({
                 source={require('../../assets/logo.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
-                accessibilityLabel="Logo KeclaSARL"
+                accessibilityLabel="Logo KECLA SARL"
               />
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>KeclaSARL</Text>
+            <Text style={[styles.title, { color: colors.text }]}>KECLA SARL</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Dépôt de Boissons • Yaoundé, Jouvence
+              Dépôt de boissons • Yaoundé, Jouvence
             </Text>
 
             {authError ? (
@@ -80,7 +80,7 @@ export function AuthScreen({
                   label="Nom complet"
                   value={name}
                   onChangeText={setName}
-                  placeholder="Ex: Jean Mbarga"
+                  placeholder="Ex : Jean Mbarga"
                 />
                 <Input
                   label="Email"
@@ -97,7 +97,7 @@ export function AuthScreen({
               label="Identifiant"
               value={userID}
               onChangeText={setUserID}
-              placeholder="Ex: kecla_admin"
+              placeholder="Ex : kecla_admin"
               autoCapitalize="none"
             />
 

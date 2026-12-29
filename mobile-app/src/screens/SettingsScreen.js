@@ -91,7 +91,7 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
         <SettingsRow icon="log-out-outline" label="Déconnexion" onPress={onLogout} danger />
       </Card>
 
-      <Text style={[styles.footer, { color: colors.textMuted }]}>KeclaSARL • Yaoundé, Jouvence</Text>
+      <Text style={[styles.footer, { color: colors.textMuted }]}>KECLA SARL • Yaoundé, Jouvence</Text>
     </ScrollView>
   );
 }
