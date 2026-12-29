@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { fmtFCFA } from '../constants';
 import { Card, EmptyState } from '../components';
@@ -8,7 +8,7 @@ import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 
 /**
- * Theme-aware category detail screen.
+ * Détail d’une catégorie.
  */
 export function CategoryScreen({
   categoryStats,
@@ -17,10 +17,13 @@ export function CategoryScreen({
   onAddInCategory,
   onEditItem,
   onDeleteItem,
+  refreshing,
+  onRefresh,
 }) {
   const { colors } = useTheme();
 
-  const renderHeader = () => (
+  // Élément stable (pas une fonction) : évite de recréer l'en-tête à chaque rendu.
+  const header = (
     <View style={styles.header}>
       {categoryStats ? (
         <ScrollView
@@ -84,6 +87,7 @@ export function CategoryScreen({
             {activeCatStats.desc}
           </Text>
         </View>
+        {onAddInCategory ? (
         <Pressable
           onPress={() => onAddInCategory(activeCatStats)}
           accessibilityRole="button"
@@ -94,28 +98,29 @@ export function CategoryScreen({
           ]}
         >
           <Text style={[styles.bannerBtnText, { color: colors.primaryAction }]}>
-            + Ajouter ici
+            Ajouter
           </Text>
         </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.kpiGrid}>
         <Card style={styles.kpiCard}>
           <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-            Produits dans la catégorie
+            Produits
           </Text>
           <Text style={[styles.kpiVal, { color: colors.text }]}>
             {activeCatStats.items.length}
           </Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Stock Restant</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>En stock</Text>
           <Text style={[styles.kpiVal, { color: colors.primary }]}>
             {activeCatStats.totalQty}
           </Text>
         </Card>
         <Card style={styles.kpiCard}>
-          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Valeur Restante</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Valeur</Text>
           <Text style={[styles.kpiVal, { fontSize: 15, color: colors.text }]}>
             {fmtFCFA(activeCatStats.totalVal)}
           </Text>
@@ -135,22 +140,36 @@ export function CategoryScreen({
           onDelete={onDeleteItem}
         />
       )}
-      ListHeaderComponent={renderHeader}
+      ListHeaderComponent={header}
       ListEmptyComponent={
         <EmptyState
           icon="wine-outline"
           title={`Aucun produit dans « ${activeCatStats.label} »`}
           description={`Conditionnement par défaut : ${activeCatStats.defaultUnit}`}
-          actionLabel={`+ Ajouter dans ${activeCatStats.label}`}
-          onAction={() => onAddInCategory(activeCatStats)}
+          actionLabel={onAddInCategory ? `Ajouter dans ${activeCatStats.label}` : undefined}
+          onAction={onAddInCategory ? () => onAddInCategory(activeCatStats) : undefined}
         />
       }
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={Boolean(refreshing)}
+            onRefresh={onRefresh}
+            colors={[colors.primaryAction]}
+            tintColor={colors.primary}
+          />
+        ) : undefined
+      }
+      ItemSeparatorComponent={Separator}
       contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     />
   );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
 }
 
 const styles = StyleSheet.create({

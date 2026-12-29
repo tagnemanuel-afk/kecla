@@ -1,12 +1,12 @@
 /**
- * KECLA SARL Industrial POS/ERP Color System
- * Supports Light Mode and Dark Mode palettes.
+ * Couleurs de l’application (mode clair et sombre).
  */
 export const lightColors = {
   // Primary & Brand
-  primary: '#334155',
-  primaryLight: '#475569',
-  primarySoft: '#F1F5F9',
+  // Bleu marine du logo, décliné pour le texte / les icônes.
+  primary: '#1E3A5F',
+  primaryLight: '#2C5282',
+  primarySoft: '#EEF3F8',
   brandNavy: '#0F2942',
   primaryAction: '#0F2942',
 
@@ -15,14 +15,14 @@ export const lightColors = {
   accentSoft: '#ECFDF5',
 
   // Neutrals & Surfaces
-  bg: '#F8FAFC',
+  bg: '#F3F5F8',
   surface: '#FFFFFF',
-  surfaceMuted: '#F2F3F4',
+  surfaceMuted: '#F1F4F8',
   text: '#0F172A',
   textSecondary: '#475569',
   textMuted: '#64748B',
-  border: '#E6E8EA',
-  borderStrong: '#CBD5E1',
+  border: '#E4E8EE',
+  borderStrong: '#D3DAE3',
 
   // Sidebar / Dark Chrome
   sidebar: '#0F2942',
@@ -40,16 +40,17 @@ export const lightColors = {
   // Overlays & Inverse
   scrim: 'rgba(15, 23, 42, 0.45)',
   onPrimary: '#FFFFFF',
-  ripple: 'rgba(51, 65, 85, 0.12)',
+  ripple: 'rgba(30, 58, 95, 0.12)',
 };
 
 export const darkColors = {
   // Primary & Brand
-  primary: '#60A5FA',
-  primaryLight: '#93C5FD',
-  primarySoft: 'rgba(96, 165, 250, 0.16)',
-  brandNavy: '#60A5FA',
-  primaryAction: '#2563EB',
+  // Même bleu marine que le mode clair, éclairci pour rester lisible sur fond sombre.
+  primary: '#8DB8E8',
+  primaryLight: '#B5D2F2',
+  primarySoft: 'rgba(141, 184, 232, 0.16)',
+  brandNavy: '#8DB8E8',
+  primaryAction: '#24578C',
 
   // Operational Accent (Success Green)
   accent: '#34D399',
@@ -63,7 +64,7 @@ export const darkColors = {
   textSecondary: '#CBD5E1',
   textMuted: '#94A3B8',
   border: '#334155',
-  borderStrong: '#334155',
+  borderStrong: '#475569',
 
   // Sidebar / Dark Chrome
   sidebar: '#111827',
@@ -81,7 +82,7 @@ export const darkColors = {
   // Overlays & Inverse
   scrim: 'rgba(0, 0, 0, 0.65)',
   onPrimary: '#FFFFFF',
-  ripple: 'rgba(96, 165, 250, 0.2)',
+  ripple: 'rgba(141, 184, 232, 0.2)',
 };
 
 // Default fallback for static StyleSheet references

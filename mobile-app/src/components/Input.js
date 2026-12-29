@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { radius, spacing, typography, useTheme } from '../theme';
 
 /**
- * Accessible, theme-aware form input with label, focus ring, helper text, and error state.
+ * Champ de saisie avec libellé et message d’erreur.
  */
 export function Input({
   label,
@@ -35,7 +35,7 @@ export function Input({
           styles.input,
           {
             backgroundColor: colors.surfaceMuted,
-            borderColor: colors.borderStrong,
+            borderColor: colors.border,
             color: colors.text,
           },
           focused && { borderColor: colors.primary, backgroundColor: colors.surface },
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   input: {
-    minHeight: 44,
+    minHeight: 46,
     borderWidth: 1.5,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,

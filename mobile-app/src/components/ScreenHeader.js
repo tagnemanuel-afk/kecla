@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography, useTheme } from '../theme';
 
 /**
- * Theme-aware screen top header with title, optional subtitle, and left/right action slots.
+ * En-tête d’écran.
  */
 export function ScreenHeader({ title, subtitle, leftAction, rightAction, style }) {
   const { colors } = useTheme();
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    ...typography.title2,
+    ...typography.title1,
   },
   subtitle: {
     ...typography.caption,

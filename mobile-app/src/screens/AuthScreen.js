@@ -12,10 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Button, Card, Input, ThemeSelector } from '../components';
+import { CAN_EDIT_SERVER_URL } from '../api';
 import { radius, spacing, typography, useTheme } from '../theme';
 
 /**
- * Theme-aware authentication screen (login & register) with server URL configuration.
+ * Écran de connexion / création du premier compte.
  */
 export function AuthScreen({
   authMode,
@@ -69,7 +70,7 @@ export function AuthScreen({
                   { color: colors.danger, backgroundColor: colors.dangerSoft },
                 ]}
               >
-                ⚠ {authError}
+                {authError}
               </Text>
             ) : null}
 
@@ -104,16 +105,18 @@ export function AuthScreen({
               label="Mot de passe"
               value={password}
               onChangeText={setPassword}
-              placeholder="Min. 6 caractères"
+              placeholder={authMode === 'register' ? 'Min. 8 caractères' : 'Votre mot de passe'}
               secureTextEntry
             />
 
-            <Input
-              label="Serveur API Node.js"
-              value={serverUrl}
-              onChangeText={setServerUrl}
-              autoCapitalize="none"
-            />
+            {CAN_EDIT_SERVER_URL && (
+              <Input
+                label="Adresse du serveur (test)"
+                value={serverUrl}
+                onChangeText={setServerUrl}
+                autoCapitalize="none"
+              />
+            )}
 
             <Button
               title={authMode === 'register' ? 'Créer mon compte' : 'Se connecter'}
@@ -132,7 +135,7 @@ export function AuthScreen({
             >
               <Text style={[styles.linkText, { color: colors.primary }]}>
                 {authMode === 'login'
-                  ? 'Pas encore de compte ? Créer un compte'
+                  ? 'Première utilisation ? Créer le compte du gérant'
                   : 'Déjà un compte ? Se connecter'}
               </Text>
             </Pressable>

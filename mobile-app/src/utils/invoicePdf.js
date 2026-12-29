@@ -40,7 +40,7 @@ async function getLogoSrc() {
 }
 
 /**
- * Build HTML for a professional KECLA SARL PDF invoice from real backend data.
+ * HTML de la facture PDF.
  */
 export function buildInvoiceHtml(invoice, logoSrc = '') {
   const orderId = invoice?.salesOrderID ?? '';
@@ -50,6 +50,7 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
   const phone = (invoice?.phone || '').trim();
   const address = (invoice?.address || '').trim();
   const items = Array.isArray(invoice?.items) ? invoice.items : [];
+  const notes = (invoice?.notes || '').trim();
 
   const subtotal = Number(
     invoice?.subtotal ??
@@ -106,6 +107,7 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
         .sum-total { border-top: 2px solid #0F2942; padding-top: 8px; margin-top: 8px; font-size: 16px; font-weight: 800; color: #059669; }
         .status-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; background: #ECFDF5; color: #059669; font-weight: 700; font-size: 11px; }
         .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #CBD5E1; text-align: center; color: #64748B; font-size: 11px; }
+        .notes { margin-top: 16px; padding: 10px 12px; border: 1px dashed #CBD5E1; border-radius: 6px; font-size: 12px; color: #334155; }
       </style>
     </head>
     <body>
@@ -114,8 +116,9 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
           ${logoSrc ? `<img class="logo" src="${logoSrc}" alt="KECLA SARL" />` : ''}
           <div>
             <h1 class="company">KECLA SARL</h1>
-            <p class="sub">Dépôt de boissons</p>
-            <p class="sub">Jouvence, Yaoundé, Cameroun</p>
+            <p class="sub">${escapeHtml(invoice?.locationName || 'Dépôt de boissons')}</p>
+            <p class="sub">${escapeHtml(invoice?.locationAddress || 'Jouvence, Yaoundé, Cameroun')}</p>
+            ${invoice?.locationPhone ? `<p class="sub">Tél. ${escapeHtml(invoice.locationPhone)}</p>` : ''}
           </div>
         </div>
         <div class="meta">
@@ -174,6 +177,12 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
         </div>
       </div>
 
+      ${
+        notes
+          ? `<div class="notes"><strong>Notes :</strong> ${escapeHtml(notes).replace(/\n/g, '<br />')}</div>`
+          : ''
+      }
+
       <div class="footer">
         <p><strong>Merci pour votre confiance !</strong></p>
         <p>KECLA SARL • Dépôt de boissons • Jouvence, Yaoundé, Cameroun</p>
@@ -184,7 +193,7 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
 }
 
 /**
- * Print invoice (Web browser print/PDF dialog or native OS print).
+ * Imprimer la facture.
  */
 export async function printInvoicePdf(invoice) {
   const logoSrc = await getLogoSrc();

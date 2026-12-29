@@ -13,9 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, getCategoryMeta } from '../constants';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
+import { keepDigits, parseAmount } from '../utils/number';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Input } from './Input';
+import { ChoiceChips } from './ChoiceChips';
 
 const UNIT_OPTIONS = [
   'Casier 12',
@@ -37,7 +39,7 @@ const ADJUSTMENT_REASONS = [
 ];
 
 /**
- * Theme-aware two-section product edit & stock movement modal.
+ * Fenêtre de modification d’un produit et de son stock.
  */
 export function EditProductModal({
   visible,
@@ -46,14 +48,21 @@ export function EditProductModal({
   onClose,
   onSaveInfo,
   onAdjustStock,
+  onTransfer,
+  locations = [],
+  defaultLocationID = null,
+  lockSource = false,
 }) {
   const { colors } = useTheme();
+  const multi = locations.length > 1;
 
   // Section A: Product Info
   const [name, setName] = useState('');
   const [categoryName, setCategoryName] = useState(CATEGORIES[0].key);
   const [unit, setUnit] = useState('Casier 12');
   const [price, setPrice] = useState('');
+  const [reorder, setReorder] = useState('5');
+  const [infoError, setInfoError] = useState('');
   const [savingInfo, setSavingInfo] = useState(false);
 
   // Section B: Stock Management
@@ -64,13 +73,17 @@ export function EditProductModal({
   const [stockError, setStockError] = useState('');
   const [confirmingStock, setConfirmingStock] = useState(false);
   const [savingStock, setSavingStock] = useState(false);
+  const [stockLocID, setStockLocID] = useState(null);
+  const [transferTo, setTransferTo] = useState(null);
 
   useEffect(() => {
     if (!item) return;
     setName(item.itemName || '');
     setCategoryName(getCategoryMeta(item.categoryName).key);
     setUnit(item.unit || 'Casier 12');
-    setPrice(String(item.unitPrice || ''));
+    setPrice(String(Math.round(Number(item.unitPrice || 0)) || ''));
+    setReorder(String(item.reorderLevel ?? 5));
+    setInfoError('');
     setOperationType('entry');
     setQtyText('');
     setReasonChoice('');
@@ -79,10 +92,20 @@ export function EditProductModal({
     setConfirmingStock(false);
     setSavingInfo(false);
     setSavingStock(false);
+    const startLoc = defaultLocationID ?? locations[0]?.locationID ?? null;
+    setStockLocID(startLoc);
+    setTransferTo(locations.find((l) => l.locationID !== startLoc)?.locationID ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item, visible]);
 
-  const currentStock = Number(item?.currentStock || 0);
-  const parsedQty = Number(qtyText);
+  const isTransfer = operationType === 'transfer';
+  const locName = (id) => locations.find((l) => l.locationID === id)?.locationName || '';
+
+  // Avec plusieurs dépôts, on travaille sur le stock du dépôt choisi.
+  const currentStock = multi
+    ? Number(item?.stockByLocation?.[stockLocID] || 0)
+    : Number(item?.currentStock || 0);
+  const parsedQty = parseAmount(qtyText);
   const isQtyValid =
     qtyText.trim().length > 0 && Number.isInteger(parsedQty) && parsedQty > 0;
 
@@ -97,7 +120,21 @@ export function EditProductModal({
 
   const handleSaveInfo = async () => {
     if (savingInfo) return;
-    if (!name.trim() || !price || Number(price) < 0) return;
+    const priceValue = parseAmount(price);
+    const reorderValue = reorder.trim() ? parseAmount(reorder) : 0;
+    if (!name.trim()) {
+      setInfoError('Le nom est requis.');
+      return;
+    }
+    if (Number.isNaN(priceValue) || priceValue < 0) {
+      setInfoError('Prix invalide.');
+      return;
+    }
+    if (!Number.isInteger(reorderValue) || reorderValue < 0) {
+      setInfoError("Seuil d'alerte invalide.");
+      return;
+    }
+    setInfoError('');
     setSavingInfo(true);
     try {
       await onSaveInfo({
@@ -105,7 +142,8 @@ export function EditProductModal({
         itemName: name.trim(),
         categoryName,
         unit,
-        unitPrice: Number(price),
+        unitPrice: priceValue,
+        reorderLevel: reorderValue,
       });
     } finally {
       setSavingInfo(false);
@@ -115,14 +153,19 @@ export function EditProductModal({
   const validateStockForm = () => {
     setStockError('');
     if (!isQtyValid) {
-      setStockError('Veuillez saisir une quantité entière positive (> 0).');
+      setStockError('Saisissez une quantité (nombre entier supérieur à 0).');
       return false;
     }
-    if (operationType === 'exit' && expectedStock < 0) {
-      setStockError(
-        `Sortie impossible : stock actuel ${currentStock}, sortie demandée ${parsedQty}.`
-      );
+    if (operationType !== 'entry' && expectedStock < 0) {
+      setStockError(`Stock insuffisant : ${currentStock} disponible(s), ${parsedQty} demandé(s).`);
       return false;
+    }
+    if (isTransfer) {
+      if (!transferTo || transferTo === stockLocID) {
+        setStockError("Choisissez le dépôt d'arrivée.");
+        return false;
+      }
+      return true;
     }
     if (!effectiveReason) {
       setStockError("Veuillez sélectionner ou saisir un motif d'ajustement.");
@@ -142,12 +185,23 @@ export function EditProductModal({
     if (!validateStockForm()) return;
     setSavingStock(true);
     try {
-      await onAdjustStock({
-        itemID: item.itemID,
-        operationType,
-        quantity: parsedQty,
-        reason: effectiveReason,
-      });
+      if (isTransfer) {
+        await onTransfer({
+          itemID: item.itemID,
+          fromLocationID: stockLocID,
+          toLocationID: transferTo,
+          quantity: parsedQty,
+          reason: customReason.trim(),
+        });
+      } else {
+        await onAdjustStock({
+          itemID: item.itemID,
+          operationType,
+          quantity: parsedQty,
+          reason: effectiveReason,
+          locationID: multi ? stockLocID : undefined,
+        });
+      }
       setConfirmingStock(false);
     } finally {
       setSavingStock(false);
@@ -179,7 +233,7 @@ export function EditProductModal({
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                Modifier le produit & le stock
+                {onSaveInfo ? 'Modifier le produit' : 'Stock du produit'}
               </Text>
               <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
                 {item?.itemName}
@@ -204,7 +258,8 @@ export function EditProductModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollBody}
           >
-            {/* ==================== SECTION A: PRODUCT INFO ==================== */}
+            {onSaveInfo ? (
+            <>
             <View
               style={[
                 styles.sectionBox,
@@ -212,7 +267,7 @@ export function EditProductModal({
               ]}
             >
               <Text style={[styles.sectionHeader, { color: colors.primary }]}>
-                A. Informations produit
+                Informations produit
               </Text>
 
               <Input label="Nom du produit" value={name} onChangeText={setName} />
@@ -292,18 +347,32 @@ export function EditProductModal({
               <Input
                 label="Prix de vente (FCFA)"
                 value={price}
-                onChangeText={setPrice}
-                keyboardType="numeric"
+                onChangeText={(v) => setPrice(keepDigits(v))}
+                keyboardType="number-pad"
               />
 
+              <Input
+                label="Seuil d'alerte stock"
+                helperText="Signalé « stock faible » à ce niveau ou en dessous."
+                value={reorder}
+                onChangeText={(v) => setReorder(keepDigits(v))}
+                keyboardType="number-pad"
+              />
+
+              {infoError ? (
+                <Text style={[typography.caption, { color: colors.danger, marginBottom: spacing.sm }]}>{infoError}</Text>
+              ) : null}
+
               <Button
-                title="Enregistrer les informations"
+                title="Enregistrer"
                 onPress={handleSaveInfo}
                 loading={savingInfo}
                 variant="primary"
                 size="md"
               />
             </View>
+            </>
+            ) : null}
 
             {/* ==================== SECTION B: STOCK MANAGEMENT ==================== */}
             <View
@@ -314,13 +383,27 @@ export function EditProductModal({
             >
               <View style={styles.stockHeaderRow}>
                 <Text style={[styles.sectionHeader, { color: colors.primary }]}>
-                  B. Gestion du stock
+                  Gestion du stock
                 </Text>
                 <Badge
                   label={`Stock actuel : ${currentStock} ${item?.unit || ''}`}
                   variant={currentStock <= Number(item?.reorderLevel || 0) ? 'danger' : 'success'}
                 />
               </View>
+
+              {multi && !lockSource ? (
+                <ChoiceChips
+                  label="Dépôt"
+                  options={locations.map((l) => ({ key: l.locationID, label: `${l.locationName} (${Number(item?.stockByLocation?.[l.locationID] || 0)})` }))}
+                  value={stockLocID}
+                  onChange={(v) => {
+                    setStockLocID(v);
+                    if (transferTo === v) setTransferTo(locations.find((l) => l.locationID !== v)?.locationID ?? null);
+                    setConfirmingStock(false);
+                    setStockError('');
+                  }}
+                />
+              ) : null}
 
               <Text style={[styles.label, { color: colors.text }]}>Type d'opération</Text>
               <View style={styles.opRow}>
@@ -353,7 +436,7 @@ export function EditProductModal({
                       { color: operationType === 'entry' ? colors.onPrimary : colors.text },
                     ]}
                   >
-                    Entrée de stock (+)
+                    Entrée (+)
                   </Text>
                 </Pressable>
 
@@ -386,24 +469,63 @@ export function EditProductModal({
                       { color: operationType === 'exit' ? colors.onPrimary : colors.text },
                     ]}
                   >
-                    Sortie de stock (-)
+                    Sortie (-)
                   </Text>
                 </Pressable>
+
+                {multi && onTransfer ? (
+                  <Pressable
+                    onPress={() => {
+                      triggerSelection();
+                      setOperationType('transfer');
+                      setConfirmingStock(false);
+                      setStockError('');
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isTransfer }}
+                    style={({ pressed }) => [
+                      styles.opBtn,
+                      {
+                        borderColor: isTransfer ? colors.primaryAction : colors.borderStrong,
+                        backgroundColor: isTransfer ? colors.primaryAction : colors.surface,
+                      },
+                      pressed && { opacity: 0.78 },
+                    ]}
+                  >
+                    <Ionicons name="swap-horizontal-outline" size={18} color={isTransfer ? colors.onPrimary : colors.primary} />
+                    <Text style={[styles.opBtnText, { color: isTransfer ? colors.onPrimary : colors.text }]}>Transfert</Text>
+                  </Pressable>
+                ) : null}
               </View>
+
+              {isTransfer ? (
+                <ChoiceChips
+                  label="Vers le dépôt"
+                  options={locations.filter((l) => l.locationID !== stockLocID).map((l) => ({ key: l.locationID, label: l.locationName }))}
+                  value={transferTo}
+                  onChange={(v) => {
+                    setTransferTo(v);
+                    setConfirmingStock(false);
+                    setStockError('');
+                  }}
+                />
+              ) : null}
 
               <Input
                 label={
                   operationType === 'entry'
-                    ? 'Quantité reçue (Entrée)'
-                    : 'Quantité retirée (Sortie)'
+                    ? 'Quantité reçue'
+                    : isTransfer
+                    ? 'Quantité à transférer'
+                    : 'Quantité retirée'
                 }
                 value={qtyText}
                 onChangeText={(val) => {
-                  setQtyText(val);
+                  setQtyText(keepDigits(val));
                   setConfirmingStock(false);
                   setStockError('');
                 }}
-                keyboardType="numeric"
+                keyboardType="number-pad"
                 placeholder="Ex: 20"
               />
 
@@ -436,9 +558,24 @@ export function EditProductModal({
                 </Text>
               </View>
 
+              {isTransfer ? (
+                <Input
+                  label="Note (facultatif)"
+                  value={customReason}
+                  onChangeText={(val) => {
+                    setCustomReason(val);
+                    setConfirmingStock(false);
+                  }}
+                  placeholder="Ex : réassort du week-end"
+                />
+              ) : null}
+
+              {!isTransfer ? (
               <Text style={[styles.label, { color: colors.text }]}>
                 Motif de l'ajustement (obligatoire)
               </Text>
+              ) : null}
+              {!isTransfer ? (
               <View style={styles.pillGrid}>
                 {ADJUSTMENT_REASONS.map((r) => {
                   const selected = reasonChoice === r;
@@ -474,8 +611,9 @@ export function EditProductModal({
                   );
                 })}
               </View>
+              ) : null}
 
-              {reasonChoice === 'Autre' && (
+              {!isTransfer && reasonChoice === 'Autre' && (
                 <Input
                   label="Préciser le motif"
                   value={customReason}
@@ -495,7 +633,7 @@ export function EditProductModal({
                     { color: colors.danger, backgroundColor: colors.dangerSoft },
                   ]}
                 >
-                  ⚠ {stockError}
+                  {stockError}
                 </Text>
               ) : null}
 
@@ -507,11 +645,14 @@ export function EditProductModal({
                   ]}
                 >
                   <Text style={[styles.confirmTitle, { color: colors.text }]}>
-                    Confirmer {operationType === 'entry' ? "l'entrée" : 'la sortie'} de{' '}
-                    {parsedQty} unité(s) ?
+                    {isTransfer
+                      ? `Transférer ${parsedQty} unité(s) de ${locName(stockLocID)} vers ${locName(transferTo)} ?`
+                      : `Confirmer ${operationType === 'entry' ? "l'entrée" : 'la sortie'} de ${parsedQty} unité(s) ?`}
                   </Text>
                   <Text style={[styles.confirmMeta, { color: colors.textSecondary }]}>
-                    Stock : {currentStock} → {expectedStock} • Motif : {effectiveReason}
+                    {isTransfer
+                      ? `${locName(stockLocID)} : ${currentStock} → ${expectedStock}`
+                      : `Stock : ${currentStock} → ${expectedStock} • Motif : ${effectiveReason}`}
                   </Text>
                   <View style={styles.confirmBtns}>
                     <Button
@@ -525,7 +666,7 @@ export function EditProductModal({
                       title="Confirmer"
                       onPress={handleConfirmStockSave}
                       loading={savingStock}
-                      variant={operationType === 'entry' ? 'accent' : 'danger'}
+                      variant={operationType === 'entry' ? 'accent' : isTransfer ? 'primary' : 'danger'}
                       size="md"
                       style={{ flex: 1 }}
                     />
@@ -535,11 +676,13 @@ export function EditProductModal({
                 <Button
                   title={
                     operationType === 'entry'
-                      ? 'Valider Entrée de stock'
-                      : 'Valider Sortie de stock'
+                      ? 'Confirmer l’entrée'
+                      : isTransfer
+                      ? 'Transférer'
+                      : 'Confirmer la sortie'
                   }
                   onPress={handleRequestStockConfirm}
-                  variant={operationType === 'entry' ? 'accent' : 'danger'}
+                  variant={operationType === 'entry' ? 'accent' : isTransfer ? 'primary' : 'danger'}
                   size="md"
                 />
               )}

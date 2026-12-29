@@ -4,7 +4,7 @@ import { radius, shadows, spacing, useTheme } from '../theme';
 import { useReducedMotion } from '../utils/feedback';
 
 /**
- * Unified surface container with theme-aware background, border, radius, and padding.
+ * Carte (bloc blanc arrondi).
  */
 export function Card({
   children,
@@ -20,10 +20,11 @@ export function Card({
     styles.base,
     {
       backgroundColor: colors.surface,
-      borderColor: colors.borderStrong,
+      borderColor: colors.border,
     },
     padded && styles.padded,
-    elevated && shadows.sm,
+    shadows.sm,
+    elevated && shadows.md,
     style,
   ];
 
@@ -52,7 +53,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   padded: {
-    padding: spacing.md,
+    padding: spacing.lg,
   },
   pressed: {
     opacity: 0.92,

@@ -13,9 +13,9 @@ const TABS = [
 ];
 
 /**
- * Theme-aware mobile bottom navigation bar with safe-area bottom inset handling.
+ * Barre de navigation du bas (téléphone).
  */
-export function BottomNav({ activeScreen, onNavigate }) {
+export function BottomNav({ activeScreen, onNavigate, hiddenTabs = [] }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -34,7 +34,7 @@ export function BottomNav({ activeScreen, onNavigate }) {
         },
       ]}
     >
-      {TABS.map((tab) => {
+      {TABS.filter((t) => !hiddenTabs.includes(t.key)).map((tab) => {
         const isActive = activeScreen === tab.key;
         return (
           <Pressable

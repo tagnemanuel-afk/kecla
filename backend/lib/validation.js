@@ -1,0 +1,174 @@
+// Fonctions pures de validation : testables sans base de données.
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+    this.expose = true;
+  }
+}
+
+function isPositiveInt(n) {
+  return Number.isInteger(n) && n > 0;
+}
+
+function parseId(value) {
+  const n = Number(value);
+  return isPositiveInt(n) ? n : null;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function isValidDate(str) {
+  if (!DATE_RE.test(str)) return false;
+  const d = new Date(`${str}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
+}
+
+function cleanString(value, maxLen = 255) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLen);
+}
+
+/**
+ * Valide le corps d'une vente. Les prix ne sont PAS acceptés depuis le client :
+ * seule la liste { itemID, quantity } est retenue. Les doublons sont fusionnés.
+ */
+function parseSaleRequest(body = {}) {
+  const customerName = cleanString(body.customerName, 200);
+  if (!customerName) throw new HttpError(400, 'Le nom du client est obligatoire.');
+
+  const customerPhone = cleanString(body.customerPhone, 20) || null;
+
+  const { items } = body;
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new HttpError(400, 'Ajoutez au moins une boisson à la facture.');
+  }
+  if (items.length > 200) throw new HttpError(400, 'Trop de lignes sur la facture.');
+
+  const merged = new Map();
+  for (const line of items) {
+    const itemID = parseId(line && line.itemID);
+    const quantity = Number(line && line.quantity);
+    if (!itemID) throw new HttpError(400, 'Produit invalide dans la facture.');
+    if (!isPositiveInt(quantity) || quantity > 100000) {
+      throw new HttpError(400, 'Chaque quantité doit être un entier positif.');
+    }
+    merged.set(itemID, (merged.get(itemID) || 0) + quantity);
+  }
+
+  const discount = Number(body.discountAmount || 0);
+  if (!Number.isFinite(discount) || discount < 0) {
+    throw new HttpError(400, 'La remise doit être un montant positif.');
+  }
+
+  return {
+    customerName,
+    customerPhone,
+    lines: Array.from(merged, ([itemID, quantity]) => ({ itemID, quantity })),
+    discount,
+    notes: cleanString(body.notes, 1000),
+  };
+}
+
+/** Valide une demande d'ajustement de stock. Renvoie { itemID, change, movementType, reason }. */
+function parseAdjustRequest(body = {}) {
+  const itemID = parseId(body.itemID);
+  if (!itemID) throw new HttpError(400, 'Produit requis.');
+
+  let reason = cleanString(body.reason, 500);
+  let change;
+
+  if (body.operationType !== undefined) {
+    const qty = Number(body.quantity);
+    if (!isPositiveInt(qty)) throw new HttpError(400, 'La quantité doit être un entier positif.');
+    if (!reason) throw new HttpError(400, 'Un motif d’ajustement est obligatoire.');
+    if (body.operationType === 'entry') change = qty;
+    else if (body.operationType === 'exit') change = -qty;
+    else throw new HttpError(400, 'Type d’opération invalide (entry ou exit).');
+  } else {
+    change = Number(body.delta || 0);
+    if (!Number.isInteger(change) || change === 0) {
+      throw new HttpError(400, 'Variation de stock invalide.');
+    }
+    if (!reason) reason = 'Ajustement manuel';
+  }
+
+  return { itemID, change, movementType: change > 0 ? 'Entrée' : 'Sortie', reason };
+}
+
+/** Valide la création / modification d'un produit. */
+function parseItemRequest(body = {}) {
+  const itemName = cleanString(body.itemName, 200);
+  const unit = cleanString(body.unit, 50);
+  const unitPrice = Number(body.unitPrice);
+  if (!itemName || !unit || body.unitPrice == null || body.unitPrice === '') {
+    throw new HttpError(400, 'Nom, prix et conditionnement requis.');
+  }
+  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+    throw new HttpError(400, 'Le prix doit être un nombre positif.');
+  }
+  const reorderLevel = body.reorderLevel == null ? 5 : Number(body.reorderLevel);
+  if (!Number.isInteger(reorderLevel) || reorderLevel < 0) {
+    throw new HttpError(400, 'Le seuil d’alerte doit être un entier positif.');
+  }
+  const initialStock = body.initialStock == null ? 0 : Number(body.initialStock);
+  if (!Number.isInteger(initialStock) || initialStock < 0) {
+    throw new HttpError(400, 'Le stock initial doit être un entier positif.');
+  }
+  return {
+    itemName,
+    unit,
+    unitPrice,
+    reorderLevel,
+    initialStock,
+    categoryName: cleanString(body.categoryName, 100),
+    description: cleanString(body.description, 1000),
+  };
+}
+
+/**
+ * Type d'un mouvement : colonne movementType si présente, sinon déduit de
+ * l'ancien format texte du motif (lignes créées avant la migration).
+ */
+function classifyMovement(movementType, reason) {
+  if (['Entrée', 'Sortie', 'Vente', 'Transfert'].includes(movementType)) {
+    return movementType;
+  }
+  const r = reason || '';
+  if (r.startsWith('[Entrée]')) return 'Entrée';
+  if (r.startsWith('Vente')) return 'Vente';
+  return 'Sortie';
+}
+
+/**
+ * Répartit une sortie de `qty` sur plusieurs lignes de stock (ordre FIFO).
+ * Renvoie [{ stockID, take, newQuantity }] ou lève une erreur si insuffisant.
+ */
+function allocateExit(stockRows, qty) {
+  const available = stockRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+  if (available < qty) {
+    throw new HttpError(400, `Stock insuffisant : disponible ${available}, demandé ${qty}.`);
+  }
+  let remaining = qty;
+  const plan = [];
+  for (const row of stockRows) {
+    if (remaining === 0) break;
+    const q = Number(row.quantity || 0);
+    if (q <= 0) continue;
+    const take = Math.min(q, remaining);
+    plan.push({ stockID: row.stockID, batchID: row.batchID, locationID: row.locationID, take, newQuantity: q - take });
+    remaining -= take;
+  }
+  return plan;
+}
+
+module.exports = {
+  HttpError,
+  isValidDate,
+  parseId,
+  parseSaleRequest,
+  parseAdjustRequest,
+  parseItemRequest,
+  classifyMovement,
+  allocateExit,
+};

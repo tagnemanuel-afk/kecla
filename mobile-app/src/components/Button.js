@@ -19,7 +19,7 @@ const SIZE_STYLES = {
 };
 
 /**
- * Reusable accessible button with >=44pt touch target, theme support, press feedback, and haptics.
+ * Bouton de l’application.
  */
 export function Button({
   title,
@@ -33,7 +33,7 @@ export function Button({
   style,
   textStyle,
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reducedMotion = useReducedMotion();
 
   const variantMap = {
@@ -44,8 +44,9 @@ export function Button({
     },
     accent: {
       container: { backgroundColor: colors.accent },
-      text: { color: '#0B1220' === colors.bg ? '#0B1220' : colors.onPrimary },
-      spinner: '#0B1220' === colors.bg ? '#0B1220' : colors.onPrimary,
+      // Vert clair en mode sombre : texte foncé pour rester lisible.
+      text: { color: isDark ? colors.bg : colors.onPrimary },
+      spinner: isDark ? colors.bg : colors.onPrimary,
     },
     secondary: {
       container: {
@@ -124,6 +125,7 @@ const styles = StyleSheet.create({
   },
   label: {
     textAlign: 'center',
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.88,

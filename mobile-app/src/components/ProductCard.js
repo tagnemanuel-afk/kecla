@@ -2,105 +2,97 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getCategoryMeta, fmtFCFA } from '../constants';
-import { radius, spacing, typography, useTheme } from '../theme';
-import { Badge } from './Badge';
+import { radius, shadows, spacing, typography, useTheme } from '../theme';
 
 /**
- * Theme-aware dense industrial ERP inventory row.
+ * Ligne produit : toucher la ligne ouvre la modification, la corbeille retire le produit.
  */
 export function ProductCard({ item, onEdit, onDelete }) {
   const { colors } = useTheme();
-  const isLow = Number(item.currentStock) <= Number(item.reorderLevel);
+  const stock = Number(item.currentStock || 0);
+  const isOut = stock <= 0;
+  const isLow = !isOut && stock <= Number(item.reorderLevel || 0);
   const meta = getCategoryMeta(item.categoryName);
 
+  const stockColor = isOut ? colors.danger : isLow ? colors.warning : colors.success;
+  const stockBg = isOut ? colors.dangerSoft : isLow ? colors.warningSoft : colors.successSoft;
+  const stockLabel = isOut ? 'Rupture' : isLow ? 'Stock faible' : 'En stock';
+
   return (
-    <View
-      style={[
+    <Pressable
+      onPress={onEdit ? () => onEdit(item) : undefined}
+      disabled={!onEdit}
+      android_ripple={onEdit ? { color: colors.ripple } : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={`Modifier ${item.itemName}`}
+      style={({ pressed }) => [
         styles.row,
-        { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+        shadows.sm,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+        pressed && styles.pressed,
       ]}
     >
-      <View style={styles.topLine}>
-        <View style={styles.info}>
-          <View style={styles.nameRow}>
-            <Ionicons name={meta.iconName || 'cube-outline'} size={15} color={colors.primary} />
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-              {item.itemName}
-            </Text>
-          </View>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {meta.label} • {item.unit} •{' '}
-            <Text style={[styles.price, { color: colors.text }]}>{fmtFCFA(item.unitPrice)}</Text>
-          </Text>
-        </View>
-        <Badge
-          label={`${item.currentStock} u.`}
-          variant={isLow ? 'danger' : 'success'}
-        />
+      <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
+        <Ionicons name={meta.iconName || 'cube-outline'} size={20} color={colors.primary} />
       </View>
 
-      <View style={styles.actions}>
-        <Pressable
-          onPress={() => onEdit(item)}
-          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          android_ripple={{ color: colors.ripple }}
-          accessibilityRole="button"
-          accessibilityLabel={`Modifier ${item.itemName}`}
-          style={({ pressed }) => [
-            styles.actBtn,
-            { backgroundColor: colors.primaryAction, borderColor: colors.primaryAction },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons name="create-outline" size={14} color={colors.onPrimary} />
-          <Text style={[styles.actText, { color: colors.onPrimary }]}>Modifier</Text>
-        </Pressable>
+      <View style={styles.info}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+          {item.itemName}
+        </Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+          {item.unit} • <Text style={[styles.price, { color: colors.text }]}>{fmtFCFA(item.unitPrice)}</Text>
+        </Text>
+      </View>
 
+      <View style={styles.right}>
+        <View style={[styles.stockPill, { backgroundColor: stockBg }]}>
+          <Text style={[styles.stockNum, { color: stockColor }]}>{stock}</Text>
+          <Text style={[styles.stockLabel, { color: stockColor }]}>{stockLabel}</Text>
+        </View>
+        {onDelete ? (
         <Pressable
           onPress={() => onDelete(item.itemID)}
-          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-          android_ripple={{ color: colors.ripple }}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Retirer ${item.itemName}`}
-          style={({ pressed }) => [
-            styles.actBtn,
-            { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [styles.trash, pressed && { backgroundColor: colors.dangerSoft }]}
         >
-          <Ionicons name="trash-outline" size={14} color={colors.danger} />
-          <Text style={[styles.actText, { color: colors.danger }]}>Retirer</Text>
+          <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
         </Pressable>
+        ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    gap: spacing.sm,
-  },
-  topLine: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.md,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  icon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   info: {
     flex: 1,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
+    minWidth: 0,
   },
   name: {
     ...typography.headline,
-    flex: 1,
   },
   meta: {
     ...typography.caption,
@@ -110,26 +102,32 @@ const styles = StyleSheet.create({
     ...typography.tabular,
     fontWeight: '700',
   },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs + 2,
-  },
-  actBtn: {
+  right: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minHeight: 38,
-    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
+  },
+  stockPill: {
+    alignItems: 'center',
+    minWidth: 64,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderRadius: radius.md,
   },
-  actText: {
-    ...typography.caption,
-    fontWeight: '700',
+  stockNum: {
+    ...typography.headline,
+    ...typography.tabular,
+    lineHeight: 18,
   },
-  pressed: {
-    opacity: 0.78,
+  stockLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  trash: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

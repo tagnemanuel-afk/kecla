@@ -2,25 +2,30 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  BEER_CATALOGUE,
   SUPPLIER_COMPANIES,
   buildCatalogueItemName,
-} from '../data/beerCatalogue';
+  catalogueForCategory,
+} from '../data/drinkCatalogue';
 import { radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { Badge } from './Badge';
 import { Input } from './Input';
 
-const COMPANY_FILTERS = [
-  { key: 'ALL', label: 'Toutes (2)' },
-  { key: SUPPLIER_COMPANIES.SABC, label: 'Boissons du Cameroun' },
-  { key: SUPPLIER_COMPANIES.UCB, label: 'UCB / Kadji' },
-];
+const COMPANY_SHORT = {
+  [SUPPLIER_COMPANIES.SABC]: 'SABC',
+  [SUPPLIER_COMPANIES.UCB]: 'UCB',
+  [SUPPLIER_COMPANIES.OTHER]: 'Autre',
+};
+const COMPANY_LABEL = {
+  [SUPPLIER_COMPANIES.SABC]: 'Boissons du Cameroun',
+  [SUPPLIER_COMPANIES.UCB]: 'UCB / Kadji',
+  [SUPPLIER_COMPANIES.OTHER]: 'Autres marques',
+};
 
 /**
- * Theme-aware guided two-company beer catalogue selector.
+ * Choix d’une boisson dans le catalogue (filtré par catégorie).
  */
-export function CataloguePicker({ existingItems = [], onSelect }) {
+export function CataloguePicker({ category, existingItems = [], onSelect }) {
   const { colors } = useTheme();
   const [brandSearch, setBrandSearch] = useState('');
   const [companyFilter, setCompanyFilter] = useState('ALL');
@@ -29,9 +34,16 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedPkg, setSelectedPkg] = useState(null);
 
+  const catalogue = useMemo(() => catalogueForCategory(category), [category]);
+  const companyFilters = useMemo(() => {
+    const companies = [...new Set(catalogue.map((b) => b.company))];
+    if (companies.length < 2) return [];
+    return [{ key: 'ALL', label: 'Toutes' }, ...companies.map((c) => ({ key: c, label: COMPANY_LABEL[c] || c }))];
+  }, [catalogue]);
+
   const filteredBrands = useMemo(() => {
     const q = brandSearch.trim().toLowerCase();
-    return BEER_CATALOGUE.filter((b) => {
+    return catalogue.filter((b) => {
       const matchesCompany = companyFilter === 'ALL' || b.company === companyFilter;
       const matchesQuery =
         !q ||
@@ -39,11 +51,11 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
         b.variants.some((v) => v.name.toLowerCase().includes(q));
       return matchesCompany && matchesQuery;
     });
-  }, [brandSearch, companyFilter]);
+  }, [catalogue, brandSearch, companyFilter]);
 
   const activeBrand = useMemo(
-    () => BEER_CATALOGUE.find((b) => b.id === selectedBrandId) || null,
-    [selectedBrandId]
+    () => catalogue.find((b) => b.id === selectedBrandId) || null,
+    [catalogue, selectedBrandId]
   );
 
   const activeVariant = useMemo(() => {
@@ -124,11 +136,11 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
   return (
     <View style={styles.container}>
       <Text style={[styles.stepLabel, { color: colors.text }]}>
-        1. Entreprise & Marque (Catalogue SABC / UCB)
+        1. Marque
       </Text>
 
       <View style={styles.companyRow}>
-        {COMPANY_FILTERS.map((cf) => {
+        {companyFilters.map((cf) => {
           const active = companyFilter === cf.key;
           return (
             <Pressable
@@ -163,7 +175,7 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
       </View>
 
       <Input
-        placeholder="Rechercher une marque (33 Export, Guinness, Kadji...)"
+        placeholder="Rechercher une marque"
         value={brandSearch}
         onChangeText={setBrandSearch}
         containerStyle={styles.searchWrap}
@@ -197,12 +209,18 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
                 {b.brand}
               </Text>
               <Text style={[styles.brandCompany, { color: colors.textMuted }]}>
-                {b.company === SUPPLIER_COMPANIES.SABC ? 'SABC' : 'UCB'}
+                {COMPANY_SHORT[b.company] || ''}
               </Text>
             </Pressable>
           );
         })}
       </View>
+
+      {filteredBrands.length === 0 ? (
+        <Text style={[styles.summaryText, { color: colors.textMuted }]}>
+          Aucune marque trouvée. Utilisez « Saisie manuelle » pour l’ajouter.
+        </Text>
+      ) : null}
 
       {activeBrand && activeVariant && activeFormat ? (
         <View
@@ -249,7 +267,7 @@ export function CataloguePicker({ existingItems = [], onSelect }) {
 
           <View style={styles.subStep}>
             <Text style={[styles.stepLabel, { color: colors.text }]}>
-              {activeBrand.variants.length > 1 ? '3.' : '2.'} Format / Contenance vérifié(e)
+              {activeBrand.variants.length > 1 ? '3.' : '2.'} Contenance
             </Text>
             <View style={styles.pillRow}>
               {activeVariant.formats.map((fmt) => {

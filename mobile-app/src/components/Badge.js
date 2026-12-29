@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { radius, spacing, typography, useTheme } from '../theme';
 
 /**
- * Compact theme-aware status pill for stock levels, category counts, and tags.
+ * Petite pastille (stock, statut, compteur).
  */
 export function Badge({ label, variant = 'neutral', style, textStyle }) {
   const { colors } = useTheme();

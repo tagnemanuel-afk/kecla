@@ -1,8 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Minimal Swiss/Industrial elevation tokens.
- * Prefers crisp 1px borders over heavy drop shadows.
+ * Ombres légères.
  */
 export const shadows = {
   none: {},
@@ -10,14 +9,14 @@ export const shadows = {
     ios: {
       shadowColor: '#0F172A',
       shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.04,
-      shadowRadius: 2,
+      shadowOpacity: 0.06,
+      shadowRadius: 4,
     },
     android: {
       elevation: 1,
     },
     default: {
-      boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
     },
   }),
   md: Platform.select({
