@@ -32,8 +32,8 @@ export function setApiUrl(url) {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, token } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+export async function apiRequest(path, { method = 'GET', body, token, headers: extraHeaders } = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(extraHeaders || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res;

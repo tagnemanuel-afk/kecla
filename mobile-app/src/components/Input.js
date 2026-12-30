@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { font, radius, spacing, typography, useTheme } from '../theme';
+import { Icon } from './Icon';
 
 /**
- * Champ de saisie avec libellé et message d’erreur.
+ * Champ de saisie avec libellé, aide et message d’erreur.
+ * Un champ mot de passe (secureTextEntry) reçoit un bouton pour afficher / masquer.
+ * `leftIcon` : nom d'icône affichée à gauche (ex. « search-outline »).
  */
 export function Input({
   label,
@@ -13,39 +16,60 @@ export function Input({
   inputStyle,
   onFocus,
   onBlur,
+  secureTextEntry,
+  leftIcon,
   ...props
 }) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const isPassword = !!secureTextEntry;
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
-      <TextInput
-        placeholderTextColor={colors.textMuted}
-        onFocus={(e) => {
-          setFocused(true);
-          onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          onBlur?.(e);
-        }}
+      {label ? <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text> : null}
+      <View
         style={[
-          styles.input,
-          {
-            backgroundColor: colors.surfaceMuted,
-            borderColor: colors.border,
-            color: colors.text,
-          },
-          focused && { borderColor: colors.primary, backgroundColor: colors.surface },
-          error && { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-          inputStyle,
+          styles.field,
+          props.multiline && { alignItems: 'stretch' },
+          { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+          focused && { borderColor: colors.focus, ...ring(colors.focus) },
+          error && { borderColor: colors.danger, ...(focused ? ring(colors.danger) : null) },
         ]}
-        {...props}
-      />
+      >
+        {leftIcon ? <Icon name={leftIcon} size={18} color={colors.textMuted} style={styles.leftIcon} /> : null}
+        <TextInput
+          placeholderTextColor={colors.textMuted}
+          secureTextEntry={isPassword && !revealed}
+          accessibilityLabel={props.accessibilityLabel || label}
+          aria-invalid={error ? true : undefined}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, { color: colors.text }, webNoOutline, inputStyle]}
+          {...props}
+        />
+        {isPassword ? (
+          <Pressable
+            onPress={() => setRevealed((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+            hitSlop={6}
+            style={({ pressed }) => [styles.eye, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name={revealed ? 'eye-off' : 'eye'} size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
-        <Text style={[styles.helperText, { color: colors.danger }]}>{error}</Text>
+        <Text style={[styles.helperText, { color: colors.danger }]} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
       ) : helperText ? (
         <Text style={[styles.helperText, { color: colors.textMuted }]}>{helperText}</Text>
       ) : null}
@@ -53,25 +77,46 @@ export function Input({
   );
 }
 
+// Anneau de focus discret (web : box-shadow ; mobile : la bordure colorée suffit).
+function ring(color) {
+  return Platform.OS === 'web' ? { boxShadow: `0 0 0 3px ${color}26` } : null;
+}
+const webNoOutline = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
+
 const styles = StyleSheet.create({
   container: {
     marginBottom: spacing.md,
   },
   label: {
     ...typography.caption,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
+    ...font('600'),
+    marginBottom: 6,
+  },
+  field: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  leftIcon: {
+    marginLeft: spacing.md,
   },
   input: {
-    minHeight: 46,
-    borderWidth: 1.5,
-    borderRadius: radius.md,
+    flex: 1,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     ...typography.body,
   },
+  eye: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   helperText: {
     ...typography.caption,
-    marginTop: spacing.xs,
+    marginTop: 6,
   },
 });

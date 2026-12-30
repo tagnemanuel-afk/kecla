@@ -1,9 +1,15 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerImpact, useReducedMotion } from '../utils/feedback';
 
 const SIZE_STYLES = {
+  sm: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    textStyle: typography.caption,
+  },
   md: {
     minHeight: 44,
     paddingHorizontal: spacing.lg,
@@ -11,7 +17,7 @@ const SIZE_STYLES = {
     textStyle: typography.callout,
   },
   lg: {
-    minHeight: 50,
+    minHeight: 52,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     textStyle: typography.headline,
@@ -39,6 +45,7 @@ export function Button({
   const variantMap = {
     primary: {
       container: { backgroundColor: colors.primaryAction },
+      pressed: { backgroundColor: colors.primaryPressed },
       text: { color: colors.onPrimary },
       spinner: colors.onPrimary,
     },
@@ -52,7 +59,7 @@ export function Button({
       container: {
         backgroundColor: colors.primarySoft,
         borderWidth: 1,
-        borderColor: colors.borderStrong,
+        borderColor: isDark ? 'rgba(96, 165, 250, 0.25)' : '#DBEAFE',
       },
       text: { color: colors.primary },
       spinner: colors.primary,
@@ -98,6 +105,7 @@ export function Button({
           paddingHorizontal: s.paddingHorizontal,
           paddingVertical: s.paddingVertical,
         },
+        pressed && !isDisabled && v.pressed,
         pressed && !isDisabled && (reducedMotion ? styles.pressedReduced : styles.pressed),
         isDisabled && styles.disabled,
         style,
@@ -125,16 +133,16 @@ const styles = StyleSheet.create({
   },
   label: {
     textAlign: 'center',
-    fontWeight: '700',
+    ...font('600'),
   },
   pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
   },
   pressedReduced: {
-    opacity: 0.88,
+    opacity: 0.92,
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
 });

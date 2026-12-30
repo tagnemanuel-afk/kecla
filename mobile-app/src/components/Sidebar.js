@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing, useTheme } from '../theme';
+import { Icon } from './Icon';
+import { font, radius, spacing, useTheme } from '../theme';
 import { ThemeSelector } from './ThemeSelector';
 
 function NavItem({ icon, label, active, onPress }) {
@@ -12,7 +12,7 @@ function NavItem({ icon, label, active, onPress }) {
       accessibilityRole="button"
       style={({ pressed }) => [styles.sideItem, active && styles.sideItemActive, pressed && { opacity: 0.75 }]}
     >
-      <Ionicons name={icon} size={16} color={active ? '#FFFFFF' : colors.sidebarText} />
+      <Icon name={icon} size={16} color={active ? '#FFFFFF' : colors.sidebarText} />
       <Text style={[styles.sideText, { color: colors.sidebarText }, active && styles.sideTextActive]}>{label}</Text>
     </Pressable>
   );
@@ -65,7 +65,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
             pressed && { opacity: 0.85 },
           ]}
         >
-          <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+          <Icon name="add-circle-outline" size={16} color="#FFFFFF" />
           <Text style={styles.sideTextCta}>Nouveau produit</Text>
         </Pressable>
         ) : null}
@@ -105,7 +105,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
               style={({ pressed }) => [styles.sideCatItem, active && styles.sideItemActive, pressed && { opacity: 0.75 }]}
             >
               <View style={styles.sideCatLeft}>
-                <Ionicons
+                <Icon
                   name={cat.iconName || 'cube-outline'}
                   size={15}
                   color={active ? '#FFFFFF' : colors.sidebarMuted}
@@ -131,7 +131,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
 
       <View style={styles.sidebarFooter}>
         <View style={styles.sidebarUserRow}>
-          <Ionicons name="person-circle-outline" size={18} color={colors.sidebarText} />
+          <Icon name="person-circle-outline" size={18} color={colors.sidebarText} />
           <Text style={[styles.sidebarUser, { color: colors.sidebarText }]} numberOfLines={1}>
             {user?.name}
           </Text>
@@ -174,11 +174,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sidebarLogoImg: { width: '100%', height: '100%' },
-  sidebarTitle: { fontSize: 16, fontWeight: '700' },
+  sidebarTitle: { fontSize: 16, ...font('700') },
   sidebarSub: { fontSize: 11 },
   sideSection: {
     fontSize: 10,
-    fontWeight: '700',
+    ...font('700'),
     letterSpacing: 1,
     marginBottom: 6,
     paddingHorizontal: spacing.sm,
@@ -193,8 +193,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   sideItemActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  sideText: { fontSize: 13, fontWeight: '500', flex: 1 },
-  sideTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  sideText: { fontSize: 13, ...font('500'), flex: 1 },
+  sideTextActive: { color: '#FFFFFF', ...font('700') },
   sideItemCta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginVertical: 6,
   },
-  sideTextCta: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  sideTextCta: { color: '#FFFFFF', fontSize: 13, ...font('700') },
   sideCatItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.md,
   },
-  sideBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  sideBadgeText: { color: '#FFFFFF', fontSize: 11, ...font('700') },
   sidebarThemeBox: {
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
@@ -254,5 +254,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radius.sm,
   },
-  logoutText: { color: '#FCA5A5', fontSize: 11, fontWeight: '700' },
+  logoutText: { color: '#FCA5A5', fontSize: 11, ...font('700') },
 });

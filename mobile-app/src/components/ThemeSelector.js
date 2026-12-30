@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { Icon } from './Icon';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 
 const OPTIONS = [
@@ -46,7 +46,7 @@ export function ThemeSelector({ compact = false }) {
               pressed && { opacity: 0.78 },
             ]}
           >
-            <Ionicons
+            <Icon
               name={opt.icon}
               size={14}
               color={active ? colors.onPrimary : colors.textSecondary}
@@ -102,6 +102,6 @@ const styles = StyleSheet.create({
     ...typography.caption,
   },
   labelActive: {
-    fontWeight: '700',
+    ...font('700'),
   },
 });

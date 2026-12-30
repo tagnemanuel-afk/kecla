@@ -1,10 +1,10 @@
 /**
- * Arrondis des coins.
+ * Arrondis des coins : 12 px pour les champs et boutons, 16 px pour les cartes.
  */
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 14,
-  xl: 18,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
   full: 9999,
 };

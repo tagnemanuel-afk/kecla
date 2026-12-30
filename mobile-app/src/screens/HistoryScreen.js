@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { fmtFCFA } from '../constants';
 import { Badge, Button, Card, EmptyState, Input } from '../components';
 import { spacing, typography, useTheme } from '../theme';
@@ -47,7 +47,7 @@ function OrderCard({ order: o, onOpenInvoice, loadingInvoiceId, showLocation }) 
           onPress={() => onOpenInvoice(o.salesOrderID)}
           loading={loadingInvoiceId === o.salesOrderID}
           variant="secondary"
-          leftIcon={<Ionicons name="document-text-outline" size={16} color={colors.primary} />}
+          leftIcon={<Icon name="document-text-outline" size={16} color={colors.primary} />}
           style={styles.invoiceBtn}
         />
       ) : null}

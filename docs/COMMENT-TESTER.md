@@ -1,0 +1,96 @@
+# Comment tester KECLA (version redesign)
+
+Adresses en ligne :
+
+- Application : https://kecla-mobile-app1.vercel.app (ou https://kecla-mobile-app.vercel.app)
+- Serveur : https://kecla-production.up.railway.app — santé : `/api/health` doit répondre « MySQL OK »
+
+Si l'application affiche encore l'ancien écran : recharge complètement la page (Ctrl + Maj + R) ou ferme et rouvre l'application.
+
+---
+
+## 1. Les rôles
+
+| Rôle | Qui | Ce qu'il voit / fait |
+|---|---|---|
+| Super admin | toi | Liste des dépôts, création des accès administrateurs, suspension. **Ne voit ni le stock ni les ventes.** |
+| Administrateur | ta mère, ta tante… | Crée son dépôt à la 1ʳᵉ connexion, voit **uniquement** son dépôt, ajoute caissiers, magasiniers ou un autre administrateur. |
+| Magasinier | employé | Produits et entrées/sorties de stock. Pas de caisse. |
+| Caissier | employé | Caisse et historique. Ne modifie ni les produits ni le stock. |
+
+---
+
+## 2. Parcours à tester, dans l'ordre
+
+### a) Super admin
+1. Connecte-toi avec ton compte super admin.
+2. Onglet **Administrateurs** → crée un accès pour un administrateur de test (ex. « Test Maman »).
+3. Vérifie que tu vois la liste des dépôts, mais pas leur stock ni leurs ventes.
+
+### b) Administrateur
+1. Déconnecte-toi, connecte-toi avec l'accès créé.
+2. Écran **« Créer mon dépôt »** : nom, adresse, téléphone.
+3. Ajoute 3 ou 4 produits (Nouveau produit), avec un prix et un stock.
+4. Onglet **Comptes** : ajoute un **caissier** et un **magasinier**.
+
+### c) Caisse (avec le caissier ou l'administrateur)
+1. Ouvre **Caisse**.
+   - Sur ordinateur : boissons à gauche, panier à droite, total et « Encaisser » toujours visibles en bas.
+   - Sur téléphone : grille de boissons, barre « N articles · total » en bas → « Voir le panier ».
+2. Touche une boisson pour l'ajouter ; le badge « ×2 » et le stock restant se mettent à jour.
+3. Teste la recherche (sur ordinateur : tape un nom puis **Entrée** ajoute la 1ʳᵉ boisson trouvée) et les filtres par catégorie.
+4. Laisse le client vide → la vente part au nom de **« Client comptoir »**.
+5. Choisis **Orange Money** ou **MTN MoMo**, puis **Encaisser**.
+6. La facture s'ouvre : elle doit afficher le nom du dépôt et **« Payée · Orange Money »**. Teste le PDF.
+7. Essaie une remise plus grande que le total → elle doit être refusée.
+8. Essaie de vendre plus que le stock → la vente doit être refusée.
+
+### d) Accueil
+1. Les 4 indicateurs : **Ventes du jour**, **Valeur du stock**, **Produits en stock**, **Stock faible**.
+2. Le graphique **Ventes des 7 derniers jours** : touche ou survole une barre pour voir le montant du jour.
+3. **Dernières ventes** : touche une ligne → la facture se rouvre. « Tout voir » → historique.
+4. **À réapprovisionner** : un produit sous son seuil doit y apparaître.
+5. Avec le **magasinier**, l'accueil ne doit **pas** afficher les ventes.
+
+### e) Séparation des dépôts (le plus important)
+1. Crée un 2ᵉ administrateur (« Test Tata ») et son dépôt.
+2. Vérifie qu'il ne voit **aucun** produit, vente ni compte du dépôt de « Test Maman ».
+3. Avec le caissier : vérifie qu'il ne peut ni ajouter ni modifier un produit.
+
+### f) Sécurité visible
+1. Tape 5 fois un mauvais mot de passe sur un compte de test → le compte est bloqué 15 minutes.
+2. Change le mot de passe d'un compte → les sessions ouvertes avec l'ancien mot de passe sont déconnectées.
+3. Suspends un dépôt depuis le super admin → toute son équipe est déconnectée.
+
+### g) Affichage
+- Bascule **Clair / Sombre / Système** (menu de gauche sur ordinateur, Réglages sur téléphone).
+- Teste sur téléphone et sur ordinateur (fenêtre large et étroite).
+
+Quand tu as fini, **supprime les comptes et dépôts de test** (ou suspends-les).
+
+---
+
+## 3. Tests automatiques (sur ton PC, jamais sur la production)
+
+```powershell
+cd backend
+npm test
+```
+
+Le test de sécurité complet (52 vérifications : séparation des dépôts, rôles, ventes simultanées,
+anti double-vente…) se lance **uniquement** contre un serveur local avec une base MySQL jetable :
+
+```powershell
+npm run test:e2e
+```
+
+---
+
+## 4. Limites connues
+
+- Testé dans le navigateur (format téléphone et ordinateur), **pas encore sur un vrai téléphone Android/iPhone**.
+- `CORS_ORIGINS` n'est pas encore défini sur Railway : n'importe quel site peut appeler l'API. À régler avec les deux adresses Vercel.
+- Sur le web, la session est gardée dans le navigateur ; « Se déconnecter » n'agit que sur l'appareil (session valable 7 jours côté serveur).
+- Écrans pas encore redessinés : stock/produits, historique, comptes, espace super admin. Tests Playwright pas encore écrits.
+
+Le détail de l'audit de sécurité est dans [AUDIT-SECURITE.md](AUDIT-SECURITE.md).

@@ -6,6 +6,7 @@ const config = require('./config');
 const pool = require('./db');
 const migrate = require('./migrate');
 const { createRateLimiter } = require('./lib/rateLimit');
+const { securityHeaders, requireHttps, createLoginGuard, audit } = require('./lib/security');
 const {
   HttpError,
   isValidDate,
@@ -19,6 +20,9 @@ const {
 
 const app = express();
 app.set('trust proxy', 1); // Railway place le serveur derrière un proxy
+app.disable('x-powered-by');
+app.use(securityHeaders(config));
+app.use(requireHttps(config));
 
 // ==================== CORS ====================
 if (config.corsOrigins.length === 0) {
@@ -135,6 +139,9 @@ const authLimiter = createRateLimiter({
 });
 
 const DEPOT_SUSPENDED = 'Ce dépôt est suspendu. Contactez l’administrateur de l’application.';
+const loginGuard = createLoginGuard({ maxFailures: 5, lockMs: 15 * 60 * 1000 });
+// Comparaison factice quand l'identifiant n'existe pas : même durée de réponse.
+const DUMMY_HASH = bcrypt.hashSync('compte-inexistant', 10);
 
 function readToken(req) {
   const header = req.headers.authorization || '';
@@ -152,13 +159,18 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
   }
   // Un compte désactivé perd l'accès immédiatement.
   const [rows] = await pool.query(
-    `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.locationID, l.locationName, l.isActive AS locationActive
+    `SELECT a.adminID, a.userID, a.name, a.email, a.role, a.locationID, l.locationName, l.isActive AS locationActive,
+            a.tokensValidAfter
      FROM Admin a LEFT JOIN Location l ON l.locationID = a.locationID
      WHERE a.adminID = ? AND a.isActive = TRUE`,
     [payload.adminID]
   );
   if (rows.length === 0) throw new HttpError(401, 'Compte désactivé ou introuvable.');
-  const { locationActive, ...user } = rows[0];
+  const { locationActive, tokensValidAfter, ...user } = rows[0];
+  // Une session ouverte avant un changement de mot de passe n'est plus valable.
+  if (tokensValidAfter && payload.iat * 1000 < new Date(tokensValidAfter).getTime()) {
+    throw new HttpError(401, 'Session expirée. Veuillez vous reconnecter.');
+  }
   // Un dépôt suspendu par le super admin coupe l'accès de toute son équipe.
   if (user.locationID && !locationActive) throw new HttpError(401, DEPOT_SUSPENDED);
   req.user = user;
@@ -224,6 +236,14 @@ app.post(
       let role;
       let locationID = null;
       if (n === 0) {
+        // Installation : en production, il faut le code SETUP_CODE défini sur le serveur.
+        // Sans lui, n'importe qui ouvrant l'application vide pourrait devenir super admin.
+        if (!config.isDev) {
+          const expected = process.env.SETUP_CODE || '';
+          if (expected.length < 12 || req.body.setupCode !== expected) {
+            throw new HttpError(403, 'Code d’installation invalide.');
+          }
+        }
         role = 'SUPER_ADMIN';
       } else if (isSuper(creator)) {
         // Le super admin donne les accès aux administrateurs de dépôt.
@@ -245,7 +265,15 @@ app.post(
         'INSERT INTO Admin (userID, password, name, email, role, isActive, locationID) VALUES (?, ?, ?, ?, ?, TRUE, ?)',
         [userID, hash, name, email, role, locationID]
       );
-      return { adminID: result.insertId, userID, name, email, role, locationID };
+      const created = { adminID: result.insertId, userID, name, email, role, locationID };
+      await audit(conn, req, 'compte.creation', {
+        targetType: 'compte',
+        targetID: created.adminID,
+        details: { userID, role },
+        locationID,
+        actor: creator ? { adminID: creator.adminID, role: creator.role } : created,
+      });
+      return created;
     });
 
     // Un responsable qui crée un compte reste connecté sous son propre compte.
@@ -261,6 +289,11 @@ app.post(
     const userID = typeof req.body.userID === 'string' ? req.body.userID.trim() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
     if (!userID || !password) throw new HttpError(400, 'Identifiant et mot de passe requis.');
+    const locked = loginGuard.lockedFor(userID);
+    if (locked > 0) {
+      res.set('Retry-After', String(Math.ceil(locked / 1000)));
+      throw new HttpError(429, 'Trop d’essais pour cet identifiant. Réessayez dans quelques minutes.');
+    }
 
     const [rows] = await pool.query(
       `SELECT a.*, l.locationName, l.isActive AS locationActive
@@ -269,9 +302,15 @@ app.post(
       [userID]
     );
     const admin = rows[0];
-    const ok = admin ? await bcrypt.compare(password, admin.password) : false;
-    if (!ok) throw new HttpError(401, 'Identifiant ou mot de passe incorrect.');
+    const ok = await bcrypt.compare(password, admin ? admin.password : DUMMY_HASH);
+    if (!admin || !ok) {
+      loginGuard.fail(userID);
+      await audit(pool, req, 'connexion.echec', { details: { userID: userID.slice(0, 50) }, actor: admin || {} });
+      throw new HttpError(401, 'Identifiant ou mot de passe incorrect.');
+    }
+    loginGuard.success(userID);
     if (admin.locationID && !admin.locationActive) throw new HttpError(403, DEPOT_SUSPENDED);
+    await audit(pool, req, 'connexion', { actor: admin });
 
     await pool.query('UPDATE Admin SET lastLogin = CURRENT_TIMESTAMP WHERE adminID = ?', [admin.adminID]);
     const user = { adminID: admin.adminID, userID: admin.userID, name: admin.name, email: admin.email, role: admin.role };
@@ -379,7 +418,20 @@ app.patch(
         if (hasRole) await conn.query('UPDATE Admin SET role = ? WHERE adminID = ?', [req.body.role, id]);
       }
       if (hasActive) await conn.query('UPDATE Admin SET isActive = ? WHERE adminID = ?', [req.body.isActive, id]);
-      if (hash) await conn.query('UPDATE Admin SET password = ? WHERE adminID = ?', [hash, id]);
+      // Nouveau mot de passe : les sessions déjà ouvertes avec l'ancien sont coupées.
+      if (hash) {
+        await conn.query('UPDATE Admin SET password = ?, tokensValidAfter = CURRENT_TIMESTAMP WHERE adminID = ?', [hash, id]);
+      }
+      await audit(conn, req, 'compte.modification', {
+        targetType: 'compte',
+        targetID: id,
+        details: {
+          ...(hasActive ? { isActive: req.body.isActive } : {}),
+          ...(hasRole ? { role: req.body.role } : {}),
+          ...(hash ? { motDePasse: 'réinitialisé' } : {}),
+        },
+        locationID: target.locationID || null,
+      });
 
       const [[updated]] = await conn.query(
         `SELECT ${USER_COLUMNS}
@@ -474,6 +526,12 @@ app.post(
         [data.locationName, 'Dépôt', data.address || null, data.phone || null, req.user.name || null]
       );
       await conn.query('UPDATE Admin SET locationID = ? WHERE adminID = ?', [result.insertId, req.user.adminID]);
+      await audit(conn, req, 'depot.creation', {
+        targetType: 'depot',
+        targetID: result.insertId,
+        details: { locationName: data.locationName },
+        locationID: result.insertId,
+      });
       return { locationID: result.insertId, locationName: data.locationName };
     });
     res.json({ success: true, ...location });
@@ -507,6 +565,12 @@ app.patch(
     }
     const [result] = await pool.query(`UPDATE Location SET ${fields.join(', ')} WHERE locationID = ?`, [...params, id]);
     if (result.affectedRows === 0) throw new HttpError(404, 'Dépôt introuvable.');
+    await audit(pool, req, isSuper(req.user) ? (req.body.isActive ? 'depot.reactivation' : 'depot.suspension') : 'depot.modification', {
+      targetType: 'depot',
+      targetID: id,
+      details: isSuper(req.user) ? null : req.body,
+      locationID: id,
+    });
     res.json({ success: true });
   })
 );
@@ -537,9 +601,50 @@ app.get(
     const totalValue = items.reduce((sum, it) => sum + Number(it.currentStock || 0) * Number(it.unitPrice || 0), 0);
     const lowStockItems = items.filter((it) => Number(it.currentStock) <= Number(it.reorderLevel)).length;
 
-    res.json({ success: true, summary: { totalItems, totalUnits, totalValue, lowStockItems }, items });
+    // Ventes : seulement pour ceux qui ont accès à la caisse (pas le magasinier).
+    let sales;
+    if (['ADMIN', 'CAISSIER'].includes(req.user.role)) sales = await salesOverview(locationID);
+
+    res.json({ success: true, summary: { totalItems, totalUnits, totalValue, lowStockItems }, items, sales });
   })
 );
+
+// Fuseau du Cameroun (UTC+1, sans heure d'été). La base peut tourner en UTC (Railway) :
+// on recalcule l'heure locale à partir de l'écart réel entre NOW() et UTC_TIMESTAMP().
+const BUSINESS_UTC_OFFSET_SECONDS = Number(process.env.BUSINESS_UTC_OFFSET_MINUTES || 60) * 60;
+const LOCAL_ORDER_DATE = `DATE_ADD(so.orderDate, INTERVAL (${BUSINESS_UTC_OFFSET_SECONDS} - TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW())) SECOND)`;
+const LOCAL_TODAY = `DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${BUSINESS_UTC_OFFSET_SECONDS} SECOND))`;
+
+/** Ventes du jour, des 7 derniers jours (jour par jour) et les 5 dernières ventes d'un dépôt. */
+async function salesOverview(locationID) {
+  const [days] = await pool.query(
+    `SELECT DATE_FORMAT(DATE(${LOCAL_ORDER_DATE}), '%Y-%m-%d') AS day, COUNT(*) AS count, COALESCE(SUM(so.totalAmount), 0) AS total
+     FROM SalesOrder so
+     WHERE so.locationID = ? AND DATE(${LOCAL_ORDER_DATE}) > DATE_SUB(${LOCAL_TODAY}, INTERVAL 7 DAY)
+     GROUP BY day`,
+    [locationID]
+  );
+  const [[{ today }]] = await pool.query(`SELECT DATE_FORMAT(${LOCAL_TODAY}, '%Y-%m-%d') AS today`);
+  const byDay = new Map(days.map((d) => [d.day, { count: Number(d.count), total: Number(d.total) }]));
+  const last7 = [];
+  const base = new Date(`${today}T00:00:00Z`);
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(base.getTime() - i * 86400000).toISOString().slice(0, 10);
+    last7.push({ date: d, ...(byDay.get(d) || { count: 0, total: 0 }) });
+  }
+  const [recent] = await pool.query(
+    `SELECT so.salesOrderID, so.orderDate, so.totalAmount, so.paymentMethod, so.createdBy, c.customerName
+     FROM SalesOrder so JOIN Customer c ON c.customerID = so.customerID
+     WHERE so.locationID = ? ORDER BY so.salesOrderID DESC LIMIT 5`,
+    [locationID]
+  );
+  const todayStats = last7[last7.length - 1];
+  return {
+    today: { count: todayStats.count, total: todayStats.total },
+    last7,
+    recent: recent.map((r) => ({ ...r, totalAmount: Number(r.totalAmount) })),
+  };
+}
 
 app.get(
   '/api/categories',
@@ -598,6 +703,11 @@ app.post(
           reason: '[Entrée] Stock initial',
         });
       }
+      await audit(conn, req, 'produit.creation', {
+        targetType: 'produit',
+        targetID: itemRes.insertId,
+        details: { itemName: data.itemName, unit: data.unit, unitPrice: data.unitPrice, initialStock: data.initialStock },
+      });
       return itemRes.insertId;
     });
     res.json({ success: true, itemID });
@@ -633,6 +743,11 @@ app.put(
         params.unshift(await findOrCreateCategory(conn, data.categoryName));
       }
       await conn.query(`UPDATE Item SET ${fields.join(', ')} WHERE itemID = ?`, [...params, id]);
+      await audit(conn, req, 'produit.modification', {
+        targetType: 'produit',
+        targetID: id,
+        details: { itemName: data.itemName, unit: data.unit, unitPrice: data.unitPrice, reorderLevel: data.reorderLevel },
+      });
     });
     res.json({ success: true });
   })
@@ -650,6 +765,7 @@ app.delete(
       [id, depotOf(req)]
     );
     if (result.affectedRows === 0) throw new HttpError(404, 'Produit introuvable.');
+    await audit(pool, req, 'produit.suppression', { targetType: 'produit', targetID: id });
     res.json({ success: true });
   })
 );
@@ -718,6 +834,11 @@ app.post(
         });
       }
 
+      await audit(conn, req, change > 0 ? 'stock.entree' : 'stock.sortie', {
+        targetType: 'produit',
+        targetID: itemID,
+        details: { quantite: Math.abs(change), avant: previousStock, apres: previousStock + change, motif: reason },
+      });
       return { previousStock, newStock: previousStock + change, locationID };
     });
 
@@ -752,7 +873,7 @@ app.get(
     const [orders] = await pool.query(
       `
       SELECT so.salesOrderID, so.orderDate, so.subtotal, so.discount, so.totalAmount,
-             so.status, so.createdBy, so.notes, c.customerName, c.phone,
+             so.status, so.createdBy, so.notes, so.paymentMethod, c.customerName, c.phone,
              so.locationID, l.locationName,
              inv.invoiceID, COALESCE(inv.status, so.status) AS paymentStatus
       FROM SalesOrder so
@@ -815,7 +936,27 @@ app.post(
     const sale = parseSaleRequest(req.body);
     const actor = actorName(req);
 
-    const result = await withTransaction(async (conn) => {
+    // Clé unique par encaissement (en-tête Idempotency-Key) : si la caisse renvoie la même vente
+    // (double clic, réseau coupé puis rétabli), on renvoie la vente déjà enregistrée.
+    const rawKey = req.get('Idempotency-Key') ?? req.body.requestKey;
+    const requestKey = rawKey === undefined || rawKey === null || rawKey === '' ? null : String(rawKey);
+    if (requestKey && !/^[A-Za-z0-9_-]{8,64}$/.test(requestKey)) throw new HttpError(400, 'Clé de vente invalide.');
+    const alreadySaved = async () => {
+      if (!requestKey) return null;
+      const [rows] = await pool.query(
+        'SELECT salesOrderID, totalAmount, locationID FROM SalesOrder WHERE locationID = ? AND requestKey = ?',
+        [depotOf(req), requestKey]
+      );
+      return rows[0]
+        ? { salesOrderID: rows[0].salesOrderID, totalAmount: Number(rows[0].totalAmount), locationID: rows[0].locationID }
+        : null;
+    };
+    const previous = await alreadySaved();
+    if (previous) return res.json({ success: true, ...previous, customerName: sale.customerName, duplicate: true });
+
+    let result;
+    try {
+      result = await withTransaction(async (conn) => {
       const locationID = depotOf(req);
       const ids = sale.lines.map((l) => l.itemID);
 
@@ -873,8 +1014,8 @@ app.post(
       }
 
       const [soRes] = await conn.query(
-        'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes, locationID) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)',
-        [customerID, subtotal, sale.discount, totalAmount, 'Completed', actor, sale.notes, locationID]
+        'INSERT INTO SalesOrder (customerID, subtotal, tax, discount, totalAmount, status, createdBy, notes, locationID, requestKey, paymentMethod) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [customerID, subtotal, sale.discount, totalAmount, 'Completed', actor, sale.notes, locationID, requestKey, sale.paymentMethod]
       );
       const salesOrderID = soRes.insertId;
 
@@ -909,10 +1050,66 @@ app.post(
         [salesOrderID, customerID, subtotal, totalAmount, totalAmount, 'Paid']
       );
 
+      await audit(conn, req, 'vente', {
+        targetType: 'facture',
+        targetID: salesOrderID,
+        details: { total: totalAmount, remise: sale.discount, lignes: sale.lines.length, paiement: sale.paymentMethod },
+      });
       return { salesOrderID, totalAmount, locationID };
-    });
+      });
+    } catch (err) {
+      // Deux envois simultanés de la même vente : le second bute sur la clé unique.
+      if (err.code === 'ER_DUP_ENTRY' && requestKey) {
+        const saved = await alreadySaved();
+        if (saved) return res.json({ success: true, ...saved, customerName: sale.customerName, duplicate: true });
+      }
+      throw err;
+    }
 
     res.json({ success: true, ...result, customerName: sale.customerName });
+  })
+);
+
+// ==================== JOURNAL D'AUDIT ====================
+/**
+ * Administrateur : le journal de son dépôt. Super admin : ses propres actions, la vie des dépôts
+ * (création, suspension) et les comptes sans dépôt ; jamais l'activité interne d'un dépôt.
+ */
+app.get(
+  '/api/audit',
+  authMiddleware,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    let rows;
+    if (isSuper(req.user)) {
+      [rows] = await pool.query(
+        `SELECT auditID, createdAt, actorName, actorRole, locationID, action, targetType, targetID, details
+         FROM AuditLog
+         WHERE actorRole = 'SUPER_ADMIN' OR action LIKE 'depot.%' OR locationID IS NULL
+         ORDER BY auditID DESC LIMIT ?`,
+        [limit]
+      );
+    } else {
+      if (!req.user.locationID) return res.json({ success: true, entries: [] });
+      [rows] = await pool.query(
+        `SELECT auditID, createdAt, actorName, actorRole, locationID, action, targetType, targetID, details
+         FROM AuditLog WHERE locationID = ? ORDER BY auditID DESC LIMIT ?`,
+        [depotOf(req), limit]
+      );
+    }
+    res.json({
+      success: true,
+      entries: rows.map((r) => {
+        let details = null;
+        try {
+          details = r.details ? JSON.parse(r.details) : null;
+        } catch {
+          details = null;
+        }
+        return { ...r, details };
+      }),
+    });
   })
 );
 

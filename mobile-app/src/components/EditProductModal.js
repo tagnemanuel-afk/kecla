@@ -9,9 +9,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { CATEGORIES, getCategoryMeta } from '../constants';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { keepDigits, parseAmount } from '../utils/number';
 import { Badge } from './Badge';
@@ -249,7 +249,7 @@ export function EditProductModal({
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -425,7 +425,7 @@ export function EditProductModal({
                     pressed && { opacity: 0.78 },
                   ]}
                 >
-                  <Ionicons
+                  <Icon
                     name="arrow-down-circle-outline"
                     size={18}
                     color={operationType === 'entry' ? colors.onPrimary : colors.accent}
@@ -458,7 +458,7 @@ export function EditProductModal({
                     pressed && { opacity: 0.78 },
                   ]}
                 >
-                  <Ionicons
+                  <Icon
                     name="arrow-up-circle-outline"
                     size={18}
                     color={operationType === 'exit' ? colors.onPrimary : colors.danger}
@@ -492,7 +492,7 @@ export function EditProductModal({
                       pressed && { opacity: 0.78 },
                     ]}
                   >
-                    <Ionicons name="swap-horizontal-outline" size={18} color={isTransfer ? colors.onPrimary : colors.primary} />
+                    <Icon name="swap-horizontal-outline" size={18} color={isTransfer ? colors.onPrimary : colors.primary} />
                     <Text style={[styles.opBtnText, { color: isTransfer ? colors.onPrimary : colors.text }]}>Transfert</Text>
                   </Pressable>
                 ) : null}
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   pillGrid: {
     flexDirection: 'row',
@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   opRow: {
     flexDirection: 'row',
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   },
   opBtnText: {
     ...typography.caption,
-    fontWeight: '700',
+    ...font('700'),
   },
   previewBox: {
     flexDirection: 'row',
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
   previewLabel: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   previewValue: {
     ...typography.headline,
@@ -822,7 +822,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
     padding: spacing.sm,
     borderRadius: radius.sm,
   },

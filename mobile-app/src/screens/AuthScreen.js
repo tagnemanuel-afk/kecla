@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Button, Card, Input, ThemeSelector } from '../components';
 import { CAN_EDIT_SERVER_URL } from '../api';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 
 /**
  * Écran de connexion / création du premier compte.
@@ -29,6 +29,8 @@ export function AuthScreen({
   setUserID,
   password,
   setPassword,
+  setupCode,
+  setSetupCode,
   serverUrl,
   setServerUrl,
   authLoading,
@@ -109,6 +111,17 @@ export function AuthScreen({
               secureTextEntry
             />
 
+            {authMode === 'register' && (
+              <Input
+                label="Code d’installation"
+                value={setupCode}
+                onChangeText={setSetupCode}
+                placeholder="Code défini sur le serveur"
+                autoCapitalize="none"
+                secureTextEntry
+              />
+            )}
+
             {CAN_EDIT_SERVER_URL && (
               <Input
                 label="Adresse du serveur (test)"
@@ -186,7 +199,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     ...typography.callout,
-    fontWeight: '400',
+    ...font('400'),
     textAlign: 'center',
     marginBottom: spacing.lg,
   },

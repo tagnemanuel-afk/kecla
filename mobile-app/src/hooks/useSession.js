@@ -53,10 +53,11 @@ export function useSession() {
     };
   }, []);
 
-  const authenticate = useCallback(async (mode, { userID, name, email, password, serverUrl }) => {
+  const authenticate = useCallback(async (mode, { userID, name, email, password, serverUrl, setupCode }) => {
     setApiUrl(serverUrl);
     const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-    const body = mode === 'register' ? { userID, name, email, password } : { userID, password };
+    const body =
+      mode === 'register' ? { userID, name, email, password, setupCode: setupCode?.trim() || undefined } : { userID, password };
     const data = await apiRequest(endpoint, { method: 'POST', body });
     setToken(data.token);
     setUser(data.user);

@@ -8,9 +8,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { fmtFCFA } from '../constants';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { Icon } from './Icon';
+import { fmtFCFA, paymentLabel } from '../constants';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import {
   downloadAndShareInvoicePdf,
   printInvoicePdf,
@@ -48,6 +48,8 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
   const rawStatus = invoice.paymentStatus || invoice.status || 'Paid';
   const statusLabel =
     rawStatus === 'Paid' || rawStatus === 'Completed' ? 'Payée' : rawStatus;
+  const payLabel = paymentLabel(invoice.paymentMethod);
+  const statusText = payLabel ? `${statusLabel} · ${payLabel}` : statusLabel;
 
   const dateStr = invoice.orderDate
     ? new Date(invoice.orderDate).toLocaleString('fr-FR')
@@ -118,7 +120,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -236,7 +238,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 <Text style={[styles.sumLabel, { color: colors.textSecondary }]}>
                   Statut paiement
                 </Text>
-                <Badge label={statusLabel} variant="success" />
+                <Badge label={statusText} variant="success" />
               </View>
               <View
                 style={[styles.sumRow, styles.grandTotalRow, { borderTopColor: colors.primary }]}
@@ -277,7 +279,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 loading={busy}
                 variant="primary"
                 size="md"
-                leftIcon={<Ionicons name="print-outline" size={16} color={colors.onPrimary} />}
+                leftIcon={<Icon name="print-outline" size={16} color={colors.onPrimary} />}
                 style={{ flex: 1 }}
               />
               {Platform.OS !== 'web' && (
@@ -287,7 +289,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                   loading={busy}
                   variant="accent"
                   size="md"
-                  leftIcon={<Ionicons name="share-outline" size={16} color={colors.onPrimary} />}
+                  leftIcon={<Icon name="share-outline" size={16} color={colors.onPrimary} />}
                   style={{ flex: 1 }}
                 />
               )}
@@ -309,7 +311,7 @@ const styles = StyleSheet.create({
   },
   notesLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    ...font('700'),
     letterSpacing: 0.6,
     marginBottom: 4,
   },
@@ -446,7 +448,7 @@ const styles = StyleSheet.create({
   tdTotal: {
     ...typography.callout,
     ...typography.tabular,
-    fontWeight: '700',
+    ...font('700'),
     textAlign: 'right',
   },
   summaryBox: {
@@ -485,7 +487,7 @@ const styles = StyleSheet.create({
   },
   errorBox: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
     padding: spacing.sm,
     borderRadius: radius.sm,
   },

@@ -38,7 +38,8 @@ CREATE TABLE Admin (
     createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     lastLogin DATETIME NULL,
     isActive BOOLEAN DEFAULT TRUE,
-    locationID INT NULL -- dépôt du compte (NULL = super admin, ou administrateur qui n'a pas encore créé son dépôt)
+    locationID INT NULL, -- dépôt du compte (NULL = super admin, ou administrateur qui n'a pas encore créé son dépôt)
+    tokensValidAfter DATETIME NULL -- les sessions ouvertes avant cette date sont refusées
 ) ENGINE=InnoDB;
 
 -- Category Table
@@ -250,6 +251,9 @@ CREATE TABLE SalesOrder (
     createdBy VARCHAR(100) NOT NULL,
     notes TEXT,
     locationID INT NULL,
+    paymentMethod VARCHAR(20) NOT NULL DEFAULT 'ESPECES', -- ESPECES, ORANGE_MONEY, MTN_MOMO
+    requestKey VARCHAR(64) NULL, -- clé envoyée par la caisse : la même vente n'est jamais enregistrée deux fois
+    UNIQUE KEY uq_salesorder_request (locationID, requestKey),
     FOREIGN KEY (customerID) REFERENCES Customer(customerID) ON DELETE RESTRICT,
     FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
@@ -347,5 +351,22 @@ ALTER TABLE Customer ADD CONSTRAINT fk_customer_location FOREIGN KEY (locationID
 CREATE INDEX idx_salesorder_location ON SalesOrder(locationID);
 CREATE INDEX idx_item_location ON Item(locationID);
 CREATE INDEX idx_customer_location ON Customer(locationID);
+
+-- Journal des actions sensibles (connexions, comptes, dépôts, produits, stock, ventes).
+CREATE TABLE AuditLog (
+    auditID BIGINT AUTO_INCREMENT PRIMARY KEY,
+    createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    adminID INT NULL,
+    actorName VARCHAR(100) NULL,
+    actorRole VARCHAR(50) NULL,
+    locationID INT NULL,
+    action VARCHAR(50) NOT NULL,
+    targetType VARCHAR(30) NULL,
+    targetID INT NULL,
+    details TEXT,
+    ip VARCHAR(64) NULL,
+    INDEX idx_audit_location (locationID, createdAt),
+    INDEX idx_audit_created (createdAt)
+) ENGINE=InnoDB;
 
 -- Aucun dépôt au départ : chaque administrateur crée le sien.

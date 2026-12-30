@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { apiRequest } from '../api';
 import { Badge, Button, Card, ChoiceChips, EmptyState, Input } from '../components';
 import { spacing, typography, useTheme } from '../theme';
@@ -214,7 +214,7 @@ export function AccountsScreen({ token, currentUser }) {
           <Button
             title="Nouveau compte"
             onPress={() => setShowForm(true)}
-            leftIcon={<Ionicons name="person-add-outline" size={16} color={colors.onPrimary} />}
+            leftIcon={<Icon name="person-add-outline" size={16} color={colors.onPrimary} />}
           />
         )}
       </View>
@@ -279,7 +279,7 @@ export function AccountsScreen({ token, currentUser }) {
           <Card key={u.adminID} style={[styles.userCard, !u.isActive && { opacity: 0.7 }]}>
             <View style={styles.userTop}>
               <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name="person-outline" size={18} color={colors.primary} />
+                <Icon name="person-outline" size={18} color={colors.primary} />
               </View>
               <View style={styles.userInfo}>
                 <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
@@ -298,7 +298,7 @@ export function AccountsScreen({ token, currentUser }) {
             </View>
             {isSuper && u.role === 'ADMIN' ? (
               <View style={styles.locRow}>
-                <Ionicons name="business-outline" size={14} color={colors.textMuted} />
+                <Icon name="business-outline" size={14} color={colors.textMuted} />
                 <Text style={[styles.meta, { color: colors.textSecondary }]}>
                   {u.locationName || 'N’a pas encore créé son dépôt'}
                 </Text>
@@ -353,7 +353,7 @@ export function AccountsScreen({ token, currentUser }) {
                       setRoleEditId(u.adminID);
                       setRoleDraft(u.role);
                     }}
-                    leftIcon={<Ionicons name="shield-outline" size={15} color={colors.primary} />}
+                    leftIcon={<Icon name="shield-outline" size={15} color={colors.primary} />}
                     style={styles.flex}
                   />
                 )}
@@ -364,7 +364,7 @@ export function AccountsScreen({ token, currentUser }) {
                     setResetId(u.adminID);
                     setResetPassword('');
                   }}
-                  leftIcon={<Ionicons name="key-outline" size={15} color={colors.primary} />}
+                  leftIcon={<Icon name="key-outline" size={15} color={colors.primary} />}
                   style={styles.flex}
                 />
                 {!isMe && (

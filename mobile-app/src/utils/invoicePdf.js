@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { fmtFCFA } from '../constants';
+import { fmtFCFA, paymentLabel } from '../constants';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -40,7 +40,9 @@ export function buildInvoiceHtml(invoice) {
   const discount = Number(invoice?.discount || 0);
   const totalAmount = Number(invoice?.totalAmount ?? Math.max(0, subtotal - discount));
   const paymentStatus = invoice?.paymentStatus || invoice?.status || 'Paid';
-  const statusLabel = paymentStatus === 'Paid' || paymentStatus === 'Completed' ? 'Payée' : paymentStatus;
+  const statusLabel =
+    (paymentStatus === 'Paid' || paymentStatus === 'Completed' ? 'Payée' : paymentStatus) +
+    (paymentLabel(invoice?.paymentMethod) ? ` · ${paymentLabel(invoice.paymentMethod)}` : '');
 
   const rowsHtml = items
     .map((it) => {
