@@ -89,7 +89,7 @@ npm run test:e2e
 ## 4. Limites connues
 
 - Testé dans le navigateur (format téléphone et ordinateur), **pas encore sur un vrai téléphone Android/iPhone**.
-- `CORS_ORIGINS` n'est pas encore défini sur Railway : n'importe quel site peut appeler l'API. À régler avec les deux adresses Vercel.
+- `CORS_ORIGINS` est défini sur Railway : seules les deux adresses Vercel peuvent appeler l'API depuis un navigateur. Une nouvelle adresse (domaine perso, aperçu Vercel) devra y être ajoutée.
 - Sur le web, la session est gardée dans le navigateur ; « Se déconnecter » n'agit que sur l'appareil (session valable 7 jours côté serveur).
 - Écrans pas encore redessinés : stock/produits, historique, comptes, espace super admin. Tests Playwright pas encore écrits.
 
