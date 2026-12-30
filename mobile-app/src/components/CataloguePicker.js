@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import {
   SUPPLIER_COMPANIES,
   buildCatalogueItemName,
   catalogueForCategory,
 } from '../data/drinkCatalogue';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { Badge } from './Badge';
 import { Input } from './Input';
@@ -164,7 +164,7 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
                 style={[
                   styles.filterPillText,
                   { color: active ? colors.onPrimary : colors.textSecondary },
-                  active && { fontWeight: '700' },
+                  active && { ...font('700') },
                 ]}
               >
                 {cf.label}
@@ -203,7 +203,7 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
                 style={[
                   styles.brandName,
                   { color: active ? colors.primary : colors.text },
-                  active && { fontWeight: '700' },
+                  active && { ...font('700') },
                 ]}
               >
                 {b.brand}
@@ -339,7 +339,7 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
 
           <View style={[styles.summaryBar, { borderTopColor: colors.borderStrong }]}>
             <View style={styles.summaryLeft}>
-              <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
+              <Icon name="checkmark-circle" size={16} color={colors.accent} />
               <Text style={[styles.summaryText, { color: colors.text }]}>
                 {currentItemName} • {selectedPkg}
               </Text>
@@ -349,7 +349,7 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
 
           {isDuplicate ? (
             <View style={[styles.duplicateWarn, { backgroundColor: colors.dangerSoft }]}>
-              <Ionicons name="alert-circle" size={16} color={colors.danger} />
+              <Icon name="alert-circle" size={16} color={colors.danger} />
               <Text style={[styles.duplicateText, { color: colors.danger }]}>
                 Ce produit ({currentItemName} • {selectedPkg}) existe déjà en stock.
               </Text>
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   },
   stepLabel: {
     ...typography.caption,
-    fontWeight: '700',
+    ...font('700'),
   },
   companyRow: {
     flexDirection: 'row',

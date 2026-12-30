@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 
 /**
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
     marginBottom: spacing.xs,
   },
   row: {
@@ -66,9 +66,9 @@ const styles = StyleSheet.create({
   },
   text: {
     ...typography.callout,
-    fontWeight: '500',
+    ...font('500'),
   },
   textActive: {
-    fontWeight: '700',
+    ...font('700'),
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   Text,
@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './src/components/Icon';
 import { StatusBar } from 'expo-status-bar';
 import { apiRequest, getApiUrl } from './src/api';
 import { CATEGORIES, getCategoryMeta } from './src/constants';
@@ -35,7 +35,8 @@ import {
   PosScreen,
   SettingsScreen,
 } from './src/screens';
-import { ThemeProvider, radius, spacing, useTheme } from './src/theme';
+import { useFonts } from 'expo-font';
+import { appFonts, font, radius, spacing, ThemeProvider, useTheme } from './src/theme';
 import { useSession } from './src/hooks/useSession';
 import { useCart } from './src/hooks/useCart';
 import { useSalesHistory } from './src/hooks/useSalesHistory';
@@ -73,6 +74,9 @@ function allowedScreens(role) {
 }
 
 export default function App() {
+  // Polices Inter : en cas d'échec de chargement, l'app s'affiche quand même (police du système).
+  const [fontsLoaded, fontError] = useFonts(appFonts);
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -96,6 +100,7 @@ function AppShell() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [setupCode, setSetupCode] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
@@ -107,6 +112,7 @@ function AppShell() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [summary, setSummary] = useState(EMPTY_SUMMARY);
+  const [salesOverview, setSalesOverview] = useState(null);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
 
@@ -132,6 +138,7 @@ function AppShell() {
   const [clientPhone, setClientPhone] = useState('');
   const [discount, setDiscount] = useState('');
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('ESPECES');
   const [lastInvoice, setLastInvoice] = useState(null);
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
@@ -158,6 +165,12 @@ function AppShell() {
     showNotice('Stock limité', msg);
   }, []);
   const { cart, cartTotal, addToCart, updateCartQty, clearCart } = useCart(items, onCartLimit);
+  // Clé unique de l'encaissement en cours : un double envoi de la même vente n'est enregistré qu'une fois.
+  // Elle change dès que la vente change (panier, client, remise).
+  const saleKeyRef = useRef(null);
+  useEffect(() => {
+    saleKeyRef.current = null;
+  }, [cart, clientName, clientPhone, discount, notes, paymentMethod]);
 
   const loadDashboard = useCallback(async () => {
     if (!depotReady) return;
@@ -166,6 +179,7 @@ function AppShell() {
       const data = await apiRequest('/api/dashboard', { token });
       setSummary(data.summary || EMPTY_SUMMARY);
       setItems(Array.isArray(data.items) ? data.items : []);
+      setSalesOverview(data.sales || null);
     } catch (err) {
       if (err.status !== 401) showNotice('Erreur', err.message);
     } finally {
@@ -225,7 +239,7 @@ function AppShell() {
     setAuthError('');
     setAuthLoading(true);
     try {
-      await authenticate(authMode, { userID, name, email, password, serverUrl });
+      await authenticate(authMode, { userID, name, email, password, serverUrl, setupCode });
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -374,10 +388,6 @@ function AppShell() {
 
   async function submitInvoice() {
     if (submittingInvoice) return;
-    if (!clientName.trim()) {
-      showNotice('Client requis', 'Saisissez le nom du client.');
-      return;
-    }
     if (cart.length === 0) {
       showNotice('Panier vide', 'Ajoutez au moins une boisson.');
       return;
@@ -388,12 +398,18 @@ function AppShell() {
       return;
     }
     setSubmittingInvoice(true);
+    if (!saleKeyRef.current) {
+      saleKeyRef.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
     try {
       const data = await apiRequest('/api/sales', {
         method: 'POST',
         token,
+        headers: { 'Idempotency-Key': saleKeyRef.current },
         body: {
-          customerName: clientName.trim(),
+          // Sans nom saisi : client de passage (une vente de plus en moins de clics).
+          customerName: clientName.trim() || 'Client comptoir',
+          paymentMethod,
           customerPhone: clientPhone.trim() || undefined,
           discountAmount: discountAmount || undefined,
           notes: notes.trim() || undefined,
@@ -430,6 +446,7 @@ function AppShell() {
       setClientPhone('');
       setDiscount('');
       setNotes('');
+      setPaymentMethod('ESPECES');
       triggerNotification('success');
       loadDashboard();
       loadLocations();
@@ -493,6 +510,8 @@ function AppShell() {
         setUserID={setUserID}
         password={password}
         setPassword={setPassword}
+        setupCode={setupCode}
+        setSetupCode={setSetupCode}
         serverUrl={serverUrl}
         setServerUrl={setServerUrl}
         authLoading={authLoading}
@@ -603,7 +622,7 @@ function AppShell() {
                   accessibilityLabel="Retour"
                   style={({ pressed }) => [styles.iconBtn, { backgroundColor: colors.surfaceMuted }, pressed && { opacity: 0.75 }]}
                 >
-                  <Ionicons name="chevron-back" size={20} color={colors.text} />
+                  <Icon name="chevron-back" size={20} color={colors.text} />
                 </Pressable>
               ) : null
             }
@@ -615,7 +634,7 @@ function AppShell() {
                       title="Excel"
                       onPress={() => setExportModalVisible(true)}
                       variant="secondary"
-                      leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
+                      leftIcon={<Icon name="download-outline" size={16} color={colors.primary} />}
                       style={styles.headerCta}
                     />
                   ) : null}
@@ -642,8 +661,11 @@ function AppShell() {
             {screen === 'dashboard' && (
               <DashboardScreen
                 summary={summary}
+                sales={salesOverview}
+                onOpenSale={canSell ? openHistoricalInvoice : undefined}
                 categoryStats={categoryStats}
                 filteredItems={filteredItems}
+                allItems={items}
                 search={search}
                 setSearch={setSearch}
                 loading={loading}
@@ -708,6 +730,8 @@ function AppShell() {
                 setDiscount={setDiscount}
                 notes={notes}
                 setNotes={setNotes}
+                paymentMethod={paymentMethod}
+                setPaymentMethod={setPaymentMethod}
                 items={items}
                 cart={cart}
                 cartTotal={cartTotal}
@@ -715,6 +739,7 @@ function AppShell() {
                 submittingInvoice={submittingInvoice}
                 onAddToCart={addToCart}
                 onUpdateCartQty={updateCartQty}
+                onClearCart={clearCart}
                 onSubmitInvoice={submitInvoice}
                 onOpenInvoice={(inv) => {
                   setPreviewInvoice(inv);
@@ -827,7 +852,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 15,
-    fontWeight: '700',
+    ...font('700'),
   },
   contentWrap: { flex: 1 },
 });

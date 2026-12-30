@@ -102,3 +102,11 @@ test('isValidDate : refuse les dates impossibles', () => {
 test('classifyMovement : reconnaît les transferts entre dépôts', () => {
   assert.equal(classifyMovement('Transfert', 'Transfert A → B'), 'Transfert');
 });
+
+test('parseSaleRequest : moyen de paiement (espèces par défaut, liste fermée)', () => {
+  const base = { customerName: 'Bar', items: [{ itemID: 1, quantity: 1 }] };
+  assert.equal(parseSaleRequest(base).paymentMethod, 'ESPECES');
+  assert.equal(parseSaleRequest({ ...base, paymentMethod: 'ORANGE_MONEY' }).paymentMethod, 'ORANGE_MONEY');
+  assert.equal(parseSaleRequest({ ...base, paymentMethod: 'MTN_MOMO' }).paymentMethod, 'MTN_MOMO');
+  assert.throws(() => parseSaleRequest({ ...base, paymentMethod: 'BITCOIN' }), HttpError);
+});

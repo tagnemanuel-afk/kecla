@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { Card, ThemeSelector } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 
@@ -15,13 +15,13 @@ function SettingsRow({ icon, label, hint, onPress, danger }) {
       style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressed && { opacity: 0.7 }]}
     >
       <View style={[styles.rowIcon, { backgroundColor: danger ? colors.dangerSoft : colors.primarySoft }]}>
-        <Ionicons name={icon} size={18} color={tint} />
+        <Icon name={icon} size={18} color={tint} />
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, { color: danger ? colors.danger : colors.text }]}>{label}</Text>
         {hint ? <Text style={[styles.rowHint, { color: colors.textMuted }]}>{hint}</Text> : null}
       </View>
-      {!danger && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
+      {!danger && <Icon name="chevron-forward" size={18} color={colors.textMuted} />}
     </Pressable>
   );
 }

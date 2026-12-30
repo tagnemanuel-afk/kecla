@@ -1,36 +1,18 @@
 import { Platform } from 'react-native';
 
 /**
- * Ombres légères.
+ * Ombres discrètes : les cartes se distinguent surtout par leur bordure.
  */
+const make = (y, blur, opacity, elevation) =>
+  Platform.select({
+    ios: { shadowColor: '#0B1220', shadowOffset: { width: 0, height: y }, shadowOpacity: opacity, shadowRadius: blur / 2 },
+    android: { elevation },
+    default: { boxShadow: `0 ${y}px ${blur}px rgba(11, 18, 32, ${opacity})` },
+  });
+
 export const shadows = {
   none: {},
-  sm: Platform.select({
-    ios: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-    },
-    android: {
-      elevation: 1,
-    },
-    default: {
-      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
-    },
-  }),
-  md: Platform.select({
-    ios: {
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-    },
-    android: {
-      elevation: 3,
-    },
-    default: {
-      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
-    },
-  }),
+  sm: make(1, 2, 0.05, 1),
+  md: make(4, 12, 0.07, 3),
+  lg: make(12, 32, 0.12, 8),
 };

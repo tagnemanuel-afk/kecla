@@ -1,8 +1,8 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { shadows, spacing, typography, useTheme } from '../theme';
+import { font, shadows, spacing, typography, useTheme } from '../theme';
 
 const TABS = [
   { key: 'dashboard', label: 'Accueil', icon: 'grid-outline', activeIcon: 'grid' },
@@ -47,11 +47,16 @@ export function BottomNav({ activeScreen, onNavigate, hiddenTabs = [], tabs = TA
               pressed && styles.tabPressed,
             ]}
           >
-            <Ionicons
+            <View
+              style={[styles.indicator, { backgroundColor: isActive ? colors.primaryAction : 'transparent' }]}
+            />
+            <View style={[styles.iconPill, isActive && { backgroundColor: colors.primarySoft }]}>
+            <Icon
               name={isActive ? tab.activeIcon : tab.icon}
               size={isNarrow ? 20 : 22}
               color={isActive ? colors.primary : colors.textMuted}
             />
+            </View>
             <Text
               style={[
                 styles.label,
@@ -80,16 +85,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     ...Platform.select({
       web: {
-        boxShadow: '0 -2px 10px rgba(15, 23, 42, 0.12)',
+        boxShadow: '0 -1px 0 rgba(11, 18, 32, 0.04), 0 -6px 16px rgba(11, 18, 32, 0.05)',
       },
     }),
   },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  indicator: {
+    position: 'absolute',
+    top: -spacing.sm,
+    width: 28,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+  },
+  iconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   tabPressed: {
     opacity: 0.7,
@@ -102,6 +120,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   labelActive: {
-    fontWeight: '700',
+    ...font('600'),
   },
 });

@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { fmtFCFA } from '../constants';
-import { Card, EmptyState, Input } from '../components';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Icon } from '../components/Icon';
+import { fmtFCFA, paymentLabel } from '../constants';
+import { Badge, Card, EmptyState, Input, SalesChart, SkeletonList } from '../components';
 import { ProductCard } from '../components/ProductCard';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 
 function greeting() {
   const h = new Date().getHours();
@@ -15,14 +15,29 @@ function isLowStock(item) {
   return Number(item.currentStock || 0) <= Number(item.reorderLevel || 0);
 }
 
+const todayLabel = () =>
+  new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const timeLabel = (d) => {
+  const date = new Date(d);
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay
+    ? date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+};
+
 /**
- * Tableau de bord : indicateurs, catégories compactes et liste des produits
- * (stock faible / rupture en premier).
+ * Accueil : indicateurs clés, ventes de la semaine, dernières ventes, produits à réapprovisionner,
+ * catégories, puis la liste des produits (stock faible en premier).
+ * Les blocs « ventes » n'apparaissent que pour les comptes qui ont accès à la caisse.
  */
 export function DashboardScreen({
   summary,
+  sales,
+  onOpenSale,
   categoryStats,
   filteredItems,
+  allItems,
   search,
   setSearch,
   loading,
@@ -37,6 +52,7 @@ export function DashboardScreen({
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const wide = width >= 1100;
 
   const sortedItems = useMemo(
     () =>
@@ -48,44 +64,192 @@ export function DashboardScreen({
     [filteredItems]
   );
 
+  const lowItems = useMemo(
+    () =>
+      (allItems || filteredItems)
+        .filter(isLowStock)
+        .sort((a, b) => Number(a.currentStock) - Number(b.currentStock))
+        .slice(0, 6),
+    [allItems, filteredItems]
+  );
+
+  const weekTotal = sales ? sales.last7.reduce((s, d) => s + d.total, 0) : 0;
+  const yesterday = sales ? sales.last7[sales.last7.length - 2] : null;
+
+  const kpis = [
+    sales && {
+      key: 'today',
+      label: 'Ventes du jour',
+      value: fmtFCFA(sales.today.total),
+      sub: `${sales.today.count} ${sales.today.count > 1 ? 'ventes' : 'vente'}${
+        yesterday && !isMobile ? ` · hier ${fmtFCFA(yesterday.total)}` : ''
+      }`,
+      icon: 'receipt-outline',
+    },
+    {
+      key: 'value',
+      label: 'Valeur du stock',
+      value: fmtFCFA(summary.totalValue),
+      sub: 'au prix de vente',
+      icon: 'wallet-outline',
+    },
+    {
+      key: 'items',
+      label: 'Produits en stock',
+      value: String(summary.totalItems),
+      sub: `${summary.totalUnits} unités`,
+      icon: 'cube-outline',
+    },
+    {
+      key: 'low',
+      label: 'Stock faible',
+      value: String(summary.lowStockItems),
+      sub: summary.lowStockItems > 0 ? 'à réapprovisionner' : 'tout va bien',
+      icon: summary.lowStockItems > 0 ? 'warning-outline' : 'checkmark-circle',
+      tone: summary.lowStockItems > 0 ? 'warning' : 'success',
+    },
+  ].filter(Boolean);
+
   // L'en-tête est un élément (et non une fonction recréée à chaque rendu) :
   // le champ de recherche garde ainsi le focus pendant la saisie.
   const header = (
     <View style={styles.header}>
-      {userName ? (
-        <Text style={[styles.greeting, { color: colors.text }]}>
-          {greeting()}, {String(userName).split(' ')[0]}
-        </Text>
-      ) : null}
-
-      <View style={[styles.hero, { backgroundColor: colors.primaryAction }]}>
-        <Text style={[styles.heroLabel, { color: colors.onPrimary }]}>Valeur du stock</Text>
-        <Text style={[styles.heroValue, { color: colors.onPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-          {fmtFCFA(summary.totalValue)}
-        </Text>
-        <View style={styles.heroStats}>
-          <View style={styles.heroStat}>
-            <Text style={[styles.heroStatNum, { color: colors.onPrimary }]}>{summary.totalItems}</Text>
-            <Text style={[styles.heroStatLabel, { color: colors.onPrimary }]}>produits</Text>
-          </View>
-          <View style={[styles.heroDivider, { backgroundColor: colors.onPrimary }]} />
-          <View style={styles.heroStat}>
-            <Text style={[styles.heroStatNum, { color: colors.onPrimary }]}>{summary.totalUnits}</Text>
-            <Text style={[styles.heroStatLabel, { color: colors.onPrimary }]}>unités en stock</Text>
-          </View>
-        </View>
+      <View>
+        {userName ? (
+          <Text style={[styles.greeting, { color: colors.text }]}>
+            {greeting()}, {String(userName).split(' ')[0]}
+          </Text>
+        ) : null}
+        <Text style={[styles.date, { color: colors.textMuted }]}>{todayLabel()}</Text>
       </View>
 
-      {summary.lowStockItems > 0 ? (
-        <View style={[styles.alert, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]}>
-          <Ionicons name="alert-circle-outline" size={20} color={colors.warning} />
-          <Text style={[styles.alertText, { color: colors.text }]}>
-            {summary.lowStockItems === 1
-              ? '1 produit est presque épuisé.'
-              : `${summary.lowStockItems} produits sont presque épuisés.`}{' '}
-            <Text style={{ color: colors.textMuted }}>Ils sont en haut de la liste.</Text>
-          </Text>
+      <View style={styles.kpiGrid}>
+        {kpis.map((k) => (
+          <View
+            key={k.key}
+            style={[
+              styles.kpi,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+              { flexBasis: isMobile ? '46%' : kpis.length === 4 ? '22%' : '30%' },
+            ]}
+            accessible
+            accessibilityLabel={`${k.label} : ${k.value}, ${k.sub}`}
+          >
+            <View style={styles.kpiTop}>
+              <Text style={[styles.kpiLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+                {k.label}
+              </Text>
+              <Icon
+                name={k.icon}
+                size={16}
+                color={k.tone === 'warning' ? colors.warning : k.tone === 'success' ? colors.success : colors.textMuted}
+              />
+            </View>
+            <Text
+              style={[
+                styles.kpiValue,
+                isMobile && styles.kpiValueMobile,
+                { color: k.tone === 'warning' ? colors.warning : colors.text },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {k.value}
+            </Text>
+            <Text style={[styles.kpiSub, { color: colors.textMuted }]} numberOfLines={1}>
+              {k.sub}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {sales ? (
+        <View style={[styles.duo, wide && styles.duoWide]}>
+          <Card style={[styles.panel, wide && styles.panelChart]}>
+            <View style={styles.panelHeader}>
+              <Text style={[styles.panelTitle, { color: colors.text }]}>Ventes des 7 derniers jours</Text>
+              <Text style={[styles.panelMeta, { color: colors.textMuted }]}>{fmtFCFA(weekTotal)}</Text>
+            </View>
+            <SalesChart days={sales.last7} />
+          </Card>
+
+          <Card style={[styles.panel, wide && styles.panelSide]} padded={false}>
+            <View style={[styles.panelHeader, styles.panelHeaderPadded]}>
+              <Text style={[styles.panelTitle, { color: colors.text }]}>Dernières ventes</Text>
+              <Pressable
+                onPress={() => onNavigate('history')}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={[styles.linkText, { color: colors.primary }]}>Tout voir</Text>
+                <Icon name="chevron-forward" size={14} color={colors.primary} />
+              </Pressable>
+            </View>
+            {sales.recent.length === 0 ? (
+              <Text style={[styles.emptyLine, { color: colors.textMuted }]}>Aucune vente pour le moment.</Text>
+            ) : (
+              sales.recent.map((s, i) => (
+                <Pressable
+                  key={s.salesOrderID}
+                  onPress={onOpenSale ? () => onOpenSale(s.salesOrderID) : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Facture FAC-${s.salesOrderID}, ${s.customerName}, ${fmtFCFA(s.totalAmount)}`}
+                  style={({ pressed, hovered }) => [
+                    styles.saleRow,
+                    { borderTopColor: colors.border },
+                    i === 0 && { borderTopWidth: 0 },
+                    (pressed || hovered) && { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <View style={styles.flex1}>
+                    <Text style={[styles.saleName, { color: colors.text }]} numberOfLines={1}>
+                      {s.customerName}
+                    </Text>
+                    <Text style={[styles.saleMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                      FAC-{s.salesOrderID} · {timeLabel(s.orderDate)}
+                      {paymentLabel(s.paymentMethod) ? ` · ${paymentLabel(s.paymentMethod)}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={[styles.saleAmount, { color: colors.text }]}>{fmtFCFA(s.totalAmount)}</Text>
+                </Pressable>
+              ))
+            )}
+          </Card>
         </View>
+      ) : null}
+
+      {lowItems.length > 0 ? (
+        <Card style={[styles.lowCard, { borderColor: colors.border }]}>
+          <View style={styles.panelHeader}>
+            <View style={styles.rowGap}>
+              <Icon name="warning-outline" size={16} color={colors.warning} />
+              <Text style={[styles.panelTitle, { color: colors.text }]}>À réapprovisionner</Text>
+            </View>
+            <Text style={[styles.panelMeta, { color: colors.textMuted }]}>
+              {summary.lowStockItems} {summary.lowStockItems > 1 ? 'produits' : 'produit'}
+            </Text>
+          </View>
+          <View style={styles.lowList}>
+            {lowItems.map((it) => {
+              const stock = Number(it.currentStock || 0);
+              return (
+                <View key={it.itemID} style={[styles.lowItem, { backgroundColor: colors.surfaceMuted }]}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.lowName, { color: colors.text }]} numberOfLines={1}>
+                      {it.itemName}
+                    </Text>
+                    <Text style={[styles.lowSub, { color: colors.textMuted }]} numberOfLines={1}>
+                      Seuil : {it.reorderLevel} · {it.unit}
+                    </Text>
+                  </View>
+                  <Badge dot label={stock <= 0 ? 'Rupture' : `${stock} restant${stock > 1 ? 's' : ''}`} variant={stock <= 0 ? 'danger' : 'warning'} />
+                </View>
+              );
+            })}
+          </View>
+        </Card>
       ) : null}
 
       <View>
@@ -98,14 +262,14 @@ export function DashboardScreen({
               style={[styles.catCard, isMobile && styles.catCardMobile]}
             >
               <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name={cat.iconName || 'cube-outline'} size={18} color={colors.primary} />
+                <Icon name={cat.iconName || 'cube-outline'} size={18} color={colors.primary} />
               </View>
               <View style={styles.catText}>
                 <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>
                   {cat.label}
                 </Text>
                 <Text style={[styles.catCardSub, { color: colors.textMuted }]} numberOfLines={1}>
-                  {cat.totalQty} u. • {cat.items.length} {cat.items.length > 1 ? 'produits' : 'produit'}
+                  {cat.totalQty} u. · {cat.items.length} {cat.items.length > 1 ? 'produits' : 'produit'}
                 </Text>
               </View>
             </Card>
@@ -118,6 +282,7 @@ export function DashboardScreen({
         <Input
           containerStyle={[styles.searchInputWrap, isMobile && styles.searchInputMobile]}
           placeholder="Rechercher un produit"
+          leftIcon="search-outline"
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
@@ -136,7 +301,9 @@ export function DashboardScreen({
       renderItem={({ item }) => <ProductCard item={item} onEdit={onEditItem} onDelete={onDeleteItem} />}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        loading ? null : hasSearchQuery ? (
+        loading ? (
+          <SkeletonList rows={4} />
+        ) : hasSearchQuery ? (
           <EmptyState
             icon="search-outline"
             title="Aucun résultat"
@@ -146,7 +313,11 @@ export function DashboardScreen({
           <EmptyState
             icon="cube-outline"
             title="Aucun produit enregistré"
-            description={canManage ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.' : 'Aucun produit n’a encore été enregistré dans ce dépôt.'}
+            description={
+              canManage
+                ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.'
+                : 'Aucun produit n’a encore été enregistré dans ce dépôt.'
+            }
             actionLabel={canManage ? 'Ajouter un produit' : undefined}
             onAction={canManage ? () => onNavigate('new') : undefined}
           />
@@ -175,6 +346,8 @@ function Separator() {
 }
 
 const styles = StyleSheet.create({
+  flex1: { flex: 1, minWidth: 0 },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   listContent: {
     padding: spacing.lg,
     paddingBottom: spacing['3xl'],
@@ -186,57 +359,76 @@ const styles = StyleSheet.create({
   greeting: {
     ...typography.display,
   },
-  hero: {
-    borderRadius: radius.xl,
-    padding: spacing.xl,
+  date: {
+    ...typography.bodySmall,
+    marginTop: 2,
+    textTransform: 'capitalize',
   },
-  heroLabel: {
-    ...typography.callout,
-    opacity: 0.8,
+
+  // Indicateurs
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  kpi: {
+    flexGrow: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
   },
-  heroValue: {
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '800',
-    ...typography.tabular,
-    marginTop: spacing.xs,
-  },
-  heroStats: {
+  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  kpiLabel: { ...typography.caption, ...font('600'), flex: 1 },
+  kpiValue: { ...typography.title1, fontSize: 22, lineHeight: 28, ...font('700'), ...typography.tabular, marginTop: spacing.sm },
+  kpiValueMobile: { fontSize: 17, lineHeight: 24 },
+  kpiSub: { ...typography.caption, marginTop: 2 },
+
+  // Graphique + dernières ventes
+  duo: { gap: spacing.lg },
+  duoWide: { flexDirection: 'row', alignItems: 'stretch' },
+  panel: {},
+  panelChart: { flex: 1.5 },
+  panelSide: { flex: 1 },
+  panelHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.lg,
-    gap: spacing.lg,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
   },
-  heroStat: {
+  panelHeaderPadded: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, marginBottom: spacing.xs },
+  panelTitle: { ...typography.headline },
+  panelMeta: { ...typography.caption, ...typography.tabular },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  linkText: { ...typography.callout },
+  emptyLine: { ...typography.bodySmall, padding: spacing.lg },
+  saleRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.xs,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    minHeight: 56,
+    borderTopWidth: 1,
   },
-  heroStatNum: {
-    ...typography.title2,
-    ...typography.tabular,
-  },
-  heroStatLabel: {
-    ...typography.caption,
-    opacity: 0.8,
-  },
-  heroDivider: {
-    width: 1,
-    height: 16,
-    opacity: 0.3,
-  },
-  alert: {
+  saleName: { ...typography.callout },
+  saleMeta: { ...typography.caption, marginTop: 2 },
+  saleAmount: { ...typography.callout, ...font('700'), ...typography.tabular },
+
+  // Réapprovisionnement
+  lowCard: {},
+  lowList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  lowItem: {
+    flexGrow: 1,
+    flexBasis: 260,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    padding: spacing.md,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 52,
   },
-  alertText: {
-    ...typography.body,
-    flex: 1,
-  },
+  lowName: { ...typography.callout },
+  lowSub: { ...typography.caption, marginTop: 1 },
+
   sectionTitle: {
     ...typography.headline,
     marginBottom: spacing.sm,

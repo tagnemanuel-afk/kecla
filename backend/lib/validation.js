@@ -17,6 +17,12 @@ function parseId(value) {
   return isPositiveInt(n) ? n : null;
 }
 
+// Plafonds de bon sens : un prix ou une quantité au-delà est forcément une erreur de saisie.
+const MAX_PRICE = 100000000; // 100 millions FCFA
+const MAX_QUANTITY = 1000000;
+// Moyens de paiement acceptés à la caisse.
+const PAYMENT_METHODS = ['ESPECES', 'ORANGE_MONEY', 'MTN_MOMO'];
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function isValidDate(str) {
   if (!DATE_RE.test(str)) return false;
@@ -61,11 +67,15 @@ function parseSaleRequest(body = {}) {
     throw new HttpError(400, 'La remise doit être un montant positif.');
   }
 
+  const paymentMethod = body.paymentMethod == null || body.paymentMethod === '' ? 'ESPECES' : String(body.paymentMethod);
+  if (!PAYMENT_METHODS.includes(paymentMethod)) throw new HttpError(400, 'Moyen de paiement invalide.');
+
   return {
     customerName,
     customerPhone,
     lines: Array.from(merged, ([itemID, quantity]) => ({ itemID, quantity })),
     discount,
+    paymentMethod,
     notes: cleanString(body.notes, 1000),
   };
 }
@@ -80,14 +90,14 @@ function parseAdjustRequest(body = {}) {
 
   if (body.operationType !== undefined) {
     const qty = Number(body.quantity);
-    if (!isPositiveInt(qty)) throw new HttpError(400, 'La quantité doit être un entier positif.');
+    if (!isPositiveInt(qty) || qty > MAX_QUANTITY) throw new HttpError(400, 'La quantité doit être un entier positif.');
     if (!reason) throw new HttpError(400, 'Un motif d’ajustement est obligatoire.');
     if (body.operationType === 'entry') change = qty;
     else if (body.operationType === 'exit') change = -qty;
     else throw new HttpError(400, 'Type d’opération invalide (entry ou exit).');
   } else {
     change = Number(body.delta || 0);
-    if (!Number.isInteger(change) || change === 0) {
+    if (!Number.isInteger(change) || change === 0 || Math.abs(change) > MAX_QUANTITY) {
       throw new HttpError(400, 'Variation de stock invalide.');
     }
     if (!reason) reason = 'Ajustement manuel';
@@ -104,15 +114,15 @@ function parseItemRequest(body = {}) {
   if (!itemName || !unit || body.unitPrice == null || body.unitPrice === '') {
     throw new HttpError(400, 'Nom, prix et conditionnement requis.');
   }
-  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+  if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > MAX_PRICE) {
     throw new HttpError(400, 'Le prix doit être un nombre positif.');
   }
   const reorderLevel = body.reorderLevel == null ? 5 : Number(body.reorderLevel);
-  if (!Number.isInteger(reorderLevel) || reorderLevel < 0) {
+  if (!Number.isInteger(reorderLevel) || reorderLevel < 0 || reorderLevel > MAX_QUANTITY) {
     throw new HttpError(400, 'Le seuil d’alerte doit être un entier positif.');
   }
   const initialStock = body.initialStock == null ? 0 : Number(body.initialStock);
-  if (!Number.isInteger(initialStock) || initialStock < 0) {
+  if (!Number.isInteger(initialStock) || initialStock < 0 || initialStock > MAX_QUANTITY) {
     throw new HttpError(400, 'Le stock initial doit être un entier positif.');
   }
   return {
@@ -164,6 +174,7 @@ function allocateExit(stockRows, qty) {
 
 module.exports = {
   HttpError,
+  PAYMENT_METHODS,
   isValidDate,
   parseId,
   parseSaleRequest,

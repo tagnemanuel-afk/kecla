@@ -118,6 +118,42 @@ async function migrate() {
       await conn.query(`ALTER TABLE Item DROP INDEX \`${idx}\``);
       console.log(`[migrate] Index unique Item.${idx} supprimé.`);
     }
+
+    // 9. Révocation des sessions (changement de mot de passe, désactivation).
+    if (!(await columnExists(conn, 'Admin', 'tokensValidAfter'))) {
+      await conn.query('ALTER TABLE Admin ADD COLUMN tokensValidAfter DATETIME NULL');
+      console.log('[migrate] Admin.tokensValidAfter ajouté.');
+    }
+
+    // 10. Une vente envoyée deux fois (double clic, réseau lent) n'est enregistrée qu'une fois.
+    if (!(await columnExists(conn, 'SalesOrder', 'requestKey'))) {
+      await conn.query('ALTER TABLE SalesOrder ADD COLUMN requestKey VARCHAR(64) NULL');
+      await conn.query('CREATE UNIQUE INDEX uq_salesorder_request ON SalesOrder(locationID, requestKey)');
+      console.log('[migrate] SalesOrder.requestKey ajouté.');
+    }
+
+    // 12. Moyen de paiement de la vente (espèces par défaut pour les ventes déjà enregistrées).
+    if (!(await columnExists(conn, 'SalesOrder', 'paymentMethod'))) {
+      await conn.query("ALTER TABLE SalesOrder ADD COLUMN paymentMethod VARCHAR(20) NOT NULL DEFAULT 'ESPECES'");
+      console.log('[migrate] SalesOrder.paymentMethod ajouté.');
+    }
+
+    // 11. Journal des actions sensibles.
+    await conn.query(`CREATE TABLE IF NOT EXISTS AuditLog (
+      auditID BIGINT AUTO_INCREMENT PRIMARY KEY,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      adminID INT NULL,
+      actorName VARCHAR(100) NULL,
+      actorRole VARCHAR(50) NULL,
+      locationID INT NULL,
+      action VARCHAR(50) NOT NULL,
+      targetType VARCHAR(30) NULL,
+      targetID INT NULL,
+      details TEXT,
+      ip VARCHAR(64) NULL,
+      INDEX idx_audit_location (locationID, createdAt),
+      INDEX idx_audit_created (createdAt)
+    ) ENGINE=InnoDB`);
   } finally {
     conn.release();
   }

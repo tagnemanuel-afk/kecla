@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { apiRequest } from '../api';
 import { Badge, Button, Card, Input } from '../components';
 import { spacing, typography, useTheme } from '../theme';
@@ -149,7 +149,7 @@ export function LocationsScreen({ token, locations, onChanged, isSuper }) {
             <>
               <View style={styles.locTop}>
                 <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="business-outline" size={20} color={colors.primary} />
+                  <Icon name="business-outline" size={20} color={colors.primary} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.locName, { color: colors.text }]} numberOfLines={1}>
@@ -198,7 +198,7 @@ export function LocationsScreen({ token, locations, onChanged, isSuper }) {
                     title="Modifier"
                     variant="secondary"
                     onPress={() => setEditingId(loc.locationID)}
-                    leftIcon={<Ionicons name="create-outline" size={15} color={colors.primary} />}
+                    leftIcon={<Icon name="create-outline" size={15} color={colors.primary} />}
                     style={styles.flex}
                   />
                 )}

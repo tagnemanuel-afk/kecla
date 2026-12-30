@@ -9,10 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { apiRequest } from '../api';
 import { CATEGORIES } from '../constants';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { exportAndShareExcel } from '../utils/excelExport';
 import { triggerNotification, triggerSelection } from '../utils/feedback';
 import { Button } from './Button';
@@ -182,7 +182,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose, lo
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -249,7 +249,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose, lo
                   style={[
                     styles.scopeText,
                     { color: scope === 'all' ? colors.onPrimary : colors.text },
-                    scope === 'all' && { fontWeight: '700' },
+                    scope === 'all' && { ...font('700') },
                   ]}
                 >
                   Toutes les données
@@ -276,7 +276,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose, lo
                   style={[
                     styles.scopeText,
                     { color: scope === 'filtered' ? colors.onPrimary : colors.text },
-                    scope === 'filtered' && { fontWeight: '700' },
+                    scope === 'filtered' && { ...font('700') },
                   ]}
                 >
                   Données filtrées
@@ -317,7 +317,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose, lo
                           style={[
                             styles.chipText,
                             { color: active ? colors.onPrimary : colors.text },
-                            active && { fontWeight: '700' },
+                            active && { ...font('700') },
                           ]}
                         >
                           {p.label}
@@ -479,7 +479,7 @@ export function ExportModal({ visible, token, items = [], isDesktop, onClose, lo
               variant="accent"
               size="lg"
               leftIcon={
-                <Ionicons
+                <Icon
                   name="download-outline"
                   size={18}
                   color={colors.bg === '#0B1220' ? '#0B1220' : colors.onPrimary}
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.caption,
-    fontWeight: '700',
+    ...font('700'),
   },
   pillGrid: {
     flexDirection: 'row',
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   scopeRow: {
     flexDirection: 'row',
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   },
   scopeText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   filterBox: {
     borderWidth: 1,
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
   },
   statusBox: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
     padding: spacing.sm,
     borderRadius: radius.sm,
   },

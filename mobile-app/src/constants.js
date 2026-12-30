@@ -84,3 +84,7 @@ export const getCategoryMeta = (catName) => {
 };
 
 export const fmtFCFA = (n) => `${Math.round(Number(n || 0)).toLocaleString('fr-FR')} FCFA`;
+
+// Libellé du moyen de paiement enregistré avec la vente.
+const PAYMENT_LABELS = { ESPECES: 'Espèces', ORANGE_MONEY: 'Orange Money', MTN_MOMO: 'MTN MoMo' };
+export const paymentLabel = (code) => PAYMENT_LABELS[code] || '';

@@ -1,10 +1,10 @@
 import React from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { fmtFCFA } from '../constants';
 import { Card, EmptyState } from '../components';
 import { ProductCard } from '../components/ProductCard';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 
 /**
@@ -51,7 +51,7 @@ export function CategoryScreen({
                   pressed && { opacity: 0.75 },
                 ]}
               >
-                <Ionicons
+                <Icon
                   name={cat.iconName || 'cube-outline'}
                   size={14}
                   color={active ? colors.primary : colors.textSecondary}
@@ -60,7 +60,7 @@ export function CategoryScreen({
                   style={[
                     styles.catPillText,
                     { color: active ? colors.primary : colors.textSecondary },
-                    active && { fontWeight: '700' },
+                    active && { ...font('700') },
                   ]}
                 >
                   {cat.label} ({cat.totalQty})
@@ -74,7 +74,7 @@ export function CategoryScreen({
       <View style={[styles.banner, { backgroundColor: colors.primaryAction }]}>
         <View style={styles.bannerText}>
           <View style={styles.bannerTitleRow}>
-            <Ionicons
+            <Icon
               name={activeCatStats.iconName || 'cube-outline'}
               size={22}
               color={colors.onPrimary}
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   },
   catPillText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   banner: {
     borderRadius: radius.lg,
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   bannerBtnText: {
     ...typography.caption,
-    fontWeight: '700',
+    ...font('700'),
   },
   kpiGrid: {
     flexDirection: 'row',
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   kpiVal: {
     ...typography.title1,

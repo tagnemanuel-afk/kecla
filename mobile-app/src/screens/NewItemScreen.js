@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '../components/Icon';
 import { CATEGORIES } from '../constants';
 import { catalogueForCategory } from '../data/drinkCatalogue';
 import { Button, Card, CataloguePicker, ChoiceChips, Input } from '../components';
-import { radius, spacing, typography, useTheme } from '../theme';
+import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { keepDigits, parseAmount } from '../utils/number';
 
@@ -72,7 +72,7 @@ export function NewItemScreen({
                 style={[styles.selectCatCard, { backgroundColor: colors.bg }]}
               >
                 <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
+                  <Icon name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
                 </View>
                 <View style={styles.catText}>
                   <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>
@@ -82,7 +82,7 @@ export function NewItemScreen({
                     {cat.defaultUnit}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                <Icon name="chevron-forward" size={16} color={colors.textMuted} />
               </Card>
             ))}
           </View>
@@ -100,7 +100,7 @@ export function NewItemScreen({
       <Card>
         <View style={styles.step2Header}>
           <View style={styles.step2TitleRow}>
-            <Ionicons name={newCat.iconName || 'cube-outline'} size={20} color={colors.primary} />
+            <Icon name={newCat.iconName || 'cube-outline'} size={20} color={colors.primary} />
             <Text style={[styles.sectionTitle, { marginBottom: 0, flex: 1, color: colors.text }]}>
               Enregistrer : {newCat.label}
             </Text>
@@ -136,7 +136,7 @@ export function NewItemScreen({
                 style={[
                   styles.modeBtnText,
                   { color: entryMode === 'catalogue' ? colors.onPrimary : colors.textSecondary },
-                  entryMode === 'catalogue' && { fontWeight: '700' },
+                  entryMode === 'catalogue' && { ...font('700') },
                 ]}
               >
                 Catalogue
@@ -164,7 +164,7 @@ export function NewItemScreen({
                 style={[
                   styles.modeBtnText,
                   { color: entryMode === 'manual' ? colors.onPrimary : colors.textSecondary },
-                  entryMode === 'manual' && { fontWeight: '700' },
+                  entryMode === 'manual' && { ...font('700') },
                 ]}
               >
                 Saisie manuelle
@@ -212,13 +212,13 @@ export function NewItemScreen({
                     ]}
                   >
                     {selected ? (
-                      <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                      <Icon name="checkmark-circle" size={16} color={colors.primary} />
                     ) : null}
                     <Text
                       style={[
                         styles.unitChipText,
                         { color: selected ? colors.primary : colors.text },
-                        selected && { fontWeight: '700' },
+                        selected && { ...font('700') },
                       ]}
                     >
                       {u}
@@ -286,7 +286,7 @@ export function NewItemScreen({
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <Ionicons name="remove" size={18} color={colors.text} />
+                <Icon name="remove" size={18} color={colors.text} />
               </Pressable>
               <Input
                 containerStyle={styles.qtyInputWrap}
@@ -306,7 +306,7 @@ export function NewItemScreen({
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <Ionicons name="add" size={18} color={colors.text} />
+                <Icon name="add" size={18} color={colors.text} />
               </Pressable>
             </View>
           </View>
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     ...typography.callout,
-    fontWeight: '400',
+    ...font('400'),
     marginBottom: spacing.md,
   },
   catGrid: {
@@ -414,11 +414,11 @@ const styles = StyleSheet.create({
   },
   modeBtnText: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
   },
   label: {
     ...typography.caption,
-    fontWeight: '600',
+    ...font('600'),
     marginBottom: spacing.xs,
   },
   unitGrid: {
@@ -468,6 +468,6 @@ const styles = StyleSheet.create({
   qtyInput: {
     textAlign: 'center',
     ...typography.tabular,
-    fontWeight: '700',
+    ...font('700'),
   },
 });

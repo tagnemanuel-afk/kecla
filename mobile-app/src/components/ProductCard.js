@@ -1,8 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { getCategoryMeta, fmtFCFA } from '../constants';
-import { radius, shadows, spacing, typography, useTheme } from '../theme';
+import { font, radius, shadows, spacing, typography, useTheme } from '../theme';
 
 /**
  * Ligne produit : toucher la ligne ouvre la modification, la corbeille retire le produit.
@@ -33,7 +33,7 @@ export function ProductCard({ item, onEdit, onDelete }) {
       ]}
     >
       <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-        <Ionicons name={meta.iconName || 'cube-outline'} size={20} color={colors.primary} />
+        <Icon name={meta.iconName || 'cube-outline'} size={20} color={colors.primary} />
       </View>
 
       <View style={styles.info}>
@@ -58,7 +58,7 @@ export function ProductCard({ item, onEdit, onDelete }) {
           accessibilityLabel={`Retirer ${item.itemName}`}
           style={({ pressed }) => [styles.trash, pressed && { backgroundColor: colors.dangerSoft }]}
         >
-          <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+          <Icon name="trash-outline" size={18} color={colors.textMuted} />
         </Pressable>
         ) : null}
       </View>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   },
   price: {
     ...typography.tabular,
-    fontWeight: '700',
+    ...font('700'),
   },
   right: {
     flexDirection: 'row',
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   stockLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    ...font('600'),
   },
   trash: {
     width: 36,

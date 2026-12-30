@@ -12,3 +12,6 @@ export { InvoicePreviewModal } from './InvoicePreviewModal';
 export { ThemeSelector } from './ThemeSelector';
 export { Sidebar } from './Sidebar';
 export { ChoiceChips } from './ChoiceChips';
+export { Icon } from './Icon';
+export { Skeleton, SkeletonList } from './Skeleton';
+export { SalesChart } from './SalesChart';
