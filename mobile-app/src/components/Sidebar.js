@@ -22,8 +22,9 @@ function NavItem({ icon, label, active, onPress }) {
  * Barre latérale (version bureau / tablette).
  */
 export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavigate, onExport, onOpenAccounts, onOpenLocations, onLogout }) {
-  const isSuper = user?.role === 'SUPER_ADMIN';
-  const canManage = isSuper || user?.role === 'ADMIN';
+  // Droits dans le dépôt : produits (administrateur, magasinier), caisse (administrateur, caissier).
+  const canEditProducts = user?.role === 'ADMIN' || user?.role === 'MAGASINIER';
+  const canSell = user?.role === 'ADMIN' || user?.role === 'CAISSIER';
   const { colors } = useTheme();
 
   return (
@@ -39,7 +40,9 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.sidebarTitle, { color: colors.sidebarText }]}>KECLA SARL</Text>
-          <Text style={[styles.sidebarSub, { color: colors.sidebarMuted }]}>Yaoundé • Jouvence</Text>
+          <Text style={[styles.sidebarSub, { color: colors.sidebarMuted }]} numberOfLines={1}>
+            {user?.locationName || 'Gestion de stock'}
+          </Text>
         </View>
       </View>
 
@@ -52,7 +55,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           onPress={() => onNavigate('dashboard')}
         />
 
-        {isSuper ? (
+        {canEditProducts ? (
         <Pressable
           onPress={() => onNavigate('new')}
           accessibilityRole="button"
@@ -67,21 +70,25 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
         </Pressable>
         ) : null}
 
-        <NavItem
-          icon="receipt-outline"
-          label="Caisse"
-          active={screen === 'pos'}
-          onPress={() => onNavigate('pos')}
-        />
-        <NavItem
-          icon="time-outline"
-          label="Historique"
-          active={screen === 'history'}
-          onPress={() => onNavigate('history')}
-        />
-        {canManage ? <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} /> : null}
+        {canSell ? (
+          <>
+            <NavItem
+              icon="receipt-outline"
+              label="Caisse"
+              active={screen === 'pos'}
+              onPress={() => onNavigate('pos')}
+            />
+            <NavItem
+              icon="time-outline"
+              label="Historique"
+              active={screen === 'history'}
+              onPress={() => onNavigate('history')}
+            />
+          </>
+        ) : null}
+        {onExport ? <NavItem icon="download-outline" label="Export Excel" active={false} onPress={onExport} /> : null}
         {onOpenLocations ? (
-          <NavItem icon="business-outline" label="Dépôts" active={screen === 'locations'} onPress={onOpenLocations} />
+          <NavItem icon="business-outline" label="Mon dépôt" active={screen === 'locations'} onPress={onOpenLocations} />
         ) : null}
         {onOpenAccounts ? (
           <NavItem icon="people-outline" label="Comptes" active={screen === 'accounts'} onPress={onOpenAccounts} />

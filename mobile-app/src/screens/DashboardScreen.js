@@ -146,7 +146,7 @@ export function DashboardScreen({
           <EmptyState
             icon="cube-outline"
             title="Aucun produit enregistré"
-            description={canManage ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.' : 'Le gérant n’a pas encore enregistré de produits.'}
+            description={canManage ? 'Touchez « Ajouter » pour choisir une catégorie et enregistrer vos produits.' : 'Aucun produit n’a encore été enregistré dans ce dépôt.'}
             actionLabel={canManage ? 'Ajouter un produit' : undefined}
             onAction={canManage ? () => onNavigate('new') : undefined}
           />

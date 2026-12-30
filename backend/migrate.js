@@ -56,16 +56,9 @@ async function migrate() {
     // 3. Retirer le faux numéro de téléphone inséré automatiquement.
     await conn.query("UPDATE Customer SET phone = NULL WHERE phone = '600000000'");
 
-    // 4. Il faut au moins un dépôt.
-    const [[{ nLoc }]] = await conn.query('SELECT COUNT(*) AS nLoc FROM Location');
-    if (nLoc === 0) {
-      await conn.query(
-        "INSERT INTO Location (locationName, locationType, address) VALUES ('Dépôt Principal Jouvence', 'Dépôt', 'Yaoundé, Quartier Jouvence')"
-      );
-      console.log('[migrate] Dépôt principal créé.');
-    }
+    // 4. (Retiré) Il n'y a plus de dépôt créé d'office : chaque administrateur crée le sien.
 
-    // 5. Dépôt de rattachement des comptes (NULL = gérant, accès à tous les dépôts).
+    // 5. Dépôt du compte (NULL = super admin, ou administrateur qui n'a pas encore créé son dépôt).
     if (!(await columnExists(conn, 'Admin', 'locationID'))) {
       await conn.query('ALTER TABLE Admin ADD COLUMN locationID INT NULL');
       await conn.query(
@@ -73,11 +66,12 @@ async function migrate() {
       );
       console.log('[migrate] Admin.locationID ajouté.');
     }
-    // Rôles : SUPER_ADMIN (tous les dépôts), ADMIN (chef d'un dépôt), CAISSIER.
-    // Un ancien gérant sans dépôt devient super admin ; un rôle inconnu aussi.
+    // Rôles : SUPER_ADMIN, ADMIN (administrateur d'un dépôt), MAGASINIER, CAISSIER.
+    // Un rôle inconnu reçoit le rôle le plus limité.
     await conn.query(
-      "UPDATE Admin SET role = 'SUPER_ADMIN', locationID = NULL WHERE (role = 'ADMIN' AND locationID IS NULL) OR role NOT IN ('SUPER_ADMIN', 'ADMIN', 'CAISSIER')"
+      "UPDATE Admin SET role = 'CAISSIER' WHERE role NOT IN ('SUPER_ADMIN', 'ADMIN', 'MAGASINIER', 'CAISSIER')"
     );
+    await conn.query("UPDATE Admin SET locationID = NULL WHERE role = 'SUPER_ADMIN'");
 
     // 6. Chaque vente est liée à un dépôt ; les anciennes vont au premier dépôt.
     if (!(await columnExists(conn, 'SalesOrder', 'locationID'))) {
@@ -91,6 +85,39 @@ async function migrate() {
     await conn.query(
       'UPDATE SalesOrder SET locationID = (SELECT MIN(locationID) FROM Location) WHERE locationID IS NULL'
     );
+
+    // 7. Produits et clients appartiennent à un dépôt (chaque dépôt est séparé des autres).
+    if (!(await columnExists(conn, 'Item', 'locationID'))) {
+      await conn.query('ALTER TABLE Item ADD COLUMN locationID INT NULL');
+      await conn.query(
+        'ALTER TABLE Item ADD CONSTRAINT fk_item_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT'
+      );
+      await conn.query('CREATE INDEX idx_item_location ON Item(locationID)');
+      console.log('[migrate] Item.locationID ajouté.');
+    }
+    await conn.query('UPDATE Item SET locationID = (SELECT MIN(locationID) FROM Location) WHERE locationID IS NULL');
+    if (!(await columnExists(conn, 'Customer', 'locationID'))) {
+      await conn.query('ALTER TABLE Customer ADD COLUMN locationID INT NULL');
+      await conn.query(
+        'ALTER TABLE Customer ADD CONSTRAINT fk_customer_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT'
+      );
+      await conn.query('CREATE INDEX idx_customer_location ON Customer(locationID)');
+      console.log('[migrate] Customer.locationID ajouté.');
+    }
+    await conn.query(`UPDATE Customer c SET c.locationID = COALESCE(
+        (SELECT MIN(so.locationID) FROM SalesOrder so WHERE so.customerID = c.customerID),
+        (SELECT MIN(locationID) FROM Location))
+      WHERE c.locationID IS NULL`);
+
+    // 8. Deux dépôts peuvent avoir le même nom, deux produits le même code-barres.
+    for (const idx of await uniqueIndexesOn(conn, 'Location', 'locationName')) {
+      await conn.query(`ALTER TABLE Location DROP INDEX \`${idx}\``);
+      console.log(`[migrate] Index unique Location.${idx} supprimé.`);
+    }
+    for (const idx of await uniqueIndexesOn(conn, 'Item', 'barcode')) {
+      await conn.query(`ALTER TABLE Item DROP INDEX \`${idx}\``);
+      console.log(`[migrate] Index unique Item.${idx} supprimé.`);
+    }
   } finally {
     conn.release();
   }

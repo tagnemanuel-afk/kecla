@@ -33,7 +33,8 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
   const { colors } = useTheme();
   const isSuper = user?.role === 'SUPER_ADMIN';
   const isAdmin = isSuper || user?.role === 'ADMIN';
-  const roleName = isSuper ? 'Super admin' : user?.role === 'ADMIN' ? 'Chef de dépôt' : 'Caissier';
+  const roleName =
+    { SUPER_ADMIN: 'Super admin', ADMIN: 'Administrateur', MAGASINIER: 'Magasinier' }[user?.role] || 'Caissier';
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -63,26 +64,30 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
         <>
           <Text style={[styles.section, { color: colors.textMuted }]}>Gestion</Text>
           <Card padded={false} style={styles.group}>
-{isSuper ? (
             <SettingsRow
               icon="business-outline"
-              label="Dépôts"
-              hint="Créer un dépôt, changer son adresse, le fermer"
+              label={isSuper ? 'Dépôts' : 'Mon dépôt'}
+              hint={isSuper ? 'Tous les dépôts, suspendre ou réactiver' : 'Nom, adresse et téléphone du dépôt'}
               onPress={onOpenLocations}
             />
-            ) : null}
             <SettingsRow
               icon="people-outline"
-              label={isSuper ? 'Comptes et rôles' : 'Comptes du dépôt'}
-              hint={isSuper ? 'Chefs de dépôt, caissiers, mots de passe' : 'Créer un caissier, changer un mot de passe'}
+              label={isSuper ? 'Administrateurs' : 'Comptes du dépôt'}
+              hint={
+                isSuper
+                  ? 'Donner un accès, suspendre, changer un mot de passe'
+                  : 'Caissiers, magasiniers, administrateurs'
+              }
               onPress={onOpenAccounts}
             />
-            <SettingsRow
-              icon="download-outline"
-              label="Exporter vers Excel"
-              hint="Stock, ventes et mouvements (.xlsx)"
-              onPress={onExport}
-            />
+            {!isSuper ? (
+              <SettingsRow
+                icon="download-outline"
+                label="Exporter vers Excel"
+                hint="Stock, ventes et mouvements (.xlsx)"
+                onPress={onExport}
+              />
+            ) : null}
           </Card>
         </>
       ) : null}
@@ -91,7 +96,7 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
         <SettingsRow icon="log-out-outline" label="Déconnexion" onPress={onLogout} danger />
       </Card>
 
-      <Text style={[styles.footer, { color: colors.textMuted }]}>KECLA SARL • Yaoundé, Jouvence</Text>
+      <Text style={[styles.footer, { color: colors.textMuted }]}>KECLA • gestion de stock et caisse</Text>
     </ScrollView>
   );
 }

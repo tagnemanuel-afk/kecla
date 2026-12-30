@@ -7,9 +7,15 @@ import { spacing, typography, useTheme } from '../theme';
 import { confirmAction, showNotice } from '../utils/confirm';
 import { triggerNotification } from '../utils/feedback';
 
-const EMPTY = { locationName: '', address: '', phone: '' };
+function formatDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR');
+}
 
-function LocationForm({ initial, submitLabel, onSubmit, onCancel }) {
+export const EMPTY_LOCATION = { locationName: '', address: '', phone: '' };
+
+export function LocationForm({ initial, submitLabel, onSubmit, onCancel }) {
   const { colors } = useTheme();
   const [form, setForm] = useState(initial);
   const [error, setError] = useState('');
@@ -41,7 +47,7 @@ function LocationForm({ initial, submitLabel, onSubmit, onCancel }) {
 
   return (
     <View>
-      <Input label="Nom du dépôt" value={form.locationName} onChangeText={set('locationName')} placeholder="Ex : Dépôt Mvan" />
+      <Input label="Nom du dépôt" value={form.locationName} onChangeText={set('locationName')} placeholder="Ex : Dépôt Chez Maman" />
       <Input label="Adresse (facultatif)" value={form.address} onChangeText={set('address')} placeholder="Quartier, ville" />
       <Input
         label="Téléphone (facultatif)"
@@ -52,7 +58,7 @@ function LocationForm({ initial, submitLabel, onSubmit, onCancel }) {
       />
       {error ? <Text style={[styles.error, { color: colors.danger }]}>{error}</Text> : null}
       <View style={styles.actions}>
-        <Button title="Annuler" variant="ghost" onPress={onCancel} style={styles.flex} />
+        {onCancel ? <Button title="Annuler" variant="ghost" onPress={onCancel} style={styles.flex} /> : null}
         <Button title={submitLabel} onPress={submit} loading={saving} style={styles.flex} />
       </View>
     </View>
@@ -60,21 +66,15 @@ function LocationForm({ initial, submitLabel, onSubmit, onCancel }) {
 }
 
 /**
- * Dépôts : création, modification, fermeture / réouverture (gérant).
+ * Dépôts.
+ *  - Super admin : la liste de tous les dépôts (sans leur stock ni leurs ventes), avec suspension / réactivation.
+ *  - Administrateur : son dépôt, dont il peut changer le nom, l'adresse et le téléphone.
  */
-export function LocationsScreen({ token, locations, onChanged }) {
+export function LocationsScreen({ token, locations, onChanged, isSuper }) {
   const { colors } = useTheme();
-  const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-
-  async function create(data) {
-    await apiRequest('/api/locations', { method: 'POST', token, body: data });
-    triggerNotification('success');
-    setCreating(false);
-    await onChanged();
-  }
 
   async function update(id, data) {
     await apiRequest(`/api/locations/${id}`, { method: 'PATCH', token, body: data });
@@ -86,9 +86,9 @@ export function LocationsScreen({ token, locations, onChanged }) {
   async function toggle(loc) {
     if (loc.isActive) {
       const ok = await confirmAction(
-        'Fermer le dépôt',
-        `${loc.locationName} n'apparaîtra plus à la caisse ni dans les choix de dépôt. Son historique est conservé.`,
-        'Fermer'
+        'Suspendre le dépôt',
+        `Personne de ${loc.locationName} ne pourra plus se connecter tant que le dépôt est suspendu. Ses données sont conservées.`,
+        'Suspendre'
       );
       if (!ok) return;
     }
@@ -122,25 +122,19 @@ export function LocationsScreen({ token, locations, onChanged }) {
         />
       }
     >
-      <View style={styles.topRow}>
-        <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Chaque dépôt a son propre stock et ses ventes. Les produits et les prix sont communs.
-        </Text>
-        {!creating && (
-          <Button
-            title="Nouveau dépôt"
-            onPress={() => setCreating(true)}
-            leftIcon={<Ionicons name="add" size={18} color={colors.onPrimary} />}
-          />
-        )}
-      </View>
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        {isSuper
+          ? `${locations.length} ${locations.length > 1 ? 'dépôts utilisent' : 'dépôt utilise'} l’application. Chacun ne voit que ses propres produits, son stock et ses ventes.`
+          : 'Les informations de votre dépôt apparaissent sur vos factures.'}
+      </Text>
 
-      {creating && (
+      {isSuper && locations.length === 0 ? (
         <Card>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Nouveau dépôt</Text>
-          <LocationForm initial={EMPTY} submitLabel="Créer" onSubmit={create} onCancel={() => setCreating(false)} />
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Aucun dépôt pour l’instant. Créez un compte administrateur dans « Comptes » : il créera son dépôt à sa première connexion.
+          </Text>
         </Card>
-      )}
+      ) : null}
 
       {locations.map((loc) => (
         <Card key={loc.locationID} style={[styles.locCard, !loc.isActive && { opacity: 0.7 }]}>
@@ -161,46 +155,80 @@ export function LocationsScreen({ token, locations, onChanged }) {
                   <Text style={[styles.locName, { color: colors.text }]} numberOfLines={1}>
                     {loc.locationName}
                   </Text>
-                  {loc.address ? (
-                    <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-                      {loc.address}
-                      {loc.phone ? ` • ${loc.phone}` : ''}
+                  {loc.address || loc.phone ? (
+                    <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={2}>
+                      {[loc.address, loc.phone].filter(Boolean).join(' • ')}
                     </Text>
-                  ) : loc.phone ? (
-                    <Text style={[styles.meta, { color: colors.textMuted }]}>{loc.phone}</Text>
                   ) : null}
                 </View>
-                <Badge label={loc.isActive ? 'Ouvert' : 'Fermé'} variant={loc.isActive ? 'success' : 'neutral'} />
+                <Badge label={loc.isActive ? 'Actif' : 'Suspendu'} variant={loc.isActive ? 'success' : 'danger'} />
               </View>
-              <View style={styles.stats}>
-                <Text style={[styles.stat, { color: colors.textSecondary }]}>
-                  <Text style={[styles.statNum, { color: colors.text }]}>{loc.totalUnits}</Text> unités en stock
-                </Text>
-                <Text style={[styles.stat, { color: colors.textSecondary }]}>
-                  <Text style={[styles.statNum, { color: colors.text }]}>{loc.staffCount}</Text> {loc.staffCount > 1 ? 'caissiers' : 'caissier'}
-                </Text>
-              </View>
+              {isSuper ? (
+                <View style={styles.details}>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Administrateur : {loc.admins?.length ? loc.admins.map((a) => a.name).join(', ') : '—'}
+                  </Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    {loc.staffCount} {loc.staffCount > 1 ? 'comptes actifs' : 'compte actif'} • créé le {formatDate(loc.createdDate)}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.stats}>
+                  <Text style={[styles.stat, { color: colors.textSecondary }]}>
+                    <Text style={[styles.statNum, { color: colors.text }]}>{loc.totalUnits}</Text> unités en stock
+                  </Text>
+                  <Text style={[styles.stat, { color: colors.textSecondary }]}>
+                    <Text style={[styles.statNum, { color: colors.text }]}>{loc.staffCount}</Text>{' '}
+                    {loc.staffCount > 1 ? 'personnes' : 'personne'}
+                  </Text>
+                </View>
+              )}
               <View style={styles.actions}>
-                <Button
-                  title="Modifier"
-                  variant="secondary"
-                  onPress={() => setEditingId(loc.locationID)}
-                  leftIcon={<Ionicons name="create-outline" size={15} color={colors.primary} />}
-                  style={styles.flex}
-                />
-                <Button
-                  title={loc.isActive ? 'Fermer' : 'Rouvrir'}
-                  variant={loc.isActive ? 'ghost' : 'accent'}
-                  onPress={() => toggle(loc)}
-                  loading={busyId === loc.locationID}
-                  textStyle={loc.isActive ? { color: colors.danger } : undefined}
-                  style={styles.flex}
-                />
+                {isSuper ? (
+                  <Button
+                    title={loc.isActive ? 'Suspendre' : 'Réactiver'}
+                    variant={loc.isActive ? 'ghost' : 'accent'}
+                    onPress={() => toggle(loc)}
+                    loading={busyId === loc.locationID}
+                    textStyle={loc.isActive ? { color: colors.danger } : undefined}
+                    style={styles.flex}
+                  />
+                ) : (
+                  <Button
+                    title="Modifier"
+                    variant="secondary"
+                    onPress={() => setEditingId(loc.locationID)}
+                    leftIcon={<Ionicons name="create-outline" size={15} color={colors.primary} />}
+                    style={styles.flex}
+                  />
+                )}
               </View>
             </>
           )}
         </Card>
       ))}
+    </ScrollView>
+  );
+}
+
+/** Première connexion d'un administrateur : il crée son dépôt. */
+export function CreateDepotScreen({ token, user, onCreated, onLogout }) {
+  const { colors } = useTheme();
+  async function create(data) {
+    await apiRequest('/api/locations', { method: 'POST', token, body: data });
+    triggerNotification('success');
+    await onCreated();
+  }
+  return (
+    <ScrollView contentContainerStyle={[styles.content, styles.createWrap]} keyboardShouldPersistTaps="handled">
+      <Text style={[styles.createTitle, { color: colors.text }]}>Bienvenue {user?.name || ''}</Text>
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        Créez votre dépôt pour commencer. Vous serez seul à le voir, avec les caissiers et magasiniers que vous ajouterez.
+      </Text>
+      <Card>
+        <LocationForm initial={EMPTY_LOCATION} submitLabel="Créer mon dépôt" onSubmit={create} />
+      </Card>
+      <Button title="Déconnexion" variant="ghost" onPress={onLogout} />
     </ScrollView>
   );
 }
@@ -257,6 +285,18 @@ const styles = StyleSheet.create({
   meta: {
     ...typography.caption,
     marginTop: 2,
+  },
+  details: {
+    gap: 2,
+  },
+  createWrap: {
+    maxWidth: 520,
+    width: '100%',
+    alignSelf: 'center',
+    paddingTop: spacing['2xl'],
+  },
+  createTitle: {
+    ...typography.display,
   },
   stats: {
     flexDirection: 'row',

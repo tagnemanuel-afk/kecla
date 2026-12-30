@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -130,21 +129,13 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
             {/* Header */}
             <View style={[styles.invHeader, { borderBottomColor: colors.primary }]}>
               <View style={styles.brandRow}>
-                <Image
-                  source={require('../../assets/logo.png')}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
                 <View>
                   <Text style={[styles.companyName, { color: colors.primary }]}>
-                    KECLA SARL
-                  </Text>
-                  <Text style={[styles.companySub, { color: colors.textSecondary }]}>
                     {invoice.locationName || 'Dépôt de boissons'}
                   </Text>
-                  <Text style={[styles.companySub, { color: colors.textSecondary }]}>
-                    {invoice.locationAddress || 'Jouvence, Yaoundé, Cameroun'}
-                  </Text>
+                  {invoice.locationAddress ? (
+                    <Text style={[styles.companySub, { color: colors.textSecondary }]}>{invoice.locationAddress}</Text>
+                  ) : null}
                   {invoice.locationPhone ? (
                     <Text style={[styles.companySub, { color: colors.textSecondary }]}>Tél. {invoice.locationPhone}</Text>
                   ) : null}
@@ -265,7 +256,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
             ) : null}
 
             <Text style={[styles.footerText, { color: colors.textMuted }]}>
-              Merci pour votre confiance ! • KECLA SARL — Jouvence, Yaoundé
+              Merci pour votre confiance !{invoice.locationName ? ` • ${invoice.locationName}` : ''}
             </Text>
 
             {pdfError ? (

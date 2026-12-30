@@ -38,7 +38,7 @@ CREATE TABLE Admin (
     createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     lastLogin DATETIME NULL,
     isActive BOOLEAN DEFAULT TRUE,
-    locationID INT NULL -- dépôt de rattachement (NULL = gérant, tous les dépôts)
+    locationID INT NULL -- dépôt du compte (NULL = super admin, ou administrateur qui n'a pas encore créé son dépôt)
 ) ENGINE=InnoDB;
 
 -- Category Table
@@ -56,12 +56,13 @@ CREATE TABLE Item (
     categoryID INT NOT NULL,
     itemName VARCHAR(200) NOT NULL,
     description TEXT,
-    barcode VARCHAR(100) UNIQUE,
+    barcode VARCHAR(100),
     unitPrice DECIMAL(10,2) NOT NULL,
     unit VARCHAR(50) NOT NULL,
     reorderLevel INT DEFAULT 0,
     isActive BOOLEAN DEFAULT TRUE,
     createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    locationID INT NULL, -- dépôt propriétaire du produit
     FOREIGN KEY (categoryID) REFERENCES Category(categoryID) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
@@ -82,7 +83,7 @@ CREATE TABLE Batch (
 -- Location Table
 CREATE TABLE Location (
     locationID INT AUTO_INCREMENT PRIMARY KEY,
-    locationName VARCHAR(100) UNIQUE NOT NULL,
+    locationName VARCHAR(100) NOT NULL,
     locationType VARCHAR(50) NOT NULL,
     address TEXT,
     contactPerson VARCHAR(100),
@@ -231,7 +232,8 @@ CREATE TABLE Customer (
     creditLimit DECIMAL(12,2) DEFAULT 0.00,
     paymentTerms TEXT,
     isActive BOOLEAN DEFAULT TRUE,
-    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP
+    createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    locationID INT NULL -- dépôt dont c'est le client
 ) ENGINE=InnoDB;
 
 -- SalesOrder Table
@@ -337,9 +339,13 @@ CREATE INDEX idx_invoice_status ON Invoice(status);
 CREATE INDEX idx_alert_unread ON Alert(isRead);
 CREATE INDEX idx_payment_reference ON Payment(referenceID, paymentType);
 
--- Dépôt de rattachement des comptes (la table Location est créée après Admin).
+-- Chaque dépôt est un espace séparé : comptes, produits, clients et ventes y sont rattachés.
+-- (La table Location est créée après Admin et Item.)
 ALTER TABLE Admin ADD CONSTRAINT fk_admin_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT;
+ALTER TABLE Item ADD CONSTRAINT fk_item_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT;
+ALTER TABLE Customer ADD CONSTRAINT fk_customer_location FOREIGN KEY (locationID) REFERENCES Location(locationID) ON DELETE RESTRICT;
 CREATE INDEX idx_salesorder_location ON SalesOrder(locationID);
+CREATE INDEX idx_item_location ON Item(locationID);
+CREATE INDEX idx_customer_location ON Customer(locationID);
 
--- Dépôt de départ
-INSERT INTO Location (locationName, locationType, address) VALUES ('Dépôt Principal Jouvence', 'Dépôt', 'Yaoundé, Quartier Jouvence');
+-- Aucun dépôt au départ : chaque administrateur crée le sien.

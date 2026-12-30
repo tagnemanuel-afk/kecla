@@ -15,7 +15,7 @@ const TABS = [
 /**
  * Barre de navigation du bas (téléphone).
  */
-export function BottomNav({ activeScreen, onNavigate, hiddenTabs = [] }) {
+export function BottomNav({ activeScreen, onNavigate, hiddenTabs = [], tabs = TABS }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -34,7 +34,7 @@ export function BottomNav({ activeScreen, onNavigate, hiddenTabs = [] }) {
         },
       ]}
     >
-      {TABS.filter((t) => !hiddenTabs.includes(t.key)).map((tab) => {
+      {tabs.filter((t) => !hiddenTabs.includes(t.key)).map((tab) => {
         const isActive = activeScreen === tab.key;
         return (
           <Pressable

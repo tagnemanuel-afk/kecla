@@ -60,7 +60,7 @@ export function AuthScreen({
             </View>
             <Text style={[styles.title, { color: colors.text }]}>KECLA SARL</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Dépôt de boissons • Yaoundé, Jouvence
+              Gestion de stock et caisse pour dépôts de boissons
             </Text>
 
             {authError ? (
@@ -135,7 +135,7 @@ export function AuthScreen({
             >
               <Text style={[styles.linkText, { color: colors.primary }]}>
                 {authMode === 'login'
-                  ? 'Première utilisation ? Créer le compte du gérant'
+                  ? 'Première installation ? Créer le compte super admin'
                   : 'Déjà un compte ? Se connecter'}
               </Text>
             </Pressable>
