@@ -1,6 +1,4 @@
 import { Platform } from 'react-native';
-import { Asset } from 'expo-asset';
-import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { fmtFCFA } from '../constants';
@@ -19,30 +17,10 @@ function fmtDate(val) {
   return Number.isNaN(d.getTime()) ? String(val) : d.toLocaleString('fr-FR');
 }
 
-async function getLogoSrc() {
-  try {
-    const asset = Asset.fromModule(require('../../assets/logo.png'));
-    await asset.downloadAsync();
-    if (Platform.OS === 'web') {
-      return asset.uri;
-    }
-    const localUri = asset.localUri || asset.uri;
-    if (localUri) {
-      const b64 = await FileSystem.readAsStringAsync(localUri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      return `data:image/png;base64,${b64}`;
-    }
-  } catch {
-    // Graceful fallback without logo if asset read fails
-  }
-  return '';
-}
-
 /**
  * HTML de la facture PDF.
  */
-export function buildInvoiceHtml(invoice, logoSrc = '') {
+export function buildInvoiceHtml(invoice) {
   const orderId = invoice?.salesOrderID ?? '';
   const invoiceNum = `#FAC-${orderId}`;
   const dateStr = fmtDate(invoice?.orderDate || invoice?.date);
@@ -90,7 +68,6 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0F172A; margin: 0; padding: 28px; font-size: 13px; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F2942; padding-bottom: 16px; margin-bottom: 20px; }
         .brand { display: flex; align-items: center; gap: 14px; }
-        .logo { width: 84px; height: 54px; object-fit: contain; }
         .company { font-size: 20px; font-weight: 800; color: #0F2942; margin: 0; }
         .sub { color: #475569; margin: 2px 0; font-size: 12px; }
         .meta { text-align: right; }
@@ -113,11 +90,9 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
     <body>
       <div class="header">
         <div class="brand">
-          ${logoSrc ? `<img class="logo" src="${logoSrc}" alt="KECLA SARL" />` : ''}
           <div>
-            <h1 class="company">KECLA SARL</h1>
-            <p class="sub">${escapeHtml(invoice?.locationName || 'Dépôt de boissons')}</p>
-            <p class="sub">${escapeHtml(invoice?.locationAddress || 'Jouvence, Yaoundé, Cameroun')}</p>
+            <h1 class="company">${escapeHtml(invoice?.locationName || 'Dépôt de boissons')}</h1>
+            ${invoice?.locationAddress ? `<p class="sub">${escapeHtml(invoice.locationAddress)}</p>` : ''}
             ${invoice?.locationPhone ? `<p class="sub">Tél. ${escapeHtml(invoice.locationPhone)}</p>` : ''}
           </div>
         </div>
@@ -185,7 +160,7 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
 
       <div class="footer">
         <p><strong>Merci pour votre confiance !</strong></p>
-        <p>KECLA SARL • Dépôt de boissons • Jouvence, Yaoundé, Cameroun</p>
+        ${invoice?.locationName ? `<p>${escapeHtml(invoice.locationName)}</p>` : ''}
       </div>
     </body>
     </html>
@@ -196,8 +171,7 @@ export function buildInvoiceHtml(invoice, logoSrc = '') {
  * Imprimer la facture.
  */
 export async function printInvoicePdf(invoice) {
-  const logoSrc = await getLogoSrc();
-  const html = buildInvoiceHtml(invoice, logoSrc);
+  const html = buildInvoiceHtml(invoice);
   await Print.printAsync({ html });
 }
 
@@ -205,8 +179,7 @@ export async function printInvoicePdf(invoice) {
  * Generate a PDF file and share/download it.
  */
 export async function downloadAndShareInvoicePdf(invoice) {
-  const logoSrc = await getLogoSrc();
-  const html = buildInvoiceHtml(invoice, logoSrc);
+  const html = buildInvoiceHtml(invoice);
 
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });

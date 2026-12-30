@@ -12,4 +12,3 @@ export { InvoicePreviewModal } from './InvoicePreviewModal';
 export { ThemeSelector } from './ThemeSelector';
 export { Sidebar } from './Sidebar';
 export { ChoiceChips } from './ChoiceChips';
-export { LocationSwitcher } from './LocationSwitcher';

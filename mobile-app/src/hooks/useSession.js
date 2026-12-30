@@ -20,7 +20,7 @@ export function useSession() {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => logout('Votre session a expiré. Veuillez vous reconnecter.'));
+    setUnauthorizedHandler(() => logout('Session expirée. Reconnectez-vous.'));
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
@@ -64,5 +64,13 @@ export function useSession() {
     await saveSession({ token: data.token, user: data.user });
   }, []);
 
-  return { token, user, restoring, sessionMessage, authenticate, logout };
+  // Relire le compte (ex. : un administrateur vient de créer son dépôt).
+  const refreshUser = useCallback(async () => {
+    if (!token) return;
+    const data = await apiRequest('/api/auth/me', { token });
+    setUser(data.user);
+    await saveSession({ token, user: data.user });
+  }, [token]);
+
+  return { token, user, restoring, sessionMessage, authenticate, logout, refreshUser };
 }

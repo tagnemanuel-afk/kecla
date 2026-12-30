@@ -25,9 +25,7 @@ export function EmptyState({
         style,
       ]}
     >
-      <View style={[styles.iconWrap, { backgroundColor: colors.primarySoft }]}>
-        <Ionicons name={icon} size={28} color={colors.primary} />
-      </View>
+      <Ionicons name={icon} size={32} color={colors.textMuted} style={styles.icon} />
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {description ? (
         <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text>
@@ -53,12 +51,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
+  icon: {
     marginBottom: spacing.md,
   },
   title: {

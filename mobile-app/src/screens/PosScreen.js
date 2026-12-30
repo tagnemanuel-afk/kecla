@@ -74,7 +74,7 @@ export function PosScreen({
         {setClientPhone ? (
           <Input
             label="Téléphone (facultatif)"
-            placeholder="Ex: 6 90 00 00 00"
+            placeholder="Ex : 6 90 00 00 00"
             value={clientPhone}
             onChangeText={setClientPhone}
             keyboardType="phone-pad"
@@ -241,10 +241,12 @@ export function PosScreen({
 
       {lastInvoice && (
         <Card style={[styles.invoiceCard, { borderColor: colors.primary }]}>
-          <Text style={[styles.invoiceBrand, { color: colors.text }]}>KECLA SARL</Text>
-          <Text style={[styles.invoiceSub, { color: colors.textMuted }]}>
-            Dépôt de Boissons • Yaoundé, Jouvence
+          <Text style={[styles.invoiceBrand, { color: colors.text }]}>
+            {lastInvoice.locationName || 'Dépôt de boissons'}
           </Text>
+          {lastInvoice.locationAddress ? (
+            <Text style={[styles.invoiceSub, { color: colors.textMuted }]}>{lastInvoice.locationAddress}</Text>
+          ) : null}
           <Text style={[styles.invoiceId, { color: colors.text }]}>
             FACTURE #FAC-{lastInvoice.salesOrderID}
           </Text>

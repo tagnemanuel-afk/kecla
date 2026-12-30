@@ -55,12 +55,12 @@ export function AuthScreen({
                 source={require('../../assets/logo.png')}
                 style={styles.logoImage}
                 resizeMode="contain"
-                accessibilityLabel="Logo KeclaSARL"
+                accessibilityLabel="Logo KECLA SARL"
               />
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>KeclaSARL</Text>
+            <Text style={[styles.title, { color: colors.text }]}>KECLA SARL</Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Dépôt de Boissons • Yaoundé, Jouvence
+              Gestion de stock et caisse pour dépôts de boissons
             </Text>
 
             {authError ? (
@@ -80,7 +80,7 @@ export function AuthScreen({
                   label="Nom complet"
                   value={name}
                   onChangeText={setName}
-                  placeholder="Ex: Jean Mbarga"
+                  placeholder="Ex : Jean Mbarga"
                 />
                 <Input
                   label="Email"
@@ -97,7 +97,7 @@ export function AuthScreen({
               label="Identifiant"
               value={userID}
               onChangeText={setUserID}
-              placeholder="Ex: kecla_admin"
+              placeholder="Ex : kecla_admin"
               autoCapitalize="none"
             />
 
@@ -135,7 +135,7 @@ export function AuthScreen({
             >
               <Text style={[styles.linkText, { color: colors.primary }]}>
                 {authMode === 'login'
-                  ? 'Première utilisation ? Créer le compte du gérant'
+                  ? 'Première installation ? Créer le compte super admin'
                   : 'Déjà un compte ? Se connecter'}
               </Text>
             </Pressable>

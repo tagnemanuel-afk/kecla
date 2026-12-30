@@ -20,7 +20,6 @@ import {
   EditProductModal,
   ExportModal,
   InvoicePreviewModal,
-  LocationSwitcher,
   ScreenHeader,
   Sidebar,
 } from './src/components';
@@ -28,6 +27,7 @@ import {
   AccountsScreen,
   AuthScreen,
   CategoryScreen,
+  CreateDepotScreen,
   DashboardScreen,
   HistoryScreen,
   LocationsScreen,
@@ -53,11 +53,24 @@ const SCREEN_TITLES = {
   history: 'Historique',
   settings: 'Réglages',
   accounts: 'Comptes',
-  locations: 'Dépôts',
+  locations: 'Mon dépôt',
 };
 
-// Écrans réservés au gérant.
-const SUPER_SCREENS = new Set(['new', 'locations']);
+// Le super admin a son propre espace : la liste des dépôts et les comptes administrateurs.
+const SUPER_TABS = [
+  { key: 'locations', label: 'Dépôts', icon: 'business-outline', activeIcon: 'business' },
+  { key: 'accounts', label: 'Administrateurs', icon: 'people-outline', activeIcon: 'people' },
+  { key: 'settings', label: 'Réglages', icon: 'settings-outline', activeIcon: 'settings' },
+];
+const SUPER_TITLES = { locations: 'Dépôts', accounts: 'Administrateurs', settings: 'Réglages' };
+
+/** Écrans permis selon le rôle, dans un dépôt. */
+function allowedScreens(role) {
+  const base = ['dashboard', 'category', 'settings'];
+  if (role === 'ADMIN') return new Set([...base, 'new', 'pos', 'history', 'accounts', 'locations']);
+  if (role === 'MAGASINIER') return new Set([...base, 'new']);
+  return new Set([...base, 'pos', 'history']); // caissier
+}
 
 export default function App() {
   return (
@@ -74,7 +87,7 @@ function AppShell() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const { token, user, restoring, sessionMessage, authenticate, logout } = useSession();
+  const { token, user, restoring, sessionMessage, authenticate, logout, refreshUser } = useSession();
 
   // Formulaire de connexion
   const [authMode, setAuthMode] = useState('login');
@@ -104,7 +117,6 @@ function AppShell() {
   const [newPrice, setNewPrice] = useState('');
   const [newStock, setNewStock] = useState('0');
   const [newReorder, setNewReorder] = useState('5');
-  const [newLocationID, setNewLocationID] = useState(null);
   const [savingNew, setSavingNew] = useState(false);
 
   // Modales
@@ -123,22 +135,13 @@ function AppShell() {
   const [lastInvoice, setLastInvoice] = useState(null);
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
-  // Dépôts et droits
-  // isSuper : tous les dépôts, produits et prix. canManage : super admin ou chef de dépôt.
+  // Droits. Chaque compte (sauf le super admin) ne voit que son dépôt.
   const isSuper = user?.role === 'SUPER_ADMIN';
-  const canManage = isSuper || user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN';
+  const canEditProducts = isAdmin || user?.role === 'MAGASINIER';
+  const canSell = isAdmin || user?.role === 'CAISSIER';
+  const depotReady = Boolean(token && !isSuper && user?.locationID);
   const [locations, setLocations] = useState([]);
-  const openLocations = useMemo(() => locations.filter((l) => l.isActive), [locations]);
-  const multiLocation = openLocations.length > 1;
-  // Dépôt affiché : null = tous (gérant). Un caissier voit toujours le sien.
-  const [viewLocationID, setViewLocationID] = useState(null);
-  const effectiveView = isSuper ? viewLocationID : user?.locationID ?? null;
-  const viewLocationName = locations.find((l) => l.locationID === effectiveView)?.locationName || '';
-  // Dépôt de la caisse : celui affiché, sinon le premier dépôt ouvert.
-  const [saleLocationID, setSaleLocationID] = useState(null);
-  const effectiveSaleLocation = isSuper
-    ? saleLocationID ?? viewLocationID ?? openLocations[0]?.locationID ?? null
-    : user?.locationID ?? null;
 
   const loadLocations = useCallback(async () => {
     if (!token) return;
@@ -150,27 +153,17 @@ function AppShell() {
     }
   }, [token]);
 
-  // À la caisse, chaque produit montre le stock du dépôt de vente.
-  const posItems = useMemo(() => {
-    if (!multiLocation || !effectiveSaleLocation || effectiveView) return items;
-    return items.map((it) => ({
-      ...it,
-      currentStock: Number(it.stockByLocation?.[effectiveSaleLocation] || 0),
-    }));
-  }, [items, multiLocation, effectiveSaleLocation, effectiveView]);
-
   const onCartLimit = useCallback((msg) => {
     triggerNotification('error');
     showNotice('Stock limité', msg);
   }, []);
-  const { cart, cartTotal, addToCart, updateCartQty, clearCart } = useCart(posItems, onCartLimit);
+  const { cart, cartTotal, addToCart, updateCartQty, clearCart } = useCart(items, onCartLimit);
 
   const loadDashboard = useCallback(async () => {
-    if (!token) return;
+    if (!depotReady) return;
     setLoading(true);
     try {
-      const qs = isSuper && viewLocationID ? `?locationID=${viewLocationID}` : '';
-      const data = await apiRequest(`/api/dashboard${qs}`, { token });
+      const data = await apiRequest('/api/dashboard', { token });
       setSummary(data.summary || EMPTY_SUMMARY);
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (err) {
@@ -178,10 +171,10 @@ function AppShell() {
     } finally {
       setLoading(false);
     }
-  }, [token, isSuper, viewLocationID]);
+  }, [token, depotReady]);
 
   const onHistoryError = useCallback((err) => showNotice('Erreur', err.message), []);
-  const history = useSalesHistory(token, onHistoryError, isSuper ? viewLocationID : null);
+  const history = useSalesHistory(depotReady && canSell ? token : null, onHistoryError);
   const reloadHistory = history.reload;
   const resetHistory = history.reset;
 
@@ -195,39 +188,28 @@ function AppShell() {
   }, [loadDashboard, loadLocations]);
 
   useEffect(() => {
-    if (token) loadDashboard();
-  }, [token, loadDashboard]);
+    if (depotReady) loadDashboard();
+  }, [depotReady, loadDashboard]);
 
   useEffect(() => {
     if (token) loadLocations();
   }, [token, loadLocations]);
 
-  // Changer de dépôt de vente vide le panier (le stock n'est pas le même).
-  function changeSaleLocation(id) {
-    if (id === effectiveSaleLocation) return;
-    clearCart();
-    setSaleLocationID(id);
-  }
-
-  function changeViewLocation(id) {
-    setViewLocationID(id);
-    setSaleLocationID(null);
-    clearCart();
-  }
-
-  // Un caissier n'a pas accès aux écrans du gérant.
+  // Chacun reste sur les écrans permis par son rôle.
   useEffect(() => {
     if (!user) return;
-    if ((!isSuper && SUPER_SCREENS.has(screen)) || (!canManage && screen === 'accounts')) setScreen('dashboard');
-  }, [user, isSuper, canManage, screen]);
+    if (isSuper) {
+      if (!SUPER_TITLES[screen]) setScreen('locations');
+    } else if (!allowedScreens(user.role).has(screen)) {
+      setScreen('dashboard');
+    }
+  }, [user, isSuper, screen]);
 
   // Vider les données et revenir à l'accueil après une déconnexion.
   useEffect(() => {
     if (!token) {
       setItems([]);
       setLocations([]);
-      setViewLocationID(null);
-      setSaleLocationID(null);
       resetHistory();
       setSummary(EMPTY_SUMMARY);
       setDiscount('');
@@ -263,7 +245,6 @@ function AppShell() {
       setNewPrice('');
       setNewStock('0');
       setNewReorder('5');
-      setNewLocationID(viewLocationID ?? openLocations[0]?.locationID ?? null);
     }
     setScreen(nextScreen);
   }
@@ -281,7 +262,7 @@ function AppShell() {
     const initialStock = newStock.trim() ? parseAmount(newStock) : 0;
     const reorderLevel = newReorder.trim() ? parseAmount(newReorder) : 5;
     if (!trimmedName || !newPrice.trim()) {
-      showNotice('Champs requis', 'Veuillez sélectionner ou saisir le nom de la boisson et le prix en FCFA.');
+      showNotice('Champs requis', 'Choisissez ou saisissez le nom de la boisson, puis son prix en FCFA.');
       return;
     }
     if (Number.isNaN(price) || price < 0) {
@@ -316,7 +297,6 @@ function AppShell() {
           unit: trimmedUnit,
           initialStock,
           reorderLevel,
-          locationID: multiLocation ? newLocationID ?? openLocations[0]?.locationID : undefined,
         },
       });
       await loadDashboard();
@@ -337,7 +317,7 @@ function AppShell() {
 
   async function saveEditItem({ itemID, itemName, categoryName, unit, unitPrice, reorderLevel }) {
     if (!itemName || unitPrice == null) {
-      showNotice('Attention', 'Nom et prix requis.');
+      showNotice('Nom et prix requis', 'Indiquez le nom et le prix du produit.');
       return;
     }
     try {
@@ -355,24 +335,12 @@ function AppShell() {
     }
   }
 
-  async function transferStock(body) {
-    try {
-      await apiRequest('/api/stock/transfer', { method: 'POST', token, body });
-      triggerNotification('success');
-      await Promise.all([loadDashboard(), loadLocations()]);
-      setEditModalVisible(false);
-    } catch (err) {
-      triggerNotification('error');
-      showNotice('Transfert impossible', err.message);
-    }
-  }
-
-  async function adjustStock({ itemID, operationType, quantity, reason, locationID }) {
+  async function adjustStock({ itemID, operationType, quantity, reason }) {
     try {
       const res = await apiRequest('/api/stock/adjust', {
         method: 'POST',
         token,
-        body: { itemID, operationType, quantity, reason, locationID },
+        body: { itemID, operationType, quantity, reason },
       });
       triggerNotification('success');
       await loadDashboard();
@@ -407,7 +375,7 @@ function AppShell() {
   async function submitInvoice() {
     if (submittingInvoice) return;
     if (!clientName.trim()) {
-      showNotice('Client requis', 'Veuillez saisir le nom du client.');
+      showNotice('Client requis', 'Saisissez le nom du client.');
       return;
     }
     if (cart.length === 0) {
@@ -429,7 +397,6 @@ function AppShell() {
           customerPhone: clientPhone.trim() || undefined,
           discountAmount: discountAmount || undefined,
           notes: notes.trim() || undefined,
-          locationID: effectiveSaleLocation || undefined,
           items: cart.map(({ itemID, quantity }) => ({ itemID, quantity })),
         },
       });
@@ -536,21 +503,75 @@ function AppShell() {
     );
   }
 
+  const safeEdges = isDesktop ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right'];
+
+  // ===== Super admin : liste des dépôts et comptes administrateurs, sans stock ni ventes =====
+  if (isSuper) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={safeEdges}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <View style={[styles.mainArea, { backgroundColor: colors.bg }]}>
+          <ScreenHeader title={SUPER_TITLES[screen] || 'Dépôts'} subtitle="Super admin" />
+          <View style={styles.contentWrap}>
+            {screen === 'locations' && (
+              <LocationsScreen token={token} locations={locations} onChanged={loadLocations} isSuper />
+            )}
+            {screen === 'accounts' && <AccountsScreen token={token} currentUser={user} />}
+            {screen === 'settings' && (
+              <SettingsScreen
+                user={user}
+                onOpenAccounts={() => setScreen('accounts')}
+                onOpenLocations={() => setScreen('locations')}
+                onLogout={handleLogout}
+              />
+            )}
+          </View>
+          <BottomNav tabs={SUPER_TABS} activeScreen={screen} onNavigate={setScreen} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ===== Administrateur qui n'a pas encore de dépôt : il le crée =====
+  if (!user?.locationID) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={safeEdges}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        {isAdmin ? (
+          <CreateDepotScreen
+            token={token}
+            user={user}
+            onCreated={async () => {
+              await refreshUser();
+              await loadLocations();
+            }}
+            onLogout={handleLogout}
+          />
+        ) : (
+          <View style={styles.center}>
+            <Text style={{ color: colors.textSecondary, marginBottom: spacing.md }}>
+              Aucun dépôt n’est rattaché à votre compte.
+            </Text>
+            <Button title="Déconnexion" variant="ghost" onPress={handleLogout} />
+          </View>
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  // ===== Équipe d'un dépôt =====
   const activeCatStats = categoryStats.find((c) => c.key === selectedCategory) || categoryStats[0];
   const normalizedSearch = search.trim().toLowerCase();
   const filteredItems = items.filter((it) =>
     `${it.itemName} ${it.categoryName || ''}`.toLowerCase().includes(normalizedSearch)
   );
 
-  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KeclaSARL';
+  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KECLA';
   const showBack = screen === 'accounts' || screen === 'locations';
-  const showSwitcher = isSuper && multiLocation;
+  const hiddenTabs = [!canEditProducts && 'new', !canSell && 'pos', !canSell && 'history'].filter(Boolean);
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: colors.bg }]}
-      edges={isDesktop ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
-    >
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={safeEdges}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.shell}>
         {isDesktop && (
@@ -560,9 +581,9 @@ function AppShell() {
             categoryStats={categoryStats}
             user={user}
             onNavigate={navigateTo}
-            onExport={() => setExportModalVisible(true)}
-            onOpenAccounts={canManage ? () => setScreen('accounts') : undefined}
-            onOpenLocations={isSuper ? () => setScreen('locations') : undefined}
+            onExport={isAdmin ? () => setExportModalVisible(true) : undefined}
+            onOpenAccounts={isAdmin ? () => setScreen('accounts') : undefined}
+            onOpenLocations={isAdmin ? () => setScreen('locations') : undefined}
             onLogout={handleLogout}
           />
         )}
@@ -573,13 +594,7 @@ function AppShell() {
         >
           <ScreenHeader
             title={screenTitle}
-            subtitle={
-              !isSuper && user?.locationName
-                ? user.locationName
-                : isDesktop
-                ? 'KeclaSARL • Yaoundé, Jouvence'
-                : undefined
-            }
+            subtitle={user?.locationName || undefined}
             leftAction={
               showBack ? (
                 <Pressable
@@ -595,27 +610,20 @@ function AppShell() {
             rightAction={
               isDesktop ? (
                 <View style={styles.headerActions}>
-                  {showSwitcher ? (
-                    <LocationSwitcher locations={openLocations} value={viewLocationID} onChange={changeViewLocation} />
+                  {isAdmin ? (
+                    <Button
+                      title="Excel"
+                      onPress={() => setExportModalVisible(true)}
+                      variant="secondary"
+                      leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
+                      style={styles.headerCta}
+                    />
                   ) : null}
-                  {canManage ? (
-                  <Button
-                    title="Excel"
-                    onPress={() => setExportModalVisible(true)}
-                    variant="secondary"
-                    leftIcon={<Ionicons name="download-outline" size={16} color={colors.primary} />}
-                    style={styles.headerCta}
-                  />
-                  ) : null}
-                  {isSuper ? (
-                  <Button title="Nouveau produit" onPress={() => navigateTo('new')} style={styles.headerCta} />
+                  {canEditProducts ? (
+                    <Button title="Nouveau produit" onPress={() => navigateTo('new')} style={styles.headerCta} />
                   ) : null}
                 </View>
               ) : screen !== 'settings' && !showBack ? (
-                <View style={styles.headerActions}>
-                {showSwitcher ? (
-                  <LocationSwitcher compact locations={openLocations} value={viewLocationID} onChange={changeViewLocation} />
-                ) : null}
                 <Pressable
                   onPress={() => setScreen('settings')}
                   accessibilityRole="button"
@@ -626,7 +634,6 @@ function AppShell() {
                     {(user?.name || '?').trim().charAt(0).toUpperCase()}
                   </Text>
                 </Pressable>
-                </View>
               ) : null
             }
           />
@@ -643,10 +650,10 @@ function AppShell() {
                 refreshing={refreshing}
                 onRefresh={refreshDashboard}
                 userName={user?.name}
-                canManage={isSuper}
+                canManage={canEditProducts}
                 onNavigate={navigateTo}
-                onEditItem={canManage ? openEditItem : undefined}
-                onDeleteItem={isSuper ? deleteItem : undefined}
+                onEditItem={canEditProducts ? openEditItem : undefined}
+                onDeleteItem={isAdmin ? deleteItem : undefined}
               />
             )}
 
@@ -656,21 +663,21 @@ function AppShell() {
                 activeCatStats={activeCatStats}
                 onSelectCategory={(catKey) => setSelectedCategory(catKey)}
                 onAddInCategory={
-                  isSuper
+                  canEditProducts
                     ? (cat) => {
                         navigateTo('new');
                         selectNewCategory(cat);
                       }
                     : undefined
                 }
-                onEditItem={canManage ? openEditItem : undefined}
-                onDeleteItem={isSuper ? deleteItem : undefined}
+                onEditItem={canEditProducts ? openEditItem : undefined}
+                onDeleteItem={isAdmin ? deleteItem : undefined}
                 refreshing={refreshing}
                 onRefresh={refreshDashboard}
               />
             )}
 
-            {screen === 'new' && isSuper && (
+            {screen === 'new' && canEditProducts && (
               <NewItemScreen
                 items={items}
                 newCat={newCat}
@@ -686,15 +693,12 @@ function AppShell() {
                 setNewStock={setNewStock}
                 newReorder={newReorder}
                 setNewReorder={setNewReorder}
-                locations={openLocations}
-                newLocationID={newLocationID}
-                setNewLocationID={setNewLocationID}
                 savingNew={savingNew}
                 onSave={saveNewProduct}
               />
             )}
 
-            {screen === 'pos' && (
+            {screen === 'pos' && canSell && (
               <PosScreen
                 clientName={clientName}
                 setClientName={setClientName}
@@ -704,10 +708,7 @@ function AppShell() {
                 setDiscount={setDiscount}
                 notes={notes}
                 setNotes={setNotes}
-                saleLocations={isSuper && !effectiveView ? openLocations : []}
-                saleLocationID={effectiveSaleLocation}
-                onChangeSaleLocation={changeSaleLocation}
-                items={posItems}
+                items={items}
                 cart={cart}
                 cartTotal={cartTotal}
                 lastInvoice={lastInvoice}
@@ -722,7 +723,7 @@ function AppShell() {
               />
             )}
 
-            {screen === 'history' && (
+            {screen === 'history' && canSell && (
               <HistoryScreen
                 orders={history.orders}
                 query={history.query}
@@ -734,7 +735,6 @@ function AppShell() {
                 onLoadMore={history.loadMore}
                 onOpenInvoice={openHistoricalInvoice}
                 loadingInvoiceId={loadingInvoiceId}
-                showLocation={isSuper && multiLocation && !viewLocationID}
               />
             )}
 
@@ -748,18 +748,21 @@ function AppShell() {
               />
             )}
 
-            {screen === 'accounts' && canManage && (
-              <AccountsScreen token={token} currentUser={user} locations={locations} />
-            )}
+            {screen === 'accounts' && isAdmin && <AccountsScreen token={token} currentUser={user} />}
 
-            {screen === 'locations' && isSuper && (
-              <LocationsScreen token={token} locations={locations} onChanged={loadLocations} />
+            {screen === 'locations' && isAdmin && (
+              <LocationsScreen
+                token={token}
+                locations={locations}
+                onChanged={async () => {
+                  await loadLocations();
+                  await refreshUser();
+                }}
+              />
             )}
           </View>
 
-          {!isDesktop && (
-            <BottomNav activeScreen={screen} onNavigate={navigateTo} hiddenTabs={isSuper ? [] : ['new']} />
-          )}
+          {!isDesktop && <BottomNav activeScreen={screen} onNavigate={navigateTo} hiddenTabs={hiddenTabs} />}
         </KeyboardAvoidingView>
       </View>
 
@@ -768,19 +771,16 @@ function AppShell() {
         item={editingItem}
         isDesktop={isDesktop}
         onClose={() => setEditModalVisible(false)}
-        onSaveInfo={isSuper ? saveEditItem : undefined}
+        onSaveInfo={canEditProducts ? saveEditItem : undefined}
         onAdjustStock={adjustStock}
-        onTransfer={transferStock}
-        locations={openLocations}
-        defaultLocationID={isSuper ? viewLocationID : user?.locationID ?? null}
-        lockSource={!isSuper}
+        lockSource
       />
 
       <ExportModal
         visible={exportModalVisible}
         token={token}
-        locationID={isSuper ? viewLocationID : null}
-        locationName={viewLocationName}
+        locationID={null}
+        locationName={user?.locationName || ''}
         items={items}
         isDesktop={isDesktop}
         onClose={() => setExportModalVisible(false)}

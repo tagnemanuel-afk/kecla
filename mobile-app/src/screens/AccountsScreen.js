@@ -7,19 +7,33 @@ import { spacing, typography, useTheme } from '../theme';
 import { confirmAction, showNotice } from '../utils/confirm';
 import { triggerNotification } from '../utils/feedback';
 
-const EMPTY_FORM = { name: '', email: '', userID: '', password: '', role: 'CAISSIER', locationID: null };
-const ROLE_OPTIONS = [
+// Rôles d'une équipe de dépôt (créés par l'administrateur du dépôt).
+const DEPOT_ROLE_OPTIONS = [
   { key: 'CAISSIER', label: 'Caissier' },
-  { key: 'ADMIN', label: 'Chef de dépôt' },
+  { key: 'MAGASINIER', label: 'Magasinier' },
+  { key: 'ADMIN', label: 'Administrateur' },
+];
+// Comptes créés par le super admin.
+const SUPER_ROLE_OPTIONS = [
+  { key: 'ADMIN', label: 'Administrateur de dépôt' },
   { key: 'SUPER_ADMIN', label: 'Super admin' },
 ];
 const ROLE_HINTS = {
-  CAISSIER: 'Vend et consulte le stock de son dépôt. Ne modifie ni les prix ni le stock.',
-  ADMIN: 'Gère son dépôt : caissiers, entrées et sorties de stock, transferts, export. Ne change pas les prix.',
-  SUPER_ADMIN: 'Accès à tout : tous les dépôts, produits, prix, chefs de dépôt.',
+  CAISSIER: 'Vend à la caisse et consulte l’historique des ventes. Ne modifie ni les produits ni le stock.',
+  MAGASINIER: 'Ajoute les produits et enregistre les entrées et sorties de stock. N’a pas accès à la caisse.',
+  ADMIN: 'Mêmes droits que vous : produits, stock, caisse, export et comptes du dépôt.',
+  SUPER_ADMIN: 'Donne les accès aux administrateurs et voit la liste des dépôts. Ne voit ni le stock ni les ventes.',
 };
-const roleLabel = (role) => ROLE_OPTIONS.find((r) => r.key === role)?.label || 'Caissier';
-const needsLocation = (role) => role !== 'SUPER_ADMIN';
+// Texte affiché au super admin pour un administrateur de dépôt.
+const SUPER_ADMIN_HINT =
+  'Gère son propre dépôt : produits, stock, caisse, export et équipe. À sa première connexion, il crée son dépôt, puis ajoute lui-même ses caissiers et magasiniers.';
+const ROLE_LABELS = {
+  SUPER_ADMIN: 'Super admin',
+  ADMIN: 'Administrateur',
+  MAGASINIER: 'Magasinier',
+  CAISSIER: 'Caissier',
+};
+const roleLabel = (role) => ROLE_LABELS[role] || 'Caissier';
 
 function formatDate(value) {
   if (!value) return 'jamais';
@@ -31,12 +45,11 @@ function formatDate(value) {
  * Gestion des comptes (administrateurs) : liste, création, activation / désactivation,
  * réinitialisation du mot de passe.
  */
-export function AccountsScreen({ token, currentUser, locations = [] }) {
-  // Le super admin choisit rôle et dépôt ; un chef de dépôt ne crée que des caissiers chez lui.
+export function AccountsScreen({ token, currentUser }) {
+  // Super admin : crée les administrateurs. Administrateur : crée l'équipe de son dépôt.
   const isSuper = currentUser?.role === 'SUPER_ADMIN';
-  const openLocations = locations.filter((l) => l.isActive);
-  const locationOptions = openLocations.map((l) => ({ key: l.locationID, label: l.locationName }));
-  const defaultLocation = openLocations[0]?.locationID ?? null;
+  const roleOptions = isSuper ? SUPER_ROLE_OPTIONS : DEPOT_ROLE_OPTIONS;
+  const emptyForm = { name: '', email: '', userID: '', password: '', role: isSuper ? 'ADMIN' : 'CAISSIER' };
   const { colors } = useTheme();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +57,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
   const [error, setError] = useState('');
 
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -52,7 +65,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
   const [resetId, setResetId] = useState(null);
   const [resetPassword, setResetPassword] = useState('');
   const [roleEditId, setRoleEditId] = useState(null);
-  const [roleDraft, setRoleDraft] = useState({ role: 'CAISSIER', locationID: null });
+  const [roleDraft, setRoleDraft] = useState('CAISSIER');
 
   const load = useCallback(async () => {
     setError('');
@@ -82,8 +95,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
       email: form.email.trim(),
       userID: form.userID.trim(),
       password: form.password,
-      role: isSuper ? form.role : 'CAISSIER',
-      locationID: !isSuper ? undefined : needsLocation(form.role) ? form.locationID ?? defaultLocation : undefined,
+      role: form.role,
     };
     if (!payload.name || !payload.email || !payload.userID) {
       setFormError('Nom, email et identifiant sont requis.');
@@ -93,15 +105,11 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
       setFormError('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
-    if (isSuper && needsLocation(payload.role) && !payload.locationID) {
-      setFormError('Choisissez le dépôt de ce compte.');
-      return;
-    }
     setCreating(true);
     try {
       await apiRequest('/api/auth/register', { method: 'POST', token, body: payload });
       triggerNotification('success');
-      setForm(EMPTY_FORM);
+      setForm(emptyForm);
       setShowForm(false);
       showNotice('Compte créé', `${payload.name} peut maintenant se connecter avec l'identifiant « ${payload.userID} ».`);
       load();
@@ -137,8 +145,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
   }
 
   async function saveRole(u) {
-    const body = { role: roleDraft.role };
-    if (needsLocation(roleDraft.role)) body.locationID = roleDraft.locationID ?? defaultLocation;
+    const body = { role: roleDraft };
     setBusyId(u.adminID);
     try {
       const data = await apiRequest(`/api/users/${u.adminID}`, { method: 'PATCH', token, body });
@@ -199,7 +206,9 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
     >
       <View style={styles.topRow}>
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Créez un compte pour chaque personne. Un caissier ne voit que son dépôt.
+          {isSuper
+            ? 'Créez un compte pour chaque administrateur de dépôt. Chaque dépôt est séparé des autres.'
+            : `Créez un compte pour chaque personne de ${currentUser?.locationName || 'votre dépôt'}.`}
         </Text>
         {!showForm && (
           <Button
@@ -238,24 +247,10 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
             secureTextEntry
             autoCapitalize="none"
           />
-          {isSuper ? (
-            <>
-              <ChoiceChips label="Rôle" options={ROLE_OPTIONS} value={form.role} onChange={(v) => updateForm('role', v)} />
-              <Text style={[styles.hint, { color: colors.textMuted }]}>{ROLE_HINTS[form.role]}</Text>
-            </>
-          ) : (
-            <Text style={[styles.hint, { color: colors.textMuted }]}>
-              Le compte sera un caissier de {currentUser?.locationName || 'votre dépôt'}.
-            </Text>
-          )}
-          {isSuper && needsLocation(form.role) && locationOptions.length > 0 ? (
-            <ChoiceChips
-              label="Dépôt"
-              options={locationOptions}
-              value={form.locationID ?? defaultLocation}
-              onChange={(v) => updateForm('locationID', v)}
-            />
-          ) : null}
+          <ChoiceChips label="Rôle" options={roleOptions} value={form.role} onChange={(v) => updateForm('role', v)} />
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
+            {isSuper && form.role === 'ADMIN' ? SUPER_ADMIN_HINT : ROLE_HINTS[form.role]}
+          </Text>
           {formError ? <Text style={[styles.error, { color: colors.danger }]}>{formError}</Text> : null}
           <View style={styles.formActions}>
             <Button
@@ -263,7 +258,7 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
               variant="ghost"
               onPress={() => {
                 setShowForm(false);
-                setForm(EMPTY_FORM);
+                setForm(emptyForm);
                 setFormError('');
               }}
               style={styles.flex}
@@ -297,33 +292,23 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
                 <Text style={[styles.meta, { color: colors.textMuted }]}>Dernière connexion : {formatDate(u.lastLogin)}</Text>
               </View>
               <View style={styles.badges}>
-                <Badge label={roleLabel(u.role)} variant={u.role === 'CAISSIER' ? 'neutral' : 'primary'} />
+                <Badge label={roleLabel(u.role)} variant={u.role === 'ADMIN' || u.role === 'SUPER_ADMIN' ? 'primary' : 'neutral'} />
                 {!u.isActive ? <Badge label="Désactivé" variant="danger" /> : null}
               </View>
             </View>
-            {needsLocation(u.role) && u.locationName ? (
+            {isSuper && u.role === 'ADMIN' ? (
               <View style={styles.locRow}>
                 <Ionicons name="business-outline" size={14} color={colors.textMuted} />
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>{u.locationName}</Text>
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                  {u.locationName || 'N’a pas encore créé son dépôt'}
+                </Text>
               </View>
             ) : null}
 
             {roleEditId === u.adminID ? (
               <View>
-                <ChoiceChips
-                  label="Rôle"
-                  options={ROLE_OPTIONS}
-                  value={roleDraft.role}
-                  onChange={(v) => setRoleDraft((d) => ({ ...d, role: v }))}
-                />
-                {needsLocation(roleDraft.role) && locationOptions.length > 0 ? (
-                  <ChoiceChips
-                    label="Dépôt"
-                    options={locationOptions}
-                    value={roleDraft.locationID ?? defaultLocation}
-                    onChange={(v) => setRoleDraft((d) => ({ ...d, locationID: v }))}
-                  />
-                ) : null}
+                <ChoiceChips label="Rôle" options={DEPOT_ROLE_OPTIONS} value={roleDraft} onChange={setRoleDraft} />
+                <Text style={[styles.hint, { color: colors.textMuted }]}>{ROLE_HINTS[roleDraft]}</Text>
                 <View style={styles.formActions}>
                   <Button title="Annuler" variant="ghost" onPress={() => setRoleEditId(null)} style={styles.flex} />
                   <Button title="Enregistrer" onPress={() => saveRole(u)} loading={busyId === u.adminID} style={styles.flex} />
@@ -360,13 +345,13 @@ export function AccountsScreen({ token, currentUser, locations = [] }) {
               </View>
             ) : (
               <View style={styles.userActions}>
-                {!isMe && isSuper && (
+                {!isMe && !isSuper && (
                   <Button
                     title="Rôle"
                     variant="secondary"
                     onPress={() => {
                       setRoleEditId(u.adminID);
-                      setRoleDraft({ role: u.role, locationID: u.locationID ?? defaultLocation });
+                      setRoleDraft(u.role);
                     }}
                     leftIcon={<Ionicons name="shield-outline" size={15} color={colors.primary} />}
                     style={styles.flex}
