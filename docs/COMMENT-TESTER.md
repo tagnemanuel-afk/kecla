@@ -62,7 +62,19 @@ Si l'application affiche encore l'ancien écran : recharge complètement la page
 2. Change le mot de passe d'un compte → les sessions ouvertes avec l'ancien mot de passe sont déconnectées.
 3. Suspends un dépôt depuis le super admin → toute son équipe est déconnectée.
 
-### g) Affichage
+### g) Écran Stock
+1. Onglet **Stock** : tous les produits, ruptures et stock faible en premier.
+2. Teste la recherche, les filtres par catégorie et « Stock faible » / « Rupture ».
+3. Bouton **↓ Entrée** sur un produit : quantité, motif, aperçu « 26 → 38 », puis « Ajouter ». Le stock doit changer.
+4. Bouton **↑ Sortie** avec une quantité plus grande que le stock → refusé.
+5. Avec le **caissier** : les boutons Entrée / Sortie ne doivent pas apparaître.
+
+### h) Installer l'application
+- **Android (Chrome)** ou **ordinateur (Chrome / Edge)** : sous la connexion (ou dans Réglages), carte « Installer l'application » → **Installer**. L'icône KECLA apparaît et l'app s'ouvre en plein écran.
+- **iPhone (Safari)** : bouton Partager → « Sur l'écran d'accueil ».
+- Coupe le réseau puis ouvre l'app installée : elle doit s'ouvrir (écran de connexion), mais le stock et les ventes demandent internet.
+
+### i) Affichage
 - Bascule **Clair / Sombre / Système** (menu de gauche sur ordinateur, Réglages sur téléphone).
 - Teste sur téléphone et sur ordinateur (fenêtre large et étroite).
 
@@ -89,8 +101,9 @@ npm run test:e2e
 ## 4. Limites connues
 
 - Testé dans le navigateur (format téléphone et ordinateur), **pas encore sur un vrai téléphone Android/iPhone**.
+- Hors ligne : l'app s'ouvre, mais les données (stock, ventes, connexion) ont besoin d'internet.
 - `CORS_ORIGINS` est défini sur Railway : seules les deux adresses Vercel peuvent appeler l'API depuis un navigateur. Une nouvelle adresse (domaine perso, aperçu Vercel) devra y être ajoutée.
 - Sur le web, la session est gardée dans le navigateur ; « Se déconnecter » n'agit que sur l'appareil (session valable 7 jours côté serveur).
-- Écrans pas encore redessinés : stock/produits, historique, comptes, espace super admin. Tests Playwright pas encore écrits.
+- Écrans pas encore redessinés : historique, comptes, espace super admin. Tests Playwright pas encore écrits.
 
 Le détail de l'audit de sécurité est dans [AUDIT-SECURITE.md](AUDIT-SECURITE.md).

@@ -54,6 +54,12 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           active={screen === 'dashboard'}
           onPress={() => onNavigate('dashboard')}
         />
+        <NavItem
+          icon="cube-outline"
+          label="Stock"
+          active={screen === 'category' && selectedCategory === 'all'}
+          onPress={() => onNavigate('category', 'all')}
+        />
 
         {canEditProducts ? (
         <Pressable

@@ -15,3 +15,5 @@ export { ChoiceChips } from './ChoiceChips';
 export { Icon } from './Icon';
 export { Skeleton, SkeletonList } from './Skeleton';
 export { SalesChart } from './SalesChart';
+export { QuickStockModal } from './QuickStockModal';
+export { InstallAppCard } from './InstallAppCard';

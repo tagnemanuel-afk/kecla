@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Button, Card, Input, ThemeSelector } from '../components';
+import { Button, Card, InstallAppCard, Input, ThemeSelector } from '../components';
 import { CAN_EDIT_SERVER_URL } from '../api';
 import { font, radius, spacing, typography, useTheme } from '../theme';
 
@@ -157,6 +157,7 @@ export function AuthScreen({
               <ThemeSelector />
             </View>
           </Card>
+          <InstallAppCard compact style={{ width: '100%', maxWidth: 440, alignSelf: 'center', marginTop: 16 }} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

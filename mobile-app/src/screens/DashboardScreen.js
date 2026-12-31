@@ -46,6 +46,7 @@ export function DashboardScreen({
   onNavigate,
   onEditItem,
   onDeleteItem,
+  onQuickStock,
   userName,
   canManage = true,
 }) {
@@ -298,7 +299,9 @@ export function DashboardScreen({
     <FlatList
       data={sortedItems}
       keyExtractor={(item) => String(item.itemID)}
-      renderItem={({ item }) => <ProductCard item={item} onEdit={onEditItem} onDelete={onDeleteItem} />}
+      renderItem={({ item }) => (
+        <ProductCard item={item} onEdit={onEditItem} onDelete={onDeleteItem} onQuickStock={onQuickStock} showCategory />
+      )}
       ListHeaderComponent={header}
       ListEmptyComponent={
         loading ? (

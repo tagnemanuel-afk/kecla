@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
-import { Card, ThemeSelector } from '../components';
+import { Card, InstallAppCard, ThemeSelector } from '../components';
 import { radius, spacing, typography, useTheme } from '../theme';
 
 function SettingsRow({ icon, label, hint, onPress, danger }) {
@@ -59,6 +59,7 @@ export function SettingsScreen({ user, onExport, onOpenAccounts, onOpenLocations
       <Card>
         <ThemeSelector />
       </Card>
+      <InstallAppCard style={{ marginTop: 12 }} />
 
       {isAdmin ? (
         <>

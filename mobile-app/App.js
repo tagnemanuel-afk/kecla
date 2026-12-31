@@ -22,6 +22,7 @@ import {
   InvoicePreviewModal,
   ScreenHeader,
   Sidebar,
+  QuickStockModal,
 } from './src/components';
 import {
   AccountsScreen,
@@ -43,6 +44,7 @@ import { useSalesHistory } from './src/hooks/useSalesHistory';
 import { parseAmount } from './src/utils/number';
 import { confirmAction, showNotice } from './src/utils/confirm';
 import { triggerNotification } from './src/utils/feedback';
+import { registerServiceWorker } from './src/utils/pwa';
 
 const EMPTY_SUMMARY = { totalItems: 0, totalUnits: 0, totalValue: 0, lowStockItems: 0 };
 
@@ -72,6 +74,8 @@ function allowedScreens(role) {
   if (role === 'MAGASINIER') return new Set([...base, 'new']);
   return new Set([...base, 'pos', 'history']); // caissier
 }
+
+registerServiceWorker();
 
 export default function App() {
   // Polices Inter : en cas d'échec de chargement, l'app s'affiche quand même (police du système).
@@ -106,7 +110,7 @@ function AppShell() {
 
   // Navigation : 'dashboard' | 'category' | 'new' | 'pos' | 'history' | 'settings' | 'accounts'
   const [screen, setScreen] = useState('dashboard');
-  const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0].key);
+  const [selectedCategory, setSelectedCategory] = useState('all');
 
   // Données
   const [loading, setLoading] = useState(false);
@@ -128,6 +132,7 @@ function AppShell() {
   // Modales
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [quickStock, setQuickStock] = useState(null); // { item, operation }
   const [exportModalVisible, setExportModalVisible] = useState(false);
   const [invoicePreviewVisible, setInvoicePreviewVisible] = useState(false);
   const [previewInvoice, setPreviewInvoice] = useState(null);
@@ -361,10 +366,21 @@ function AppShell() {
       loadLocations();
       setEditingItem((prev) => (prev && prev.itemID === itemID ? { ...prev, currentStock: res.newStock } : prev));
       setEditModalVisible(false);
+      return true;
     } catch (err) {
       triggerNotification('error');
       showNotice('Erreur', err.message);
+      return false;
     }
+  }
+
+  function openQuickStock(item, operation) {
+    setQuickStock({ item, operation });
+  }
+
+  async function submitQuickStock(payload) {
+    const ok = await adjustStock(payload);
+    if (ok) setQuickStock(null);
   }
 
   async function deleteItem(itemID) {
@@ -580,12 +596,13 @@ function AppShell() {
 
   // ===== Équipe d'un dépôt =====
   const activeCatStats = categoryStats.find((c) => c.key === selectedCategory) || categoryStats[0];
+  const stockScreenTitle = selectedCategory === 'all' ? 'Stock' : `Stock · ${activeCatStats.label}`;
   const normalizedSearch = search.trim().toLowerCase();
   const filteredItems = items.filter((it) =>
     `${it.itemName} ${it.categoryName || ''}`.toLowerCase().includes(normalizedSearch)
   );
 
-  const screenTitle = screen === 'category' ? activeCatStats.label : SCREEN_TITLES[screen] || 'KECLA';
+  const screenTitle = screen === 'category' ? stockScreenTitle : SCREEN_TITLES[screen] || 'KECLA';
   const showBack = screen === 'accounts' || screen === 'locations';
   const hiddenTabs = [!canEditProducts && 'new', !canSell && 'pos', !canSell && 'history'].filter(Boolean);
 
@@ -676,24 +693,28 @@ function AppShell() {
                 onNavigate={navigateTo}
                 onEditItem={canEditProducts ? openEditItem : undefined}
                 onDeleteItem={isAdmin ? deleteItem : undefined}
+                onQuickStock={canEditProducts ? openQuickStock : undefined}
               />
             )}
 
             {screen === 'category' && (
               <CategoryScreen
                 categoryStats={categoryStats}
-                activeCatStats={activeCatStats}
+                selectedCategory={selectedCategory}
                 onSelectCategory={(catKey) => setSelectedCategory(catKey)}
-                onAddInCategory={
+                items={items}
+                loading={loading}
+                onAddProduct={
                   canEditProducts
                     ? (cat) => {
                         navigateTo('new');
-                        selectNewCategory(cat);
+                        if (cat) selectNewCategory(cat);
                       }
                     : undefined
                 }
                 onEditItem={canEditProducts ? openEditItem : undefined}
                 onDeleteItem={isAdmin ? deleteItem : undefined}
+                onQuickStock={canEditProducts ? openQuickStock : undefined}
                 refreshing={refreshing}
                 onRefresh={refreshDashboard}
               />
@@ -790,6 +811,14 @@ function AppShell() {
           {!isDesktop && <BottomNav activeScreen={screen} onNavigate={navigateTo} hiddenTabs={hiddenTabs} />}
         </KeyboardAvoidingView>
       </View>
+
+      <QuickStockModal
+        visible={Boolean(quickStock)}
+        item={quickStock?.item}
+        initialOperation={quickStock?.operation || 'entry'}
+        onClose={() => setQuickStock(null)}
+        onSubmit={submitQuickStock}
+      />
 
       <EditProductModal
         visible={editModalVisible}
