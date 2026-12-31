@@ -6,7 +6,7 @@ import { radius, spacing, typography, useTheme } from '../theme';
 
 function SettingsRow({ icon, label, hint, onPress, danger }) {
   const { colors } = useTheme();
-  const tint = danger ? colors.danger : colors.primary;
+  const tint = danger ? colors.danger : colors.textSecondary;
   return (
     <Pressable
       onPress={onPress}
@@ -14,7 +14,7 @@ function SettingsRow({ icon, label, hint, onPress, danger }) {
       android_ripple={{ color: colors.ripple }}
       style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressed && { opacity: 0.7 }]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: danger ? colors.dangerSoft : colors.primarySoft }]}>
+      <View style={styles.rowIcon}>
         <Icon name={icon} size={18} color={tint} />
       </View>
       <View style={styles.rowText}>

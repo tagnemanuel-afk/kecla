@@ -150,6 +150,15 @@ export function PosScreen({
         </ScrollView>
       ) : null}
 
+      {!twoColumns && cart.length === 0 && items.length > 0 ? (
+        <View style={styles.hint}>
+          <StepNumber n={1} />
+          <Text style={[styles.hintText, { color: colors.textSecondary }]}>
+            Touchez les boissons vendues pour commencer la facture.
+          </Text>
+        </View>
+      ) : null}
+
       {filtered.length === 0 ? (
         <View style={[styles.emptyBox, { borderColor: colors.border }]}>
           <Icon name="search-outline" size={20} color={colors.textMuted} />
@@ -257,16 +266,16 @@ export function PosScreen({
         <View style={[styles.bar, shadows.lg, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.flex1}>
             <Text style={[styles.barCount, { color: colors.textMuted }]}>
-              {articleCount} {articleCount > 1 ? 'articles' : 'article'}
+              Facture · {articleCount} {articleCount > 1 ? 'articles' : 'article'}
             </Text>
             <Text style={[styles.barTotal, { color: colors.text }]} numberOfLines={1}>
               {fmtFCFA(totalToPay)}
             </Text>
           </View>
           <Button
-            title="Voir le panier"
+            title="Facturer"
             onPress={() => setCartOpen(true)}
-            leftIcon={<Icon name="cart-outline" size={18} color={colors.onPrimary} />}
+            leftIcon={<Icon name="receipt-outline" size={18} color={colors.onPrimary} />}
           />
         </View>
       ) : null}
@@ -279,18 +288,18 @@ export function PosScreen({
       >
         <SafeAreaView style={[styles.flex1, { backgroundColor: colors.surface }]} edges={['top', 'bottom']}>
           <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>Panier</Text>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>Nouvelle facture</Text>
             <Pressable
               onPress={() => setCartOpen(false)}
               accessibilityRole="button"
-              accessibilityLabel="Fermer le panier"
+              accessibilityLabel="Revenir aux boissons"
               style={({ pressed }) => [styles.iconBtn, { backgroundColor: colors.surfaceMuted }, pressed && { opacity: 0.7 }]}
             >
               <Icon name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
-            {cartPanel}
+            {React.cloneElement(cartPanel, { inSheet: true })}
           </ScrollView>
           {footer}
         </SafeAreaView>
@@ -302,7 +311,6 @@ export function PosScreen({
 /** Tuile d'une boisson : un appui l'ajoute au panier. */
 function ProductTile({ item, inCart, width, onPress }) {
   const { colors } = useTheme();
-  const meta = getCategoryMeta(item.categoryName);
   const stock = Number(item.currentStock || 0);
   const out = stock <= 0;
   const low = !out && stock <= Number(item.reorderLevel || 0);
@@ -329,18 +337,15 @@ function ProductTile({ item, inCart, width, onPress }) {
         ]}
       >
         <View style={styles.tileTop}>
-          <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft }]}>
-            <Icon name={meta.iconName || 'cube-outline'} size={18} color={colors.primary} />
-          </View>
+          <Text style={[styles.tileName, styles.flex1, { color: colors.text }]} numberOfLines={2}>
+            {item.itemName}
+          </Text>
           {inCart ? (
             <View style={[styles.inCart, { backgroundColor: colors.primaryAction }]}>
               <Text style={[styles.inCartText, { color: colors.onPrimary }]}>×{inCart}</Text>
             </View>
           ) : null}
         </View>
-        <Text style={[styles.tileName, { color: colors.text }]} numberOfLines={2}>
-          {item.itemName}
-        </Text>
         <Text style={[styles.tileUnit, { color: colors.textMuted }]} numberOfLines={1}>
           {item.unit}
         </Text>
@@ -384,19 +389,20 @@ function CartPanel({
   onSubmitInvoice,
   lastInvoice,
   onOpenInvoice,
+  inSheet = false,
 }) {
   const { colors } = useTheme();
   // Options repliées par défaut : la plupart des ventes n'en ont pas besoin.
-  const [showMore, setShowMore] = useState(Boolean(clientPhone || discount || notes));
+  const [showMore, setShowMore] = useState(Boolean(discount || notes));
   const wasEmpty = useRef(cart.length === 0);
   useEffect(() => {
     // Nouvelle vente : on replie de nouveau les options.
     if (cart.length === 0) wasEmpty.current = true;
     else if (wasEmpty.current) {
       wasEmpty.current = false;
-      if (!clientPhone && !discount && !notes) setShowMore(false);
+      if (!discount && !notes) setShowMore(false);
     }
-  }, [cart.length, clientPhone, discount, notes]);
+  }, [cart.length, discount, notes]);
 
   const discountError =
     discountInvalid && discount.trim()
@@ -408,10 +414,13 @@ function CartPanel({
   return (
     <View>
       <View style={styles.cartHeader}>
-        <Text style={[styles.cartTitle, { color: colors.text }]}>Vente en cours</Text>
+        {/* Dans la feuille du téléphone, le titre est déjà en haut. */}
+        {inSheet ? null : <Text style={[styles.cartTitle, { color: colors.text }]}>Nouvelle facture</Text>}
         {cart.length > 0 ? (
           <>
-            <Badge label={`${articleCount} ${articleCount > 1 ? 'articles' : 'article'}`} variant="primary" />
+            <Text style={[styles.cartCount, { color: colors.textMuted }]}>
+              {articleCount} {articleCount > 1 ? 'articles' : 'article'}
+            </Text>
             <View style={styles.flex1} />
             {onClearCart ? (
               <Pressable
@@ -428,10 +437,12 @@ function CartPanel({
         ) : null}
       </View>
 
+      <StepTitle n={1} title="Boissons" done={cart.length > 0} />
       {cart.length === 0 ? (
-        <View style={[styles.emptyCart, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
-          <Icon name="cart-outline" size={22} color={colors.textMuted} />
-          <Text style={[styles.emptyText, { color: colors.textMuted }]}>Touchez une boisson pour l’ajouter.</Text>
+        <View style={[styles.emptyCart, { borderColor: colors.border }]}>
+          <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+            Touchez les boissons vendues dans la liste. Elles s’ajoutent ici.
+          </Text>
         </View>
       ) : (
         <View style={[styles.lines, { borderColor: colors.border }]}>
@@ -476,14 +487,25 @@ function CartPanel({
         </View>
       )}
 
+      <StepTitle n={2} title="Client" style={styles.stepGap} />
       <Input
-        label="Client"
-        placeholder="Client comptoir"
+        label="Nom du client"
+        placeholder="Ex : Bar Le Carrefour"
         value={clientName}
         onChangeText={setClientName}
-        helperText={clientName.trim() ? undefined : 'Laissez vide pour un client de passage.'}
-        containerStyle={styles.fieldTop}
+        helperText={clientName.trim() ? undefined : 'Facultatif. Vide = « Client comptoir ».'}
+        autoCapitalize="words"
       />
+      {setClientPhone ? (
+        <Input
+          label="Téléphone du client"
+          placeholder="Ex : 6 90 00 00 00"
+          value={clientPhone}
+          onChangeText={setClientPhone}
+          keyboardType="phone-pad"
+          helperText="Facultatif. Sert à envoyer la facture par WhatsApp."
+        />
+      ) : null}
 
       <Pressable
         onPress={() => setShowMore((v) => !v)}
@@ -493,21 +515,12 @@ function CartPanel({
       >
         <Icon name={showMore ? 'remove' : 'add'} size={16} color={colors.primary} />
         <Text style={[styles.linkText, { color: colors.primary }]}>
-          {showMore ? 'Masquer les options' : 'Téléphone, remise, note'}
+          {showMore ? 'Masquer la remise et la note' : 'Ajouter une remise ou une note'}
         </Text>
       </Pressable>
 
       {showMore ? (
         <View>
-          {setClientPhone ? (
-            <Input
-              label="Téléphone (facultatif)"
-              placeholder="Ex : 6 90 00 00 00"
-              value={clientPhone}
-              onChangeText={setClientPhone}
-              keyboardType="phone-pad"
-            />
-          ) : null}
           {setDiscount ? (
             <Input
               label="Remise en FCFA"
@@ -556,7 +569,7 @@ function CartFooter({
     <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>
       {setPaymentMethod ? (
         <View style={styles.paySection}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Paiement</Text>
+          <StepTitle n={3} title="Paiement" compact />
           <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
             {PAYMENT_METHODS.map((m) => {
               const active = paymentMethod === m.key;
@@ -598,13 +611,43 @@ function CartFooter({
       </View>
 
       <Button
-        title={cart.length ? `Encaisser ${fmtFCFA(totalToPay)}` : 'Encaisser'}
+        title={cart.length ? `Valider la facture · ${fmtFCFA(totalToPay)}` : 'Valider la facture'}
         onPress={onSubmitInvoice}
         disabled={!canSubmit}
         loading={submittingInvoice}
         size="lg"
         style={styles.submit}
       />
+    </View>
+  );
+}
+
+/** Numéro d'étape : la facture se fait dans cet ordre (boissons, client, paiement). */
+function StepNumber({ n, done }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[styles.stepNum, { backgroundColor: done ? colors.successSoft : colors.primarySoft }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      {done ? (
+        <Icon name="checkmark" size={13} color={colors.success} />
+      ) : (
+        <Text style={[styles.stepNumText, { color: colors.primary }]}>{n}</Text>
+      )}
+    </View>
+  );
+}
+
+function StepTitle({ n, title, done, compact, style }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.stepTitle, compact && styles.stepTitleCompact, style]} accessibilityRole="header">
+      <StepNumber n={n} done={done} />
+      <Text style={[styles.stepTitleText, { color: colors.text }]}>
+        {title}
+      </Text>
     </View>
   );
 }
@@ -688,18 +731,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: { ...typography.caption, ...font('600'), fontSize: 13 },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  hintText: { ...typography.bodySmall, flex: 1 },
+  stepTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  stepTitleCompact: { marginBottom: spacing.xs },
+  stepGap: { marginTop: spacing.xl },
+  stepNum: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  stepNumText: { fontSize: 12, lineHeight: 14, ...font('700') },
+  stepTitleText: { ...typography.callout, ...font('600') },
+  cartCount: { ...typography.caption, ...typography.tabular },
 
   // Grille de produits
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -spacing.xs },
   tileWrap: { padding: spacing.xs },
   tile: {
-    minHeight: 132,
+    minHeight: 112,
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: spacing.md,
   },
-  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: spacing.sm },
-  tileIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
   inCart: { minWidth: 32, height: 24, paddingHorizontal: 8, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   inCartText: { ...typography.caption, ...font('700'), ...typography.tabular },
   tileName: { ...typography.callout, lineHeight: 18 },
@@ -761,9 +812,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     borderRadius: radius.md,
-    paddingVertical: spacing['2xl'],
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
-    gap: spacing.sm,
   },
   lines: { borderWidth: 1, borderRadius: radius.md },
   line: { padding: spacing.md, gap: spacing.sm },

@@ -50,7 +50,7 @@ function applySheetFormatting(ws, headers, rows, currencyColIndices = []) {
 function makeSheet(title, filterSummary, headers, rows, currencyColIndices = []) {
   const exportStamp = `Exporté le ${fmtDateTime(new Date())} | ${filterSummary}`;
   const aoa = [
-    [`KECLA SARL — ${title}`],
+    [`KECLA SARL : ${title}`],
     [exportStamp],
     [],
     headers,

@@ -47,7 +47,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
       </View>
 
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.sideSection, { color: colors.sidebarMuted }]}>MENU</Text>
+        <Text style={[styles.sideSection, { color: colors.sidebarMuted }]}>Menu</Text>
         <NavItem
           icon="grid-outline"
           label="Accueil"
@@ -100,7 +100,7 @@ export function Sidebar({ screen, selectedCategory, categoryStats, user, onNavig
           <NavItem icon="people-outline" label="Comptes" active={screen === 'accounts'} onPress={onOpenAccounts} />
         ) : null}
 
-        <Text style={[styles.sideSection, { marginTop: 18, color: colors.sidebarMuted }]}>STOCK PAR CATÉGORIE</Text>
+        <Text style={[styles.sideSection, { marginTop: 18, color: colors.sidebarMuted }]}>Stock par catégorie</Text>
         {categoryStats.map((cat) => {
           const active = screen === 'category' && selectedCategory === cat.key;
           return (
@@ -183,9 +183,8 @@ const styles = StyleSheet.create({
   sidebarTitle: { fontSize: 16, ...font('700') },
   sidebarSub: { fontSize: 11 },
   sideSection: {
-    fontSize: 10,
-    ...font('700'),
-    letterSpacing: 1,
+    fontSize: 12,
+    ...font('600'),
     marginBottom: 6,
     paddingHorizontal: spacing.sm,
   },

@@ -59,24 +59,10 @@ function TableRow({ item, onEdit, onDelete, onQuickStock, first }) {
       <Icon name={icon} size={17} color={danger ? colors.danger : colors.textSecondary} />
     </Pressable>
   );
+  // La ligne n'est pas un bouton : elle contient déjà ses propres boutons (dont « Modifier »).
   return (
-    <Pressable
-      onPress={onEdit ? () => onEdit(item) : undefined}
-      disabled={!onEdit}
-      accessibilityRole={onEdit ? 'button' : undefined}
-      accessibilityLabel={`${item.itemName}, ${stock} en stock, ${status.label}`}
-      style={({ hovered }) => [
-        styles.tRow,
-        { borderTopColor: colors.border },
-        first && { borderTopWidth: 0 },
-        hovered && onEdit && { backgroundColor: colors.surfaceMuted },
-        onEdit && { cursor: 'pointer' },
-      ]}
-    >
+    <View style={[styles.tRow, { borderTopColor: colors.border }, first && { borderTopWidth: 0 }]}>
       <View style={[styles.tCell, styles.cProduct]}>
-        <View style={[styles.tIcon, { backgroundColor: colors.primarySoft }]}>
-          <Icon name={meta.iconName || 'cube-outline'} size={16} color={colors.primary} />
-        </View>
         <View style={styles.flex1}>
           <Text style={[styles.tName, { color: colors.text }]} numberOfLines={1}>
             {item.itemName}
@@ -102,7 +88,7 @@ function TableRow({ item, onEdit, onDelete, onQuickStock, first }) {
         {onEdit ? action('create', `Modifier ${item.itemName}`, () => onEdit(item)) : null}
         {onDelete ? action('trash-outline', `Retirer ${item.itemName}`, () => onDelete(item.itemID), true) : null}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -350,7 +336,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     marginBottom: -spacing.md,
   },
-  tHeadText: { ...typography.caption, ...font('600'), textTransform: 'uppercase', letterSpacing: 0.4, fontSize: 11 },
+  tHeadText: { ...typography.caption, ...font('600'), fontSize: 12 },
   tBodyCell: { borderLeftWidth: 1, borderRightWidth: 1 },
   tLast: { borderBottomWidth: 1, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg, overflow: 'hidden' },
   tRow: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: spacing.lg, borderTopWidth: 1 },
