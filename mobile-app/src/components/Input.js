@@ -104,6 +104,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // Sans minWidth: 0, un champ web garde sa largeur naturelle et déborde des petits cadres.
+    minWidth: 0,
+    width: '100%',
     minHeight: 44,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

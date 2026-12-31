@@ -133,7 +133,41 @@ function parseItemRequest(body = {}) {
     initialStock,
     categoryName: cleanString(body.categoryName, 100),
     description: cleanString(body.description, 1000),
+    catalogKey: parseCatalogKey(body.catalogKey),
+    // Prix proposé à l'écran quand le catalogue n'a pas encore de prix fixé (sert à savoir
+    // si le dépôt a choisi son propre prix).
+    suggestedPrice:
+      Number.isFinite(Number(body.suggestedPrice)) && Number(body.suggestedPrice) > 0
+        ? Number(body.suggestedPrice)
+        : null,
   };
+}
+
+/** Clé d'un article du catalogue (ex. « castel-lager:65cl:casier-12 ») ; null si absente. */
+function parseCatalogKey(value) {
+  if (value == null || value === '') return null;
+  const key = String(value).trim().toLowerCase();
+  if (key.length > 120 || !/^[a-z0-9][a-z0-9:,.\-]*$/.test(key)) {
+    throw new HttpError(400, 'Article du catalogue invalide.');
+  }
+  return key;
+}
+
+/** Liste de prix du catalogue envoyée par le super admin : [{ key, price }]. */
+function parseCataloguePrices(body = {}) {
+  const list = Array.isArray(body.prices) ? body.prices : null;
+  if (!list || list.length === 0 || list.length > 500) {
+    throw new HttpError(400, 'Liste de prix invalide.');
+  }
+  return list.map((p) => {
+    const key = parseCatalogKey(p?.key);
+    const price = Number(p?.price);
+    if (!key) throw new HttpError(400, 'Article du catalogue manquant.');
+    if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) {
+      throw new HttpError(400, 'Chaque prix doit être un nombre positif.');
+    }
+    return { key, price: Math.round(price) };
+  });
 }
 
 /**
@@ -180,6 +214,8 @@ module.exports = {
   parseSaleRequest,
   parseAdjustRequest,
   parseItemRequest,
+  parseCatalogKey,
+  parseCataloguePrices,
   classifyMovement,
   allocateExit,
 };

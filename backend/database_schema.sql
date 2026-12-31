@@ -64,6 +64,9 @@ CREATE TABLE Item (
     isActive BOOLEAN DEFAULT TRUE,
     createdDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     locationID INT NULL, -- dépôt propriétaire du produit
+    catalogKey VARCHAR(120) NULL, -- article du catalogue d'origine (prix par défaut du super admin)
+    priceIsCustom BOOLEAN NOT NULL DEFAULT FALSE, -- le dépôt a fixé son propre prix
+    INDEX idx_item_catalog (catalogKey),
     FOREIGN KEY (categoryID) REFERENCES Category(categoryID) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
@@ -353,6 +356,14 @@ CREATE INDEX idx_item_location ON Item(locationID);
 CREATE INDEX idx_customer_location ON Customer(locationID);
 
 -- Journal des actions sensibles (connexions, comptes, dépôts, produits, stock, ventes).
+-- Prix par défaut du catalogue, fixés par le super admin
+CREATE TABLE CataloguePrice (
+    catalogKey VARCHAR(120) PRIMARY KEY,
+    price DECIMAL(10,2) NOT NULL,
+    updatedBy VARCHAR(100) NULL,
+    updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 CREATE TABLE AuditLog (
     auditID BIGINT AUTO_INCREMENT PRIMARY KEY,
     createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,

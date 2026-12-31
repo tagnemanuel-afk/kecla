@@ -6,6 +6,8 @@ const {
   parseSaleRequest,
   parseAdjustRequest,
   parseItemRequest,
+  parseCatalogKey,
+  parseCataloguePrices,
   classifyMovement,
   allocateExit,
 } = require('../lib/validation');
@@ -109,4 +111,19 @@ test('parseSaleRequest : moyen de paiement (espèces par défaut, liste fermée)
   assert.equal(parseSaleRequest({ ...base, paymentMethod: 'ORANGE_MONEY' }).paymentMethod, 'ORANGE_MONEY');
   assert.equal(parseSaleRequest({ ...base, paymentMethod: 'MTN_MOMO' }).paymentMethod, 'MTN_MOMO');
   assert.throws(() => parseSaleRequest({ ...base, paymentMethod: 'BITCOIN' }), HttpError);
+});
+
+test('parseCatalogKey : clé du catalogue', () => {
+  assert.equal(parseCatalogKey('Castel-Lager:65cl:Casier-12'), 'castel-lager:65cl:casier-12');
+  assert.equal(parseCatalogKey(''), null);
+  assert.throws(() => parseCatalogKey("x'; DROP TABLE Item;--"), /invalide/);
+});
+
+test('parseCataloguePrices : prix positifs seulement', () => {
+  assert.deepEqual(parseCataloguePrices({ prices: [{ key: 'castel-lager:65cl:casier-12', price: '9000' }] }), [
+    { key: 'castel-lager:65cl:casier-12', price: 9000 },
+  ]);
+  assert.throws(() => parseCataloguePrices({ prices: [] }), /invalide/);
+  assert.throws(() => parseCataloguePrices({ prices: [{ key: 'a:1:b', price: 0 }] }), /positif/);
+  assert.throws(() => parseCataloguePrices({ prices: [{ key: 'a:1:b', price: -5 }] }), /positif/);
 });

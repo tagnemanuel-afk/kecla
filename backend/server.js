@@ -14,6 +14,7 @@ const {
   parseSaleRequest,
   parseAdjustRequest,
   parseItemRequest,
+  parseCataloguePrices,
   classifyMovement,
   allocateExit,
 } = require('./lib/validation');
@@ -585,9 +586,11 @@ app.get(
     const [items] = await pool.query(
       `
       SELECT i.itemID, i.categoryID, c.categoryName, i.itemName, i.description, i.barcode,
-             i.unitPrice, i.unit, i.reorderLevel, COALESCE(SUM(s.quantity), 0) AS currentStock
+             i.unitPrice, i.unit, i.reorderLevel, i.catalogKey, i.priceIsCustom, cp.price AS catalogPrice,
+             COALESCE(SUM(s.quantity), 0) AS currentStock
       FROM Item i
       LEFT JOIN Category c ON i.categoryID = c.categoryID
+      LEFT JOIN CataloguePrice cp ON cp.catalogKey = i.catalogKey
       LEFT JOIN Stock s ON i.itemID = s.itemID AND s.locationID = ?
       WHERE i.isActive = TRUE AND i.locationID = ?
       GROUP BY i.itemID
@@ -595,7 +598,11 @@ app.get(
     `,
       [locationID, locationID]
     );
-    for (const it of items) it.currentStock = Number(it.currentStock || 0);
+    for (const it of items) {
+      it.currentStock = Number(it.currentStock || 0);
+      it.priceIsCustom = Boolean(it.priceIsCustom);
+      it.catalogPrice = it.catalogPrice == null ? null : Number(it.catalogPrice);
+    }
     const totalItems = items.length;
     const totalUnits = items.reduce((sum, it) => sum + Number(it.currentStock || 0), 0);
     const totalValue = items.reduce((sum, it) => sum + Number(it.currentStock || 0) * Number(it.unitPrice || 0), 0);
@@ -672,6 +679,57 @@ app.post(
   })
 );
 
+// ==================== PRIX DU CATALOGUE ====================
+async function catalogPriceOf(conn, catalogKey) {
+  if (!catalogKey) return null;
+  const [rows] = await conn.query('SELECT price FROM CataloguePrice WHERE catalogKey = ?', [catalogKey]);
+  return rows.length ? Number(rows[0].price) : null;
+}
+
+// Tout compte connecté lit les prix par défaut (l'ajout d'un produit les propose).
+app.get(
+  '/api/catalogue/prices',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const [rows] = await pool.query('SELECT catalogKey, price, updatedAt FROM CataloguePrice');
+    const prices = {};
+    for (const r of rows) prices[r.catalogKey] = Number(r.price);
+    res.json({ success: true, prices });
+  })
+);
+
+// Le super admin fixe les prix par défaut. Les produits des dépôts qui suivent le catalogue
+// (pas de prix propre au dépôt) prennent le nouveau prix ; les autres gardent le leur.
+app.put(
+  '/api/catalogue/prices',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    if (!isSuper(req.user)) throw new HttpError(403, 'Seul le super admin fixe les prix du catalogue.');
+    const prices = parseCataloguePrices(req.body);
+    const updatedItems = await withTransaction(async (conn) => {
+      let count = 0;
+      for (const { key, price } of prices) {
+        await conn.query(
+          `INSERT INTO CataloguePrice (catalogKey, price, updatedBy) VALUES (?, ?, ?)
+           ON DUPLICATE KEY UPDATE price = VALUES(price), updatedBy = VALUES(updatedBy)`,
+          [key, price, actorName(req)]
+        );
+        const [r] = await conn.query(
+          'UPDATE Item SET unitPrice = ? WHERE catalogKey = ? AND priceIsCustom = FALSE AND isActive = TRUE AND unitPrice <> ?',
+          [price, key, price]
+        );
+        count += r.affectedRows;
+      }
+      await audit(conn, req, 'catalogue.prix', {
+        targetType: 'catalogue',
+        details: { prices: prices.slice(0, 50), updatedItems: count },
+      });
+      return count;
+    });
+    res.json({ success: true, saved: prices.length, updatedItems });
+  })
+);
+
 app.post(
   '/api/items',
   authMiddleware,
@@ -687,9 +745,12 @@ app.post(
       if (dupes.length > 0) throw new HttpError(409, `${data.itemName} (${data.unit}) existe déjà.`);
 
       const categoryID = await findOrCreateCategory(conn, data.categoryName);
+      const catalogPrice = await catalogPriceOf(conn, data.catalogKey);
+      const reference = data.catalogKey ? (catalogPrice ?? data.suggestedPrice) : null;
+      const priceIsCustom = reference != null && Number(data.unitPrice) !== reference;
       const [itemRes] = await conn.query(
-        'INSERT INTO Item (categoryID, itemName, description, unitPrice, unit, reorderLevel, isActive, locationID) VALUES (?, ?, ?, ?, ?, ?, TRUE, ?)',
-        [categoryID, data.itemName, data.description, data.unitPrice, data.unit, data.reorderLevel, locationID]
+        'INSERT INTO Item (categoryID, itemName, description, unitPrice, unit, reorderLevel, isActive, locationID, catalogKey, priceIsCustom) VALUES (?, ?, ?, ?, ?, ?, TRUE, ?, ?, ?)',
+        [categoryID, data.itemName, data.description, data.unitPrice, data.unit, data.reorderLevel, locationID, data.catalogKey, priceIsCustom]
       );
       const created = await createBatchAndStock(conn, itemRes.insertId, locationID, data.initialStock, data.unitPrice);
       if (data.initialStock > 0) {
@@ -725,10 +786,13 @@ app.put(
 
     await withTransaction(async (conn) => {
       const [found] = await conn.query(
-        'SELECT itemID FROM Item WHERE itemID = ? AND locationID = ? AND isActive = TRUE FOR UPDATE',
+        'SELECT itemID, catalogKey FROM Item WHERE itemID = ? AND locationID = ? AND isActive = TRUE FOR UPDATE',
         [id, depotOf(req)]
       );
       if (found.length === 0) throw new HttpError(404, 'Produit introuvable.');
+      // Le lien au catalogue ne change pas ; le prix est « propre au dépôt » s'il diffère du catalogue.
+      const catalogPrice = await catalogPriceOf(conn, found[0].catalogKey);
+      const priceIsCustom = catalogPrice != null && Number(data.unitPrice) !== catalogPrice;
 
       const [dupes] = await conn.query(
         'SELECT itemID FROM Item WHERE isActive = TRUE AND locationID = ? AND itemID <> ? AND LOWER(itemName) = LOWER(?) AND LOWER(unit) = LOWER(?)',
@@ -736,8 +800,8 @@ app.put(
       );
       if (dupes.length > 0) throw new HttpError(409, `${data.itemName} (${data.unit}) existe déjà.`);
 
-      const fields = ['itemName = ?', 'unitPrice = ?', 'unit = ?', 'reorderLevel = ?', 'description = ?'];
-      const params = [data.itemName, data.unitPrice, data.unit, data.reorderLevel, data.description];
+      const fields = ['itemName = ?', 'unitPrice = ?', 'unit = ?', 'reorderLevel = ?', 'description = ?', 'priceIsCustom = ?'];
+      const params = [data.itemName, data.unitPrice, data.unit, data.reorderLevel, data.description, priceIsCustom];
       if (data.categoryName) {
         fields.unshift('categoryID = ?');
         params.unshift(await findOrCreateCategory(conn, data.categoryName));
@@ -852,13 +916,19 @@ app.get(
   authMiddleware,
   requireDepot('ADMIN', 'CAISSIER'),
   asyncHandler(async (req, res) => {
-    // Pagination : ?limit=50&offset=0 ; recherche : ?q=nom client ou numéro (FAC-12, 12).
+    // Pagination : ?limit=50&offset=0 ; recherche : ?q=nom client ou numéro (FAC-12, 12) ;
+    // période : ?period=today|7d|30d (jours à l'heure du Cameroun).
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    const periodDays = { today: 1, '7d': 7, '30d': 30 }[req.query.period];
 
     const where = ['so.locationID = ?'];
     const params = [depotOf(req)];
+    if (periodDays) {
+      where.push(`DATE(${LOCAL_ORDER_DATE}) > DATE_SUB(${LOCAL_TODAY}, INTERVAL ? DAY)`);
+      params.push(periodDays);
+    }
     if (q) {
       const num = q.replace(/^fac-?/i, '');
       if (/^\d+$/.test(num)) {
@@ -887,7 +957,18 @@ app.get(
       [...params, limit + 1, offset]
     );
     const hasMore = orders.length > limit;
-    res.json({ success: true, orders: orders.slice(0, limit), hasMore });
+    // Total de toute la sélection (pas seulement de la page chargée), envoyé avec la première page.
+    let summary;
+    if (offset === 0) {
+      const [[row]] = await pool.query(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(so.totalAmount), 0) AS total
+         FROM SalesOrder so JOIN Customer c ON so.customerID = c.customerID
+         WHERE ${where.join(' AND ')}`,
+        params
+      );
+      summary = { count: Number(row.count), total: Number(row.total) };
+    }
+    res.json({ success: true, orders: orders.slice(0, limit), hasMore, summary });
   })
 );
 

@@ -107,3 +107,12 @@ npm run test:e2e
 - Écrans pas encore redessinés : historique, comptes, espace super admin. Tests Playwright pas encore écrits.
 
 Le détail de l'audit de sécurité est dans [AUDIT-SECURITE.md](AUDIT-SECURITE.md).
+
+## Prix du catalogue (super admin)
+
+1. Connecté en super admin, ouvrir l'onglet **Prix**.
+2. Changer le prix d'un casier (ex. Castel Beer 65cl), puis **Enregistrer**.
+3. Dans un dépôt, les produits venus du catalogue qui n'ont pas de prix propre prennent ce prix tout de suite.
+4. Côté administrateur : **Ajouter** > Bières ne propose que des casiers (65 cl, 60 cl, 50 cl). Le prix est rempli avec celui du catalogue.
+5. Un administrateur peut changer le prix dans la fiche du produit : il devient « prix propre au dépôt » et ne suit plus le catalogue. Le bouton « Revenir au prix du catalogue » le remet.
+6. Les prix de départ (9 000 FCFA le casier de 65 cl, etc.) sont indicatifs : à vérifier et fixer par le super admin.
