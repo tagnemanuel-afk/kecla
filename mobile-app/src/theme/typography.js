@@ -35,5 +35,5 @@ export const typography = {
   bodySmall: { fontSize: 13, lineHeight: 19, ...font('400') },
   callout: { fontSize: 13.5, lineHeight: 19, ...font('600') },
   caption: { fontSize: 12.5, lineHeight: 17, ...font('500') },
-  overline: { fontSize: 11, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase', ...font('600') },
+  overline: { fontSize: 13, lineHeight: 18, ...font('600') },
 };

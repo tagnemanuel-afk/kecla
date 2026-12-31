@@ -38,7 +38,7 @@ const roleLabel = (role) => ROLE_LABELS[role] || 'Caissier';
 function formatDate(value) {
   if (!value) return 'jamais';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  return Number.isNaN(d.getTime()) ? 'Date inconnue' : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 /**
@@ -278,8 +278,8 @@ export function AccountsScreen({ token, currentUser }) {
         return (
           <Card key={u.adminID} style={[styles.userCard, !u.isActive && { opacity: 0.7 }]}>
             <View style={styles.userTop}>
-              <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-                <Icon name="person-outline" size={18} color={colors.primary} />
+              <View style={[styles.avatar, { backgroundColor: colors.surfaceMuted }]}>
+                <Icon name="person-outline" size={18} color={colors.textSecondary} />
               </View>
               <View style={styles.userInfo}>
                 <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>

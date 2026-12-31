@@ -63,7 +63,7 @@ export async function apiRequest(path, { method = 'GET', body, token, headers: e
 
   if (!data) {
     if (res.status === 404) {
-      throw new ApiError(`Endpoint introuvable (${path} — HTTP 404). Vérifiez que le backend est à jour.`, 404);
+      throw new ApiError(`Endpoint introuvable (${path}, HTTP 404). Vérifiez que le backend est à jour.`, 404);
     }
     throw new ApiError(`Réponse serveur non-JSON (HTTP ${res.status}). Vérifiez l'URL du serveur.`, res.status);
   }

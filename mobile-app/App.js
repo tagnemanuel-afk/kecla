@@ -466,7 +466,8 @@ function AppShell() {
       }
 
       setLastInvoice(fullInvoice);
-      setPreviewInvoice(fullInvoice);
+      // justCreated : la facture s'ouvre en « Vente enregistrée », avec le bouton « Nouvelle vente ».
+      setPreviewInvoice({ ...fullInvoice, phone: fullInvoice.phone || clientPhone.trim(), justCreated: true });
       setInvoicePreviewVisible(true);
       clearCart();
       setClientName('');

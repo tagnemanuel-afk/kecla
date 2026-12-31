@@ -262,8 +262,8 @@ export function DashboardScreen({
               onPress={() => onNavigate('category', cat.key)}
               style={[styles.catCard, isMobile && styles.catCardMobile]}
             >
-              <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                <Icon name={cat.iconName || 'cube-outline'} size={18} color={colors.primary} />
+              <View style={[styles.catIconWrap, { backgroundColor: colors.surfaceMuted }]}>
+                <Icon name={cat.iconName || 'cube-outline'} size={18} color={colors.textSecondary} />
               </View>
               <View style={styles.catText}>
                 <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>

@@ -108,6 +108,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     ...typography.body,
+    // 16 px minimum sur le web : en dessous, Safari (iPhone) et certains Android zooment
+    // sur le champ pendant la saisie et la page reste agrandie ensuite.
+    ...(Platform.OS === 'web' ? { fontSize: 16, lineHeight: 22 } : null),
   },
   eye: {
     width: 44,

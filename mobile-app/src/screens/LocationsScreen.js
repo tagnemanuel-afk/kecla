@@ -8,9 +8,9 @@ import { confirmAction, showNotice } from '../utils/confirm';
 import { triggerNotification } from '../utils/feedback';
 
 function formatDate(value) {
-  if (!value) return '—';
+  if (!value) return 'Date inconnue';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR');
+  return Number.isNaN(d.getTime()) ? 'Date inconnue' : d.toLocaleDateString('fr-FR');
 }
 
 export const EMPTY_LOCATION = { locationName: '', address: '', phone: '' };
@@ -148,8 +148,8 @@ export function LocationsScreen({ token, locations, onChanged, isSuper }) {
           ) : (
             <>
               <View style={styles.locTop}>
-                <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-                  <Icon name="business-outline" size={20} color={colors.primary} />
+                <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
+                  <Icon name="business-outline" size={20} color={colors.textSecondary} />
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.locName, { color: colors.text }]} numberOfLines={1}>
@@ -166,7 +166,7 @@ export function LocationsScreen({ token, locations, onChanged, isSuper }) {
               {isSuper ? (
                 <View style={styles.details}>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                    Administrateur : {loc.admins?.length ? loc.admins.map((a) => a.name).join(', ') : '—'}
+                    Administrateur : {loc.admins?.length ? loc.admins.map((a) => a.name).join(', ') : 'aucun'}
                   </Text>
                   <Text style={[styles.meta, { color: colors.textSecondary }]}>
                     {loc.staffCount} {loc.staffCount > 1 ? 'comptes actifs' : 'compte actif'} • créé le {formatDate(loc.createdDate)}

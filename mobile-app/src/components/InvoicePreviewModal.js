@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -19,8 +20,34 @@ import { triggerNotification } from '../utils/feedback';
 import { Badge } from './Badge';
 import { Button } from './Button';
 
+/** Numéro WhatsApp au format international (Cameroun par défaut : 237 + 9 chiffres). */
+function whatsappNumber(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 9) return `237${digits}`;
+  if (digits.startsWith('00')) return digits.slice(2);
+  return digits.length >= 10 ? digits : '';
+}
+
+/** Texte de la facture envoyé par WhatsApp (lisible sans pièce jointe). */
+function whatsappText(invoice, items, totalAmount, discount, payLabel) {
+  const lines = [
+    `Facture FAC-${invoice.salesOrderID}${invoice.locationName ? ` · ${invoice.locationName}` : ''}`,
+    ...items.map((it) => {
+      const qty = Number(it.quantity || 0);
+      const total = Number(it.totalPrice ?? qty * Number(it.unitPrice || 0));
+      return `${qty} x ${it.itemName} : ${fmtFCFA(total)}`;
+    }),
+    discount > 0 ? `Remise : ${fmtFCFA(discount)}` : null,
+    `Total : ${fmtFCFA(totalAmount)}`,
+    payLabel ? `Payée (${payLabel})` : 'Payée',
+    'Merci pour votre confiance.',
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
 /**
- * Aperçu de la facture (imprimer, télécharger, partager).
+ * Facture : affichée juste après une vente (« Vente enregistrée ») ou depuis l'historique.
+ * Actions : imprimer, envoyer par WhatsApp, télécharger le PDF (téléphone), nouvelle vente.
  */
 export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
   const { colors } = useTheme();
@@ -70,6 +97,15 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
     }
   };
 
+  const customerPhone = invoice.phone || invoice.customerPhone || '';
+  const handleWhatsApp = () => {
+    const num = whatsappNumber(customerPhone);
+    const text = encodeURIComponent(whatsappText(invoice, items, totalAmount, discount, payLabel));
+    Linking.openURL(`https://wa.me/${num}?text=${text}`).catch(() =>
+      setPdfError('WhatsApp n’a pas pu être ouvert sur cet appareil.')
+    );
+  };
+
   const handleShare = async () => {
     if (busy) return;
     setPdfError('');
@@ -107,13 +143,19 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
           ]}
         >
           <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.topTitle, { color: colors.text }]}>
-              Aperçu Facture #FAC-{invoice.salesOrderID}
-            </Text>
+            <View style={styles.flex1}>
+              {invoice.justCreated ? (
+                <View style={styles.doneRow}>
+                  <Icon name="checkmark-circle" size={18} color={colors.success} />
+                  <Text style={[styles.doneText, { color: colors.success }]}>Vente enregistrée</Text>
+                </View>
+              ) : null}
+              <Text style={[styles.topTitle, { color: colors.text }]}>Facture FAC-{invoice.salesOrderID}</Text>
+            </View>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Fermer l'aperçu de facture"
+              accessibilityLabel="Fermer la facture"
               style={({ pressed }) => [
                 styles.closeBtn,
                 { backgroundColor: colors.surfaceMuted },
@@ -129,10 +171,10 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
             contentContainerStyle={styles.scrollBody}
           >
             {/* Header */}
-            <View style={[styles.invHeader, { borderBottomColor: colors.primary }]}>
+            <View style={[styles.invHeader, { borderBottomColor: colors.borderStrong }]}>
               <View style={styles.brandRow}>
                 <View>
-                  <Text style={[styles.companyName, { color: colors.primary }]}>
+                  <Text style={[styles.companyName, { color: colors.text }]}>
                     {invoice.locationName || 'Dépôt de boissons'}
                   </Text>
                   {invoice.locationAddress ? (
@@ -144,7 +186,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 </View>
               </View>
               <View style={styles.metaRight}>
-                <Text style={[styles.invNum, { color: colors.primary }]}>
+                <Text style={[styles.invNum, { color: colors.text }]}>
                   #FAC-{invoice.salesOrderID}
                 </Text>
                 <Text style={[styles.metaText, { color: colors.textMuted }]}>{dateStr}</Text>
@@ -160,11 +202,11 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 ]}
               >
                 <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-                  Informations Client
+                  Client
                 </Text>
                 {invoice.customerName ? (
                   <Text style={[styles.custLine, { color: colors.text }]}>
-                    Client : {invoice.customerName}
+                    {invoice.customerName}
                   </Text>
                 ) : null}
                 {invoice.phone ? (
@@ -182,12 +224,12 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
 
             {/* Products Table */}
             <View style={[styles.table, { borderColor: colors.borderStrong }]}>
-              <View style={[styles.tableHead, { backgroundColor: colors.primaryAction }]}>
-                <Text style={[styles.th, { flex: 2, color: colors.onPrimary }]}>Produit</Text>
-                <Text style={[styles.th, { width: 42, textAlign: 'right', color: colors.onPrimary }]}>
+              <View style={[styles.tableHead, { backgroundColor: colors.surfaceMuted }]}>
+                <Text style={[styles.th, { flex: 2, color: colors.textSecondary }]}>Produit</Text>
+                <Text style={[styles.th, { width: 42, textAlign: 'right', color: colors.textSecondary }]}>
                   Qté
                 </Text>
-                <Text style={[styles.th, { flex: 1, textAlign: 'right', color: colors.onPrimary }]}>
+                <Text style={[styles.th, { flex: 1, textAlign: 'right', color: colors.textSecondary }]}>
                   Total
                 </Text>
               </View>
@@ -203,7 +245,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                     <View style={{ flex: 2 }}>
                       <Text style={[styles.tdName, { color: colors.text }]}>{it.itemName}</Text>
                       <Text style={[styles.tdMeta, { color: colors.textMuted }]}>
-                        {it.unit || '-'} • {fmtFCFA(unitPrice)}
+                        {it.unit || '-'} · {fmtFCFA(unitPrice)}
                       </Text>
                     </View>
                     <Text style={[styles.tdNum, { width: 42, color: colors.text }]}>{qty}</Text>
@@ -241,10 +283,10 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
                 <Badge label={statusText} variant="success" />
               </View>
               <View
-                style={[styles.sumRow, styles.grandTotalRow, { borderTopColor: colors.primary }]}
+                style={[styles.sumRow, styles.grandTotalRow, { borderTopColor: colors.borderStrong }]}
               >
                 <Text style={[styles.grandLabel, { color: colors.text }]}>Total</Text>
-                <Text style={[styles.grandVal, { color: colors.accent }]}>
+                <Text style={[styles.grandVal, { color: colors.text }]}>
                   {fmtFCFA(totalAmount)}
                 </Text>
               </View>
@@ -258,7 +300,7 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
             ) : null}
 
             <Text style={[styles.footerText, { color: colors.textMuted }]}>
-              Merci pour votre confiance !{invoice.locationName ? ` • ${invoice.locationName}` : ''}
+              Merci pour votre confiance.{invoice.locationName ? ` ${invoice.locationName}` : ''}
             </Text>
 
             {pdfError ? (
@@ -274,26 +316,37 @@ export function InvoicePreviewModal({ visible, invoice, isDesktop, onClose }) {
 
             <View style={styles.actions}>
               <Button
-                title={Platform.OS === 'web' ? 'Imprimer' : 'Imprimer'}
+                title="Imprimer"
                 onPress={handlePrint}
                 loading={busy}
                 variant="primary"
                 size="md"
                 leftIcon={<Icon name="print-outline" size={16} color={colors.onPrimary} />}
-                style={{ flex: 1 }}
+                style={styles.actionBtn}
+              />
+              <Button
+                title={whatsappNumber(customerPhone) ? 'Envoyer par WhatsApp' : 'Partager sur WhatsApp'}
+                onPress={handleWhatsApp}
+                variant="secondary"
+                size="md"
+                leftIcon={<Icon name="chatbubble-outline" size={16} color={colors.primary} />}
+                style={styles.actionBtn}
               />
               {Platform.OS !== 'web' && (
                 <Button
                   title="Télécharger le PDF"
                   onPress={handleShare}
                   loading={busy}
-                  variant="accent"
+                  variant="secondary"
                   size="md"
-                  leftIcon={<Icon name="share-outline" size={16} color={colors.onPrimary} />}
-                  style={{ flex: 1 }}
+                  leftIcon={<Icon name="share-outline" size={16} color={colors.primary} />}
+                  style={styles.actionBtn}
                 />
               )}
             </View>
+            {invoice.justCreated ? (
+              <Button title="Nouvelle vente" onPress={onClose} variant="ghost" size="md" style={styles.newSale} />
+            ) : null}
           </ScrollView>
         </View>
       </View>
@@ -491,6 +544,11 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: radius.sm,
   },
+  flex1: { flex: 1, minWidth: 0 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+  doneText: { ...typography.callout, ...font('600') },
+  actionBtn: { flexGrow: 1, flexBasis: 180 },
+  newSale: { marginTop: spacing.sm },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,

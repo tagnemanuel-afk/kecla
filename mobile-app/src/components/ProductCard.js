@@ -43,35 +43,28 @@ export function ProductCard({ item, onEdit, onDelete, onQuickStock, showCategory
   const status = stockStatus(item);
   const meta = getCategoryMeta(item.categoryName);
 
+  // Pas de bouton dans un bouton : la zone nom + stock ouvre la fiche, les actions sont à côté.
   return (
-    <Pressable
-      onPress={onEdit ? () => onEdit(item) : undefined}
-      disabled={!onEdit}
-      android_ripple={onEdit ? { color: colors.ripple } : undefined}
-      accessibilityRole={onEdit ? 'button' : undefined}
-      accessibilityLabel={`${item.itemName}, ${item.unit}, ${fmtFCFA(item.unitPrice)}, ${stock} en stock, ${status.label}`}
-      style={({ pressed, hovered }) => [
-        styles.row,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-        hovered && onEdit && { borderColor: colors.borderStrong },
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-        <Icon name={meta.iconName || 'cube-outline'} size={20} color={colors.primary} />
-      </View>
-
-      <View style={styles.info}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-          {item.itemName}
-        </Text>
-        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
-          {item.unit}
-          {showCategory ? ` · ${meta.label}` : ''}
-        </Text>
-        <Text style={[styles.price, { color: colors.text }]}>{fmtFCFA(item.unitPrice)}</Text>
-      </View>
-
+    <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Pressable
+        onPress={onEdit ? () => onEdit(item) : undefined}
+        disabled={!onEdit}
+        android_ripple={onEdit ? { color: colors.ripple } : undefined}
+        accessibilityRole={onEdit ? 'button' : undefined}
+        accessibilityLabel={`${onEdit ? 'Modifier ' : ''}${item.itemName}, ${item.unit}, ${fmtFCFA(item.unitPrice)}, ${stock} en stock, ${status.label}`}
+        style={({ pressed }) => [styles.main, pressed && styles.pressed]}
+      >
+        <View style={styles.info}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+            {item.itemName}
+          </Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>
+            {item.unit}
+            {showCategory ? ` · ${meta.label}` : ''}
+          </Text>
+          <Text style={[styles.price, { color: colors.text }]}>{fmtFCFA(item.unitPrice)}</Text>
+        </View>
+      </Pressable>
       <View style={styles.right}>
         <View style={styles.stockCol}>
           <Text style={[styles.stockNum, { color: status.key === 'ok' ? colors.text : colors[status.variant] }]}>
@@ -79,21 +72,21 @@ export function ProductCard({ item, onEdit, onDelete, onQuickStock, showCategory
           </Text>
           <Badge dot label={status.label} variant={status.variant} />
         </View>
-        {onQuickStock || onDelete ? (
-          <View style={styles.actions}>
-            {onQuickStock ? (
-              <>
-                <IconButton icon="arrow-down-circle" label={`Entrée de stock : ${item.itemName}`} onPress={() => onQuickStock(item, 'entry')} />
-                <IconButton icon="arrow-up-circle" label={`Sortie de stock : ${item.itemName}`} onPress={() => onQuickStock(item, 'exit')} />
-              </>
-            ) : null}
-            {onDelete ? (
-              <IconButton icon="trash-outline" label={`Retirer ${item.itemName}`} onPress={() => onDelete(item.itemID)} tone="danger" />
-            ) : null}
-          </View>
-        ) : null}
+      {onQuickStock || onDelete ? (
+        <View style={styles.actions}>
+          {onQuickStock ? (
+            <>
+              <IconButton icon="arrow-down-circle" label={`Entrée de stock : ${item.itemName}`} onPress={() => onQuickStock(item, 'entry')} />
+              <IconButton icon="arrow-up-circle" label={`Sortie de stock : ${item.itemName}`} onPress={() => onQuickStock(item, 'exit')} />
+            </>
+          ) : null}
+          {onDelete ? (
+            <IconButton icon="trash-outline" label={`Retirer ${item.itemName}`} onPress={() => onDelete(item.itemID)} tone="danger" />
+          ) : null}
+        </View>
+      ) : null}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -108,6 +101,7 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
     paddingVertical: spacing.md,
   },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, alignSelf: 'stretch' },
   pressed: { opacity: 0.85 },
   icon: {
     width: 42,

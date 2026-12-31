@@ -71,8 +71,8 @@ export function NewItemScreen({
                 }}
                 style={[styles.selectCatCard, { backgroundColor: colors.bg }]}
               >
-                <View style={[styles.catIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Icon name={cat.iconName || 'cube-outline'} size={20} color={colors.primary} />
+                <View style={[styles.catIconWrap, { backgroundColor: colors.surfaceMuted }]}>
+                  <Icon name={cat.iconName || 'cube-outline'} size={20} color={colors.textSecondary} />
                 </View>
                 <View style={styles.catText}>
                   <Text style={[styles.catCardTitle, { color: colors.text }]} numberOfLines={1}>
