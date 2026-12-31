@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Gestion de stock, caisse et factures pour les dépôts de boissons." />
     <meta name="theme-color" content="#0B1220" />
@@ -21,6 +21,7 @@
       html,
       body {
         height: 100%;
+        overscroll-behavior: none;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -40,5 +41,24 @@
     <noscript> Activez JavaScript pour utiliser KECLA. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <script>
+      // Téléphone : quand le clavier se ferme, le navigateur laisse parfois la page décalée vers le haut
+      // (en-tête et barres de catégories cachés). On la remet en place.
+      (function () {
+        function reset() {
+          if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0);
+        }
+        document.addEventListener('focusout', function () { setTimeout(reset, 50); setTimeout(reset, 350); });
+        if (window.visualViewport) {
+          var last = window.visualViewport.height;
+          window.visualViewport.addEventListener('resize', function () {
+            var h = window.visualViewport.height;
+            if (h > last) setTimeout(reset, 50); // le clavier se referme
+            last = h;
+          });
+        }
+        window.addEventListener('orientationchange', function () { setTimeout(reset, 300); });
+      })();
+    </script>
   </body>
 </html>

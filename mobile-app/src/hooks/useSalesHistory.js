@@ -68,6 +68,20 @@ export function useSalesHistory(token, onError, locationID = null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, token, locationID]);
 
+  // Actualisation discrète : seulement la 1re page, et pas si l'utilisateur a chargé plus de factures.
+  const refreshSilently = useCallback(async () => {
+    if (!token || loading || loadingMore || orders.length > PAGE_SIZE) return;
+    const id = requestId.current;
+    try {
+      const data = await fetchPage(query.trim(), 0);
+      if (id !== requestId.current) return;
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+      setHasMore(Boolean(data.hasMore));
+    } catch {
+      // silencieux
+    }
+  }, [token, loading, loadingMore, orders.length, fetchPage, query]);
+
   const reset = useCallback(() => {
     requestId.current += 1;
     setOrders([]);
@@ -75,5 +89,5 @@ export function useSalesHistory(token, onError, locationID = null) {
     setHasMore(false);
   }, []);
 
-  return { orders, query, setQuery, hasMore, loading, loadingMore, reload, loadMore, reset };
+  return { orders, query, setQuery, hasMore, loading, loadingMore, reload, loadMore, reset, refreshSilently };
 }
