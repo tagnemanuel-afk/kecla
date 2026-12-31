@@ -41,6 +41,7 @@ import { appFonts, font, radius, spacing, ThemeProvider, useTheme } from './src/
 import { useSession } from './src/hooks/useSession';
 import { useCart } from './src/hooks/useCart';
 import { useSalesHistory } from './src/hooks/useSalesHistory';
+import { useLiveRefresh } from './src/hooks/useLiveRefresh';
 import { parseAmount } from './src/utils/number';
 import { confirmAction, showNotice } from './src/utils/confirm';
 import { triggerNotification } from './src/utils/feedback';
@@ -177,18 +178,19 @@ function AppShell() {
     saleKeyRef.current = null;
   }, [cart, clientName, clientPhone, discount, notes, paymentMethod]);
 
-  const loadDashboard = useCallback(async () => {
+  // silent : actualisation automatique en arrière-plan (pas de squelette de chargement ni de message d'erreur).
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     if (!depotReady) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const data = await apiRequest('/api/dashboard', { token });
       setSummary(data.summary || EMPTY_SUMMARY);
       setItems(Array.isArray(data.items) ? data.items : []);
       setSalesOverview(data.sales || null);
     } catch (err) {
-      if (err.status !== 401) showNotice('Erreur', err.message);
+      if (!silent && err.status !== 401) showNotice('Erreur', err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [token, depotReady]);
 
@@ -196,6 +198,15 @@ function AppShell() {
   const history = useSalesHistory(depotReady && canSell ? token : null, onHistoryError);
   const reloadHistory = history.reload;
   const resetHistory = history.reset;
+
+  // Actualisation automatique entre appareils (stock, ventes du jour, historique).
+  useLiveRefresh(
+    async () => {
+      await loadDashboard({ silent: true });
+      if (canSell) await history.refreshSilently();
+    },
+    { enabled: Boolean(token && depotReady) }
+  );
 
   const refreshDashboard = useCallback(async () => {
     setRefreshing(true);
