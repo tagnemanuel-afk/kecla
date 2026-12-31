@@ -27,6 +27,7 @@ import {
 import {
   AccountsScreen,
   AuthScreen,
+  CataloguePricesScreen,
   CategoryScreen,
   CreateDepotScreen,
   DashboardScreen,
@@ -64,9 +65,15 @@ const SCREEN_TITLES = {
 const SUPER_TABS = [
   { key: 'locations', label: 'Dépôts', icon: 'business-outline', activeIcon: 'business' },
   { key: 'accounts', label: 'Administrateurs', icon: 'people-outline', activeIcon: 'people' },
+  { key: 'catalogue', label: 'Prix', icon: 'pricetag-outline', activeIcon: 'pricetag' },
   { key: 'settings', label: 'Réglages', icon: 'settings-outline', activeIcon: 'settings' },
 ];
-const SUPER_TITLES = { locations: 'Dépôts', accounts: 'Administrateurs', settings: 'Réglages' };
+const SUPER_TITLES = {
+  locations: 'Dépôts',
+  accounts: 'Administrateurs',
+  catalogue: 'Prix du catalogue',
+  settings: 'Réglages',
+};
 
 /** Écrans permis selon le rôle, dans un dépôt. */
 function allowedScreens(role) {
@@ -126,6 +133,14 @@ function AppShell() {
   const [newUnit, setNewUnit] = useState('Casier 12');
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
+  // Article du catalogue choisi à l'ajout : { key, suggested } (prix proposé à l'écran).
+  const [newCatalog, setNewCatalog] = useState(null);
+  const setNewCatalogKey = useCallback(
+    (key, suggested) => setNewCatalog(key ? { key, suggested: Number(suggested) || null } : null),
+    []
+  );
+  // Prix par défaut du catalogue (fixés par le super admin) : { catalogKey: prix }.
+  const [catalogPrices, setCatalogPrices] = useState({});
   const [newStock, setNewStock] = useState('0');
   const [newReorder, setNewReorder] = useState('5');
   const [savingNew, setSavingNew] = useState(false);
@@ -225,6 +240,17 @@ function AppShell() {
     if (token) loadLocations();
   }, [token, loadLocations]);
 
+  // Prix du catalogue : lus par tous (ajout de produit), modifiés par le super admin seulement.
+  useEffect(() => {
+    if (!token) {
+      setCatalogPrices({});
+      return;
+    }
+    apiRequest('/api/catalogue/prices', { token })
+      .then((d) => setCatalogPrices(d?.prices || {}))
+      .catch(() => {});
+  }, [token]);
+
   // Chacun reste sur les écrans permis par son rôle.
   useEffect(() => {
     if (!user) return;
@@ -273,6 +299,7 @@ function AppShell() {
       setNewCat(null);
       setNewName('');
       setNewPrice('');
+      setNewCatalogKey(null);
       setNewStock('0');
       setNewReorder('5');
     }
@@ -327,6 +354,8 @@ function AppShell() {
           unit: trimmedUnit,
           initialStock,
           reorderLevel,
+          catalogKey: newCatalog?.key || undefined,
+          suggestedPrice: newCatalog?.suggested || undefined,
         },
       });
       await loadDashboard();
@@ -564,6 +593,9 @@ function AppShell() {
               <LocationsScreen token={token} locations={locations} onChanged={loadLocations} isSuper />
             )}
             {screen === 'accounts' && <AccountsScreen token={token} currentUser={user} />}
+            {screen === 'catalogue' && (
+              <CataloguePricesScreen token={token} prices={catalogPrices} onSaved={setCatalogPrices} />
+            )}
             {screen === 'settings' && (
               <SettingsScreen
                 user={user}
@@ -750,6 +782,8 @@ function AppShell() {
                 setNewReorder={setNewReorder}
                 savingNew={savingNew}
                 onSave={saveNewProduct}
+                catalogPrices={catalogPrices}
+                setNewCatalogKey={setNewCatalogKey}
               />
             )}
 
@@ -786,6 +820,9 @@ function AppShell() {
                 orders={history.orders}
                 query={history.query}
                 onChangeQuery={history.setQuery}
+                period={history.period}
+                onChangePeriod={history.setPeriod}
+                summary={history.summary}
                 hasMore={history.hasMore}
                 loading={history.loading}
                 loadingMore={history.loadingMore}

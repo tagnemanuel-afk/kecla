@@ -31,6 +31,8 @@ export function NewItemScreen({
   setNewLocationID,
   savingNew,
   onSave,
+  catalogPrices = {},
+  setNewCatalogKey,
 }) {
   const { colors } = useTheme();
   const [entryMode, setEntryMode] = useState('catalogue');
@@ -146,7 +148,7 @@ export function NewItemScreen({
             <Pressable
               onPress={() => {
                 triggerSelection();
-                setEntryMode('manual');
+                (setNewCatalogKey?.(null), setEntryMode('manual'));
                 setIsProvisionalPrice(false);
               }}
               accessibilityRole="tab"
@@ -178,11 +180,13 @@ export function NewItemScreen({
             key={newCat.key}
             category={newCat.key}
             existingItems={items}
-            onSelect={({ itemName, unit, provisionalPrice }) => {
+            catalogPrices={catalogPrices}
+            onSelect={({ itemName, unit, provisionalPrice, catalogKey, officialPrice }) => {
               setNewName(itemName);
               setNewUnit(unit);
               setNewPrice(provisionalPrice);
-              setIsProvisionalPrice(true);
+              setNewCatalogKey?.(catalogKey, provisionalPrice);
+              setIsProvisionalPrice(officialPrice ? 'official' : 'provisional');
             }}
           />
         ) : (
@@ -257,9 +261,11 @@ export function NewItemScreen({
             <Input
               label="Prix de vente (FCFA)"
               helperText={
-                isProvisionalPrice
-                  ? 'Prix provisoire suggéré (modifiable)'
-                  : undefined
+                isProvisionalPrice === 'official'
+                  ? 'Prix du catalogue. Vous pouvez le changer pour votre dépôt.'
+                  : isProvisionalPrice
+                    ? 'Prix indicatif, à vérifier.'
+                    : undefined
               }
               value={newPrice}
               onChangeText={(val) => {

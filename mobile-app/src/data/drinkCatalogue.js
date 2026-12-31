@@ -1,6 +1,7 @@
 /**
  * Catalogue des boissons vendues au Cameroun, rangées par catégorie et par fournisseur.
- * Les prix sont des PRIX DE DÉPART à vérifier : ils restent modifiables à l'ajout.
+ * Les prix sont des PRIX DE DÉPART à vérifier : le super admin fixe les vrais prix (« Prix du
+ * catalogue ») et chaque dépôt peut ensuite changer le prix pour lui.
  * Un produit absent du catalogue s'ajoute avec « Saisie manuelle ».
  */
 
@@ -23,239 +24,38 @@ const MIXER = [f('33cl', ['Canette', 'Pack 6', 'Carton 24'], 600), f('50cl', ['B
 const JUICE = [f('50cl', ['Bouteille', 'Pack 12'], 500), f('1L', ['Bouteille', 'Pack 6'], 1000)];
 const WATER = [f('50cl', ['Bouteille', 'Pack 12'], 250), f('1,5L', ['Bouteille', 'Pack 6'], 400), f('5L', ['Bidon'], 1200)];
 const MIX = [f('33cl', ['Bouteille', 'Canette', 'Carton 24'], 600)];
+// Bière : un seul conditionnement, le casier de 12 grandes bouteilles.
+const CASIER_65 = (price) => f('65cl', ['Casier 12'], price);
+const CASIER_60 = (price) => f('60cl', ['Casier 12'], price);
+const CASIER_50 = (price) => f('50cl', ['Casier 12'], price);
 
 export const DRINK_CATALOGUE = [
-  // ==================== BOISSONS DU CAMEROUN (SABC) ====================
-  {
-    id: 'sabc-33-export',
-    brand: '33 Export',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: '33-export-blonde',
-        name: '33 Export',
-        label: 'Bière blonde',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-castel',
-    brand: 'Castel Beer',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'castel-lager',
-        name: 'Castel Beer',
-        label: 'Bière blonde lager',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-mutzig',
-    brand: 'Mützig',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'mutzig-blonde',
-        name: 'Mützig',
-        label: 'Bière blonde',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-beaufort',
-    brand: 'Beaufort',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'beaufort-lager',
-        name: 'Beaufort Lager',
-        label: 'Lager',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-      {
-        id: 'beaufort-light',
-        name: 'Beaufort Light',
-        label: 'Light',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-doppel',
-    brand: 'Doppel Munich',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'doppel-brune',
-        name: 'Doppel Munich',
-        label: 'Bière brune / forte',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Canette', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Canette', 'Casier 24'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-isenbeck',
-    brand: 'Isenbeck',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'isenbeck-blonde',
-        name: 'Isenbeck',
-        label: 'Bière blonde',
-        formats: [
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-guinness',
-    brand: 'Guinness',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'guinness-fes',
-        name: 'Guinness Foreign Extra Stout',
-        label: 'Foreign Extra Stout',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Casier 24'], provisionalPrice: 650 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 1000 },
-        ],
-      },
-      {
-        id: 'guinness-smooth',
-        name: 'Guinness Smooth',
-        label: 'Smooth',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-harp',
-    brand: 'Harp',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'harp-lager',
-        name: 'Harp',
-        label: 'Lager',
-        formats: [
-          { size: '60cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 700 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sabc-orijin',
-    brand: 'Orijin',
-    company: SUPPLIER_COMPANIES.SABC,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'orijin-bitters',
-        name: 'Orijin',
-        label: 'Bitters aux herbes',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille'], provisionalPrice: 500 },
-          { size: '60cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 750 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-
-  // ==================== UCB / KADJI ====================
-  {
-    id: 'ucb-kadji',
-    brand: 'Kadji',
-    company: SUPPLIER_COMPANIES.UCB,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'kadji-malt',
-        name: 'Kadji',
-        label: '100% Malt (ex-Kadji Beer)',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Casier 24'], provisionalPrice: 500 },
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'ucb-k44',
-    brand: 'K44',
-    company: SUPPLIER_COMPANIES.UCB,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'k44-blonde',
-        name: 'K44',
-        label: 'Blonde Premium',
-        formats: [
-          { size: '33cl', packaging: ['Bouteille', 'Casier 24'], provisionalPrice: 500 },
-          { size: '50cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 700 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'ucb-king-beer',
-    brand: 'King Beer',
-    company: SUPPLIER_COMPANIES.UCB,
-    category: 'Bières',
-    variants: [
-      {
-        id: 'king-beer-blonde',
-        name: 'King Beer',
-        label: 'Bière blonde',
-        formats: [
-          { size: '65cl', packaging: ['Bouteille', 'Casier 12'], provisionalPrice: 800 },
-        ],
-      },
-    ],
-  },
+  // ==================== BIÈRES ====================
+  // Bière : uniquement des casiers de grandes bouteilles (65 cl ou 60 cl, et 50 cl quand la
+  // marque n'existe qu'en 50 cl). Ni canettes ni 33 cl. Prix = prix d'un casier en FCFA.
+  // Repère : casier 12 x 65 cl Castel / Mützig / 33 Export à 9 000 FCFA (Carrefour Cameroun, 2025).
+  // Les autres prix sont des estimations : le super admin les fixe dans « Prix du catalogue ».
+  brand('sabc-castel', 'Castel Beer', SABC, 'Bières', [
+    v('castel-lager', 'Castel Beer', 'Bière blonde', [CASIER_65(9000)]),
+    v('castel-lite', 'Castel Lite', 'Bière légère', [CASIER_50(6000)]),
+  ]),
+  brand('sabc-33-export', '33 Export', SABC, 'Bières', [v('33-export-blonde', '33 Export', 'Bière blonde', [CASIER_65(9000)])]),
+  brand('sabc-mutzig', 'Mützig', SABC, 'Bières', [v('mutzig-blonde', 'Mützig', 'Bière blonde', [CASIER_65(9000)])]),
+  brand('sabc-beaufort', 'Beaufort', SABC, 'Bières', [
+    v('beaufort-lager', 'Beaufort Lager', 'Lager', [CASIER_65(9000)]),
+    v('beaufort-light', 'Beaufort Light', 'Light', [CASIER_65(9000)]),
+  ]),
+  brand('sabc-doppel', 'Doppel Munich', SABC, 'Bières', [v('doppel-brune', 'Doppel Munich', 'Bière brune', [CASIER_65(9000)])]),
+  brand('sabc-isenbeck', 'Isenbeck', SABC, 'Bières', [v('isenbeck-blonde', 'Isenbeck', 'Bière blonde', [CASIER_65(9000)])]),
+  brand('sabc-guinness', 'Guinness', SABC, 'Bières', [
+    v('guinness-fes', 'Guinness Foreign Extra Stout', 'Stout', [CASIER_65(12000)]),
+    v('guinness-smooth', 'Guinness Smooth', 'Smooth', [CASIER_65(9000)]),
+  ]),
+  brand('sabc-harp', 'Harp', SABC, 'Bières', [v('harp-lager', 'Harp', 'Lager', [CASIER_60(8400), CASIER_65(9000)])]),
+  brand('sabc-orijin', 'Orijin', SABC, 'Bières', [v('orijin-bitters', 'Orijin', 'Bitters aux herbes', [CASIER_60(9000), CASIER_65(9600)])]),
+  brand('ucb-kadji', 'Kadji', UCB, 'Bières', [v('kadji-malt', 'Kadji', '100% malt', [CASIER_65(9000)])]),
+  brand('ucb-k44', 'K44', UCB, 'Bières', [v('k44-blonde', 'K44', 'Blonde premium', [CASIER_50(6000)])]),
+  brand('ucb-king-beer', 'King Beer', UCB, 'Bières', [v('king-beer-blonde', 'King Beer', 'Bière blonde', [CASIER_65(9000)])]),
 
   // ==================== JUS & SODAS ====================
   brand('sabc-top', 'Top', SABC, 'Jus & Sodas', [
@@ -320,6 +120,38 @@ export const DRINK_CATALOGUE = [
 /** Marques du catalogue pour une catégorie (clé de CATEGORIES). */
 export function catalogueForCategory(categoryKey) {
   return DRINK_CATALOGUE.filter((b) => b.category === categoryKey);
+}
+
+/**
+ * Clé stable d'un article du catalogue (marque, format, conditionnement). Sert à retrouver
+ * le prix fixé par le super admin et les produits des dépôts qui en viennent.
+ */
+export function catalogueKey(variantId, size, packaging) {
+  return `${variantId}:${size}:${packaging}`.toLowerCase().replace(/\s+/g, '-');
+}
+
+/** Tous les articles du catalogue, à plat (pour l'écran « Prix du catalogue »). */
+export function catalogueEntries() {
+  const out = [];
+  for (const b of DRINK_CATALOGUE) {
+    for (const vr of b.variants) {
+      for (const fm of vr.formats) {
+        for (const pkg of fm.packaging) {
+          out.push({
+            key: catalogueKey(vr.id, fm.size, pkg),
+            category: b.category,
+            brand: b.brand,
+            itemName: buildCatalogueItemName(vr.name, fm.size),
+            unit: pkg,
+            // Le prix de départ du fichier ne vaut que pour le premier conditionnement
+            // (souvent la bouteille) ; les autres attendent un prix du super admin.
+            provisionalPrice: pkg === fm.packaging[0] ? fm.provisionalPrice : null,
+          });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 export function buildCatalogueItemName(variantName, size) {

@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Icon } from './Icon';
-import { CATEGORIES, getCategoryMeta } from '../constants';
+import { CATEGORIES, fmtFCFA, getCategoryMeta } from '../constants';
 import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
 import { keepDigits, parseAmount } from '../utils/number';
@@ -311,7 +311,10 @@ export function EditProductModal({
                 Format / Conditionnement
               </Text>
               <View style={styles.pillGrid}>
-                {UNIT_OPTIONS.map((u) => {
+                {(categoryName === 'Bières'
+                  ? ['Casier 12', ...(unit && unit !== 'Casier 12' ? [unit] : [])]
+                  : UNIT_OPTIONS
+                ).map((u) => {
                   const selected = unit === u;
                   return (
                     <Pressable
@@ -349,7 +352,25 @@ export function EditProductModal({
                 value={price}
                 onChangeText={(v) => setPrice(keepDigits(v))}
                 keyboardType="number-pad"
+                helperText={
+                  item?.catalogPrice == null
+                    ? undefined
+                    : Number(price) === Number(item.catalogPrice)
+                      ? 'Prix du catalogue, fixé par le super admin.'
+                      : `Prix propre à votre dépôt. Prix du catalogue : ${fmtFCFA(item.catalogPrice)}.`
+                }
               />
+              {item?.catalogPrice != null && Number(price) !== Number(item.catalogPrice) ? (
+                <Pressable
+                  onPress={() => setPrice(String(Math.round(Number(item.catalogPrice))))}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.catalogReset, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={[typography.callout, { color: colors.primary }]}>
+                    Revenir au prix du catalogue
+                  </Text>
+                </Pressable>
+              ) : null}
 
               <Input
                 label="Seuil d'alerte stock"
@@ -695,6 +716,7 @@ export function EditProductModal({
 }
 
 const styles = StyleSheet.create({
+  catalogReset: { minHeight: 40, justifyContent: 'center', alignSelf: 'flex-start', marginTop: -6, marginBottom: 8 },
   overlay: {
     flex: 1,
     justifyContent: 'center',

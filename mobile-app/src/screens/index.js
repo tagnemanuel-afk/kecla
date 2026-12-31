@@ -7,3 +7,4 @@ export { HistoryScreen } from './HistoryScreen';
 export { SettingsScreen } from './SettingsScreen';
 export { AccountsScreen } from './AccountsScreen';
 export { CreateDepotScreen, LocationsScreen } from './LocationsScreen';
+export { CataloguePricesScreen } from './CataloguePricesScreen';

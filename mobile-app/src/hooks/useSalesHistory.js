@@ -9,6 +9,9 @@ const PAGE_SIZE = 30;
 export function useSalesHistory(token, onError, locationID = null) {
   const [orders, setOrders] = useState([]);
   const [query, setQuery] = useState('');
+  // Période : 'all' | 'today' | '7d' | '30d'. Le total de la période vient du serveur.
+  const [period, setPeriod] = useState('all');
+  const [summary, setSummary] = useState(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -19,10 +22,11 @@ export function useSalesHistory(token, onError, locationID = null) {
       const params =
         `limit=${PAGE_SIZE}&offset=${offset}` +
         (q ? `&q=${encodeURIComponent(q)}` : '') +
+        (period !== 'all' ? `&period=${period}` : '') +
         (locationID ? `&locationID=${locationID}` : '');
       return apiRequest(`/api/sales?${params}`, { token });
     },
-    [token, locationID]
+    [token, locationID, period]
   );
 
   const reload = useCallback(
@@ -35,6 +39,7 @@ export function useSalesHistory(token, onError, locationID = null) {
         if (id !== requestId.current) return; // une recherche plus récente a été lancée
         setOrders(Array.isArray(data.orders) ? data.orders : []);
         setHasMore(Boolean(data.hasMore));
+        setSummary(data.summary || null);
       } catch (err) {
         if (id === requestId.current && err.status !== 401) onError?.(err);
       } finally {
@@ -66,7 +71,7 @@ export function useSalesHistory(token, onError, locationID = null) {
     const t = setTimeout(() => reload(query), query ? 350 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, token, locationID]);
+  }, [query, token, locationID, period]);
 
   // Actualisation discrète : seulement la 1re page, et pas si l'utilisateur a chargé plus de factures.
   const refreshSilently = useCallback(async () => {
@@ -77,6 +82,7 @@ export function useSalesHistory(token, onError, locationID = null) {
       if (id !== requestId.current) return;
       setOrders(Array.isArray(data.orders) ? data.orders : []);
       setHasMore(Boolean(data.hasMore));
+      setSummary(data.summary || null);
     } catch {
       // silencieux
     }
@@ -86,8 +92,10 @@ export function useSalesHistory(token, onError, locationID = null) {
     requestId.current += 1;
     setOrders([]);
     setQuery('');
+    setPeriod('all');
+    setSummary(null);
     setHasMore(false);
   }, []);
 
-  return { orders, query, setQuery, hasMore, loading, loadingMore, reload, loadMore, reset, refreshSilently };
+  return { orders, query, setQuery, period, setPeriod, summary, hasMore, loading, loadingMore, reload, loadMore, reset, refreshSilently };
 }

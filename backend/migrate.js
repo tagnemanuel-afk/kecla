@@ -154,6 +154,21 @@ async function migrate() {
       INDEX idx_audit_location (locationID, createdAt),
       INDEX idx_audit_created (createdAt)
     ) ENGINE=InnoDB`);
+
+    // 13. Catalogue : prix par défaut fixés par le super admin, et lien produit -> article du catalogue.
+    //     priceIsCustom = le dépôt a choisi son propre prix (il ne suit plus le prix du catalogue).
+    await conn.query(`CREATE TABLE IF NOT EXISTS CataloguePrice (
+      catalogKey VARCHAR(120) PRIMARY KEY,
+      price DECIMAL(10,2) NOT NULL,
+      updatedBy VARCHAR(100) NULL,
+      updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB`);
+    if (!(await columnExists(conn, 'Item', 'catalogKey'))) {
+      await conn.query('ALTER TABLE Item ADD COLUMN catalogKey VARCHAR(120) NULL');
+      await conn.query('ALTER TABLE Item ADD COLUMN priceIsCustom BOOLEAN NOT NULL DEFAULT FALSE');
+      await conn.query('CREATE INDEX idx_item_catalog ON Item(catalogKey)');
+      console.log('[migrate] Item.catalogKey et Item.priceIsCustom ajoutés.');
+    }
   } finally {
     conn.release();
   }

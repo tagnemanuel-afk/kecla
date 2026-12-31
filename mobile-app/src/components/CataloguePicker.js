@@ -5,6 +5,7 @@ import {
   SUPPLIER_COMPANIES,
   buildCatalogueItemName,
   catalogueForCategory,
+  catalogueKey,
 } from '../data/drinkCatalogue';
 import { font, radius, spacing, typography, useTheme } from '../theme';
 import { triggerSelection } from '../utils/feedback';
@@ -25,7 +26,7 @@ const COMPANY_LABEL = {
 /**
  * Choix d’une boisson dans le catalogue (filtré par catégorie).
  */
-export function CataloguePicker({ category, existingItems = [], onSelect }) {
+export function CataloguePicker({ category, existingItems = [], catalogPrices = {}, onSelect }) {
   const { colors } = useTheme();
   const [brandSearch, setBrandSearch] = useState('');
   const [companyFilter, setCompanyFilter] = useState('ALL');
@@ -77,10 +78,16 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
   const emitSelection = (variant, format, pkg, brandCompany) => {
     if (!variant || !format || !pkg) return;
     const itemName = buildCatalogueItemName(variant.name, format.size);
+    const key = catalogueKey(variant.id, format.size, pkg);
+    // Prix fixé par le super admin s'il existe ; sinon prix de départ du fichier (à vérifier).
+    const official = catalogPrices[key];
+    const fallback = pkg === format.packaging[0] ? format.provisionalPrice : null;
     onSelect?.({
       itemName,
       unit: pkg,
-      provisionalPrice: String(format.provisionalPrice),
+      catalogKey: key,
+      provisionalPrice: official != null ? String(official) : fallback != null ? String(fallback) : '',
+      officialPrice: official != null,
       company: brandCompany,
     });
   };
@@ -344,7 +351,11 @@ export function CataloguePicker({ category, existingItems = [], onSelect }) {
                 {currentItemName} • {selectedPkg}
               </Text>
             </View>
-            <Badge label="Prix provisoire" variant="warning" />
+            {activeVariant && activeFormat && selectedPkg && catalogPrices[catalogueKey(activeVariant.id, activeFormat.size, selectedPkg)] != null ? (
+              <Badge label="Prix du catalogue" variant="success" />
+            ) : (
+              <Badge label="Prix indicatif" variant="warning" />
+            )}
           </View>
 
           {isDuplicate ? (
