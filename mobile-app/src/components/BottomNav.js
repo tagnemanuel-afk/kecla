@@ -6,7 +6,7 @@ import { font, shadows, spacing, typography, useTheme } from '../theme';
 
 const TABS = [
   { key: 'dashboard', label: 'Accueil', icon: 'grid-outline', activeIcon: 'grid' },
-  { key: 'category', label: 'Catégories', icon: 'layers-outline', activeIcon: 'layers' },
+  { key: 'category', label: 'Stock', icon: 'cube-outline', activeIcon: 'cube' },
   { key: 'new', label: 'Ajouter', icon: 'add-circle-outline', activeIcon: 'add-circle' },
   { key: 'pos', label: 'Caisse', icon: 'receipt-outline', activeIcon: 'receipt' },
   { key: 'history', label: 'Historique', icon: 'time-outline', activeIcon: 'time' },
